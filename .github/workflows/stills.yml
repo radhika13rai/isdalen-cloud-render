@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p lemo && cd lemo
           if [ ! -d .git ]; then git init -q && git remote add origin https://github.com/lemomo-ai/lemo-opuscar.git; fi
-          git fetch -q --depth 1 origin 439b98a && git checkout -q -f FETCH_HEAD && git apply ../lemo-browser.patch
+          git fetch -q --depth 1 origin 439b98af08b04400f8fd8a8dd19cd773c0c96532 && git checkout -q -f FETCH_HEAD && git apply ../lemo-browser.patch
           [ -d node_modules/three ] || npm install --no-audit --no-fund
           npx playwright-core install --with-deps chromium
       - name: Render stills (WebGL on SwiftShader)
