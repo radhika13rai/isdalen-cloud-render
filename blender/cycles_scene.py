@@ -350,7 +350,7 @@ for t in ('OPTIX', 'CUDA'):
     except Exception as e: log('no', t, e)
 for d in prefs.devices: d.use = d.type != 'CPU'
 cy.device = 'GPU' if dev else 'CPU'; log('device', dev, [d.name for d in prefs.devices if d.use])
-if dev == 'OPTIX': cy.denoiser = 'OPTIX'
+cy.denoiser = 'OPENIMAGEDENOISE'
 sc.view_settings.view_transform = 'AgX'
 try: sc.view_settings.look = 'AgX - Medium Low Contrast'
 except Exception as e: log('look', e)
