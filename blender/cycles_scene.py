@@ -129,7 +129,7 @@ sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 1.2; sun.angle = math.radi
 so = bpy.data.objects.new('sun', sun); sc.collection.objects.link(so); so.rotation_euler = (math.radians(58), 0, math.radians(-35))
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 70, 14)); vol = bpy.context.object; vol.name = 'mist'; vol.scale = (200, 220, 40)
 mv = bpy.data.materials.new('mist'); mv.use_nodes = True; vn = mv.node_tree; vn.nodes.remove(vn.nodes['Principled BSDF'])
-pv = vn.nodes.new('ShaderNodePrincipledVolume'); pv.inputs['Color'].default_value = (0.82, 0.86, 0.9, 1); pv.inputs['Anisotropy'].default_value = 0.35
+pv = vn.nodes.new('ShaderNodeVolumePrincipled'); pv.inputs['Color'].default_value = (0.82, 0.86, 0.9, 1); pv.inputs['Anisotropy'].default_value = 0.35
 # density thicker low in the valley
 vtc = vn.nodes.new('ShaderNodeTexCoord'); sep = vn.nodes.new('ShaderNodeSeparateXYZ'); vn.links.new(vtc.outputs['Object'], sep.inputs[0])
 dm = vn.nodes.new('ShaderNodeMapRange'); dm.inputs['From Min'].default_value = -0.5; dm.inputs['From Max'].default_value = 0.1; dm.inputs['To Min'].default_value = 0.03; dm.inputs['To Max'].default_value = 0.008

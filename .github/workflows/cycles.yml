@@ -18,6 +18,7 @@ jobs:
           curl -sL https://download.blender.org/release/Blender4.5/$V | tar xJ; mv blender-4.5.*-linux-x64 bl
       - name: Render (Cycles, CPU)
         run: |
+          set -o pipefail
           ./bl/blender -b -noaudio --python-exit-code 1 -P blender/cycles_scene.py -- "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/scene/chars" "$GITHUB_WORKSPACE/cache" ${{ github.event.inputs.samples }} 2>&1 | grep -vE "^(Read |Info: )" | grep -vE "Fra:.*Sample" | tail -150
           ls -la out
       - uses: actions/upload-artifact@v4
