@@ -1,0 +1,26 @@
+name: Build characters
+on: workflow_dispatch
+permissions: { contents: write }
+jobs:
+  chars:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender 4.5 LTS + MPFB 2.0.18 + MakeHuman system assets (CC0)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxkbcommon0 libsm6 libgl1 libegl1 > /dev/null
+          V=$(curl -s https://download.blender.org/release/Blender4.5/ | grep -oE 'blender-4\.5\.[0-9]+-linux-x64\.tar\.xz' | sort -V | tail -1)
+          echo "Blender: $V"; curl -sL https://download.blender.org/release/Blender4.5/$V | tar xJ; mv blender-4.5.*-linux-x64 bl
+          curl -sL https://github.com/makehumancommunity/mpfb2/archive/refs/tags/v2.0.18.tar.gz | tar xz
+          (cd mpfb2-2.0.18/src && zip -qr ../../mpfb.zip mpfb)
+          ./bl/blender -b --command extension install-file -r user_default -e mpfb.zip
+          curl -sL -o pack.zip https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip || curl -sL -o pack.zip https://files2.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
+          unzip -l pack.zip | head -30
+      - name: Build
+        run: ./bl/blender -b --factory-startup -noaudio --python-exit-code 1 -P blender/make_chars.py -- "$GITHUB_WORKSPACE/scene/chars" "$GITHUB_WORKSPACE/pack.zip" 2>&1 | grep -vE "^(Read|Info:|  )" | tail -80
+      - name: Commit GLBs
+        run: |
+          ls -la scene/chars; cat scene/chars/report.json | head -60
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scene/chars && git commit -m "Characters built by MPFB (CC0)" && git push
