@@ -18,6 +18,7 @@ const CAST = {      // file, clothing tint, hat
 };
 const loader = new GLTFLoader(), cache = {};
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 
 function headGear(kind, c, s) {
   const g = new THREE.Group(), M = (col, r = 0.92) => new THREE.MeshStandardMaterial({ color: col, roughness: r });
@@ -25,9 +26,9 @@ function headGear(kind, c, s) {
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.105, 48, 32), GREEN); skull.scale.set(0.9, 1.12, 1.0); skull.position.set(0, 0.11, 0.008);
   const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.08, 32, 24), GREEN); jaw.scale.set(0.86, 0.78, 0.98); jaw.position.set(0, 0.05, 0.025);
   g.add(skull, jaw);
-  if (kind === 'knit') { const m = M(c); g.add(Object.assign(new THREE.Mesh(new THREE.SphereGeometry(0.11, 40, 20, 0, Math.PI * 2, 0, 1.62), m), { position: V(0, 0.125, 0.006) }));
+  if (kind === 'knit') { const m = M(c); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.11, 40, 20, 0, Math.PI * 2, 0, 1.62), m), 0, 0.125, 0.006));
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.017, 12, 40), m); rim.rotation.x = Math.PI / 2; rim.position.set(0, 0.13, 0.006); g.add(rim);
-    g.add(Object.assign(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), m), { position: V(0, 0.235, 0.006) })); }
+    g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), m), 0, 0.235, 0.006)); }
   if (kind === 'cap') { const m = M(0x151a22, 0.75);
     const crown = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.11, 0], [0.122, 0.045], [0.135, 0.075], [0, 0.08]].map(([a, b]) => new THREE.Vector2(a, b)), 40), m); crown.position.set(0, 0.17, 0.0); g.add(crown);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.03, 40, 1, true), M(0x0c0d10, 0.5)); band.position.set(0, 0.185, 0); g.add(band);
