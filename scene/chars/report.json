@@ -1,7 +1,11 @@
 {
  "father": {
   "clothes": [
-   "shoes03"
+   "sweater_fisherman",
+   "pants_wool",
+   "boots_ankle_male",
+   "knitted_hat_01",
+   "eyes:low-poly"
   ],
   "bones": [
    "Root",
@@ -60,14 +64,22 @@
   ],
   "meshes": [
    "father.body",
-   "father.shoes03"
+   "father.boots_ankle_male",
+   "father.knitted_hat_01",
+   "father.low-poly",
+   "father.pants_wool",
+   "father.sweater_fisherman"
   ],
-  "size": 1399096,
+  "size": 24062028,
   "height": 1.710357427597046
  },
  "girl1": {
   "clothes": [
-   "shoes02"
+   "f_lusekofta",
+   "pants_wool",
+   "boots_ankle",
+   "knitted_hat_01",
+   "eyes:low-poly"
   ],
   "bones": [
    "Root",
@@ -126,14 +138,22 @@
   ],
   "meshes": [
    "girl1.body",
-   "girl1.shoes02"
+   "girl1.boots_ankle",
+   "girl1.f_lusekofta",
+   "girl1.knitted_hat_01",
+   "girl1.low-poly",
+   "girl1.pants_wool"
   ],
-  "size": 2325608,
+  "size": 78945656,
   "height": 1.2041083574295044
  },
  "girl2": {
   "clothes": [
-   "shoes02"
+   "knitted_sweater_01",
+   "pants_wool",
+   "boots_ankle",
+   "elvs_beanie_slouch",
+   "eyes:low-poly"
   ],
   "bones": [
    "Root",
@@ -192,15 +212,22 @@
   ],
   "meshes": [
    "girl2.body",
-   "girl2.shoes02"
+   "girl2.boots_ankle",
+   "girl2.elvs_beanie_slouch",
+   "girl2.knitted_sweater_01",
+   "girl2.low-poly",
+   "girl2.pants_wool"
   ],
-  "size": 2325832,
+  "size": 20990936,
   "height": 1.115464687347412
  },
  "cop_a": {
   "clothes": [
-   "male_elegantsuit01",
-   "shoes01"
+   "jacket_tie_pants",
+   "mens_trench_coat_elv1",
+   "boots_ankle_male",
+   "uniform_cap",
+   "eyes:low-poly"
   ],
   "bones": [
    "Root",
@@ -259,16 +286,22 @@
   ],
   "meshes": [
    "cop_a.body",
-   "cop_a.male_elegantsuit01",
-   "cop_a.shoes01"
+   "cop_a.boots_ankle_male",
+   "cop_a.jacket_tie_pants",
+   "cop_a.low-poly",
+   "cop_a.mens_trench_coat_elv1",
+   "cop_a.uniform_cap"
   ],
-  "size": 5728004,
+  "size": 16666516,
   "height": 1.6810126304626465
  },
  "cop_b": {
   "clothes": [
-   "male_elegantsuit01",
-   "shoes06"
+   "uniform_jacket",
+   "uniform_pants",
+   "boots_ankle_male",
+   "uniform_cap",
+   "eyes:low-poly"
   ],
   "bones": [
    "Root",
@@ -327,10 +360,13 @@
   ],
   "meshes": [
    "cop_b.body",
-   "cop_b.male_elegantsuit01",
-   "cop_b.shoes06"
+   "cop_b.boots_ankle_male",
+   "cop_b.low-poly",
+   "cop_b.uniform_cap",
+   "cop_b.uniform_jacket",
+   "cop_b.uniform_pants"
   ],
-  "size": 4972528,
+  "size": 22746016,
   "height": 1.620887041091919
  }
 }
