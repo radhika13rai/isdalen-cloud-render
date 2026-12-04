@@ -50,6 +50,7 @@ function shell(body, keep, off, mat, iters = 14) {
   for (const [b0, b1] of Object.entries(LIMB)) { const A = bpos(b0), B = bpos(b1); seg[b0] = { A, B, r: new Float32Array(12) }; }
   const proj = (s, p) => { const ab = s.B.clone().sub(s.A), u = THREE.MathUtils.clamp(p.clone().sub(s.A).dot(ab) / ab.lengthSq(), 0, 1); return { u, c: s.A.clone().addScaledVector(ab, u) }; };
   for (let i = 0; i < P.count; i++) { const bn = dom(i), sg = seg[bn]; if (!sg) continue; v.fromBufferAttribute(P, i); const { u, c } = proj(sg, v); const k = Math.min(11, Math.floor(u * 12)); sg.r[k] = Math.max(sg.r[k], v.distanceTo(c)); }
+  for (const [bn0, sg] of Object.entries(seg)) { if (/upperarm/.test(bn0)) { const ref = sg.r[6] || sg.r[5]; for (let k = 0; k < 4; k++) sg.r[k] = Math.min(sg.r[k], ref * (1.12 - k * 0.03)); } }
   for (const sg of Object.values(seg)) { const r = Array.from(sg.r); for (let k = 0; k < 12; k++) { let m = 0, n = 0; for (let d = -2; d <= 2; d++) { const q = r[k + d]; if (q) { m += q; n++; } } sg.r[k] = n ? m / n : 0; } }
   const tmp = new THREE.Vector3();
   for (let i = 0; i < nv; i++) { tmp.set(pos[i*3], pos[i*3+1], pos[i*3+2]); const bn = vb[i], o = offs[i];
@@ -136,12 +137,13 @@ export async function loadCast(base, names = Object.keys(CAST)) {
     const hipY = rig.hipY;
     const ring = y => { const bx = new THREE.Box3(); for (let i = 0; i < Pp.count; i++) { v.fromBufferAttribute(Pp, i).applyMatrix4(body.bindMatrix); if (Math.abs(v.y - y) < 0.02 && Math.abs(v.x) < 0.3) bx.expandByPoint(v); } return { w: bx.getSize(new THREE.Vector3()), c: bx.getCenter(new THREE.Vector3()) }; };
     const neckY = wp('neck_01').y, nk = ring(neckY + 0.02), sc2 = (rig.H + 0.2) / 1.78;
-    if (spec.top === 'anorak') { const m = cloth(spec.topC); shell(body, (b, p) => (TORSO.test(b) && wristOK(b) && !/neck/.test(b) && (p.y > hipY - 0.12)) || (/thigh/.test(b) && p.y > hipY - 0.12), (b, p) => /arm/.test(b) ? 0.03 : 0.045, m);
-      skirt(body, neckY + 0.06 * sc2, neckY - 0.03, nk.w.x / 2 + 0.022, nk.w.x / 2 + 0.05, nk.w.z / 2 + 0.028, m, { rows: 3, bone: 'neck_01', cz: nk.c.z }); }
-    if (spec.top === 'coat') { shell(body, (b, p) => (TORSO.test(b) && wristOK(b) && !(/neck/.test(b) && p.y > rig.H - 0.06)) || (/thigh/.test(b) && p.y > hipY - 0.05), (b) => /arm/.test(b) ? 0.032 : 0.05, cloth(spec.topC));
-      const bx = new THREE.Box3(); for (let i = 0; i < Pp.count; i += 7) { v.fromBufferAttribute(Pp, i).applyMatrix4(body.bindMatrix); if (Math.abs(v.y - (hipY - 0.05)) < 0.04) bx.expandByPoint(v); }
-      const hw = bx.getSize(new THREE.Vector3()), hc = bx.getCenter(new THREE.Vector3()); skirt(body, hipY + 0.04, kneeY - 0.04, hw.x / 2 + 0.07, hw.x / 2 + 0.15, hw.z / 2 + 0.08, cloth(spec.topC), { cz: hc.z });
-      skirt(body, neckY + 0.07, neckY - 0.04, nk.w.x / 2 + 0.025, nk.w.x / 2 + 0.06, nk.w.z / 2 + 0.03, cloth(spec.topC), { rows: 3, bone: 'neck_01', cz: nk.c.z }); }
+    if (spec.top === 'anorak') { const m = cloth(spec.topC); shell(body, (b, p) => TORSO.test(b) && wristOK(b) && !/neck/.test(b) && p.y > hipY + 0.03, (b, p) => /arm/.test(b) ? 0.026 : 0.04, m);
+      { const hm = ring(hipY + 0.06); skirt(body, hipY + 0.09, hipY - 0.12 * sc2, hm.w.x / 2 + 0.042, hm.w.x / 2 + 0.06, hm.w.z / 2 + 0.05, m, { rows: 5, legs: 0.35, cz: hm.c.z }); }
+      skirt(body, neckY + 0.05 * sc2, neckY - 0.06, nk.w.x / 2 + 0.02, nk.w.x / 2 + 0.085, nk.w.z / 2 + 0.03, m, { rows: 4, bone: 'spine_03', cz: nk.c.z }); }
+    if (spec.top === 'coat') { shell(body, (b, p) => TORSO.test(b) && wristOK(b) && !/neck/.test(b) && p.y > hipY + 0.02, (b) => /arm/.test(b) ? 0.03 : 0.05, cloth(spec.topC));
+      const bx = new THREE.Box3(); for (let i = 0; i < Pp.count; i += 3) { v.fromBufferAttribute(Pp, i).applyMatrix4(body.bindMatrix); if (Math.abs(v.y - (hipY + 0.07)) < 0.03 && Math.abs(v.x) < 0.3) bx.expandByPoint(v); }
+      const hw = bx.getSize(new THREE.Vector3()), hc = bx.getCenter(new THREE.Vector3()); skirt(body, hipY + 0.12, kneeY - 0.04, hw.x / 2 + 0.048, hw.x / 2 + 0.16, hw.z / 2 + 0.052, cloth(spec.topC), { cz: hc.z, legs: 1.25 });
+      skirt(body, neckY + 0.065, neckY - 0.07, nk.w.x / 2 + 0.024, nk.w.x / 2 + 0.095, nk.w.z / 2 + 0.034, cloth(spec.topC), { rows: 4, bone: 'spine_03', cz: nk.c.z }); }
     shell(body, (b, p) => /thigh|calf/.test(b) && p.y > ankleY + 0.04, (b) => /thigh/.test(b) ? 0.03 : 0.026, cloth(spec.legsC), 8);
     out[n] = rig;
   }

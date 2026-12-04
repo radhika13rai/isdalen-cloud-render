@@ -18,11 +18,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            lemo/node_modules
+          key: lemo-439b98a-pw-v1
       - name: Lemo-Opuscar toolkit
         run: |
-          git clone --filter=blob:none https://github.com/lemomo-ai/lemo-opuscar.git lemo
-          cd lemo && git checkout 439b98a && git apply ../lemo-browser.patch
-          npm install --no-audit --no-fund
+          mkdir -p lemo && cd lemo
+          if [ ! -d .git ]; then git init -q && git remote add origin https://github.com/lemomo-ai/lemo-opuscar.git; fi
+          git fetch -q --depth 1 origin 439b98a && git checkout -q -f FETCH_HEAD && git apply ../lemo-browser.patch
+          [ -d node_modules/three ] || npm install --no-audit --no-fund
           npx playwright-core install --with-deps chromium
       - name: Render stills (WebGL on SwiftShader)
         env:
