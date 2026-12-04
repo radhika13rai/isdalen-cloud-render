@@ -183,7 +183,7 @@ rr = N.new('FunctionNodeRandomValue'); rr.data_type = 'FLOAT_VECTOR'; rr.inputs[
 rs = N.new('FunctionNodeRandomValue'); rs.data_type = 'FLOAT'; rs.inputs[2].default_value = 0.55; rs.inputs[3].default_value = 1.35
 ri = N.new('FunctionNodeRandomValue'); ri.data_type = 'INT'; ri.inputs[4].default_value = 0; ri.inputs[5].default_value = 99
 jn = N.new('GeometryNodeJoinGeometry')
-dmul = N.new('ShaderNodeMath'); dmul.operation = 'MULTIPLY'; dmul.inputs[1].default_value = 34
+dmul = N.new('ShaderNodeMath'); dmul.operation = 'MULTIPLY'; dmul.inputs[1].default_value = 22
 L.new(gi.outputs[0], dp.inputs['Mesh']); L.new(na.outputs['Attribute'], dmul.inputs[0]); L.new(dmul.outputs[0], dp.inputs['Density'])
 L.new(dp.outputs['Points'], ip.inputs['Points']); L.new(ci.outputs[0], ip.inputs['Instance'])
 L.new(rr.outputs[0], ip.inputs['Rotation']); L.new(rs.outputs[1], ip.inputs['Scale']); L.new(ri.outputs[2], ip.inputs['Instance Index'])
@@ -341,7 +341,7 @@ cams = {'wide': camera('wide', (CAM[0], CAM[1], H(*CAM) + 1.45), (SITE[0] + 3, S
         'close': camera('close', (FAM[0] - 3.2, FAM[1] - 2.4, fz + 1.45), (FAM[0] + 0.3, FAM[1] + 0.1, fz + 1.15), 45, (FAM[0], FAM[1], fz + 1.3), 2.4)}
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
 cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8
-cy.use_adaptive_sampling = True
+cy.use_adaptive_sampling = True; r.use_persistent_data = False; cy.debug_use_spatial_splits = False
 prefs = bpy.context.preferences.addons['cycles'].preferences; dev = None
 for t in ('OPTIX', 'CUDA'):
     try:
