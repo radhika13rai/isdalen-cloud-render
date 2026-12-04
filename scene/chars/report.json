@@ -1,7 +1,6 @@
 {
  "father": {
   "clothes": [
-   "male_casualsuit04",
    "shoes03"
   ],
   "bones": [
@@ -61,15 +60,13 @@
   ],
   "meshes": [
    "father.body",
-   "father.male_casualsuit04",
    "father.shoes03"
   ],
-  "size": 10049240,
+  "size": 1399096,
   "height": 1.710357427597046
  },
  "girl1": {
   "clothes": [
-   "female_casualsuit01",
    "shoes02"
   ],
   "bones": [
@@ -129,15 +126,13 @@
   ],
   "meshes": [
    "girl1.body",
-   "girl1.female_casualsuit01",
    "girl1.shoes02"
   ],
-  "size": 10907636,
+  "size": 2325608,
   "height": 1.2041083574295044
  },
  "girl2": {
   "clothes": [
-   "female_casualsuit02",
    "shoes02"
   ],
   "bones": [
@@ -197,10 +192,9 @@
   ],
   "meshes": [
    "girl2.body",
-   "girl2.female_casualsuit02",
    "girl2.shoes02"
   ],
-  "size": 8240160,
+  "size": 2325832,
   "height": 1.115464687347412
  },
  "cop_a": {
@@ -268,12 +262,12 @@
    "cop_a.male_elegantsuit01",
    "cop_a.shoes01"
   ],
-  "size": 5346824,
+  "size": 5728004,
   "height": 1.6810126304626465
  },
  "cop_b": {
   "clothes": [
-   "male_worksuit01",
+   "male_elegantsuit01",
    "shoes06"
   ],
   "bones": [
@@ -333,10 +327,10 @@
   ],
   "meshes": [
    "cop_b.body",
-   "cop_b.male_worksuit01",
+   "cop_b.male_elegantsuit01",
    "cop_b.shoes06"
   ],
-  "size": 12991756,
+  "size": 4972528,
   "height": 1.620887041091919
  }
 }
