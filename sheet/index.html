@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#6f767c;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// Character sheet: t=0 front, t=1 side, t=2 scene poses, t=3 father close-up, t=4 police close-up
+import * as THREE from 'three';
+import { loadCast, stand, walk, point, kneel, write, photograph, lookAround } from './cast.js';
+const W = 1920, H = 1080; window.DUR = 5;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x70777d);
+{ const pm = new THREE.PMREMGenerator(renderer), e = new THREE.Scene(); e.background = new THREE.Color(0x9aa3aa); scene.environment = pm.fromScene(e).texture; scene.environmentIntensity = 0.6; }
+scene.add(new THREE.HemisphereLight(0xdfe6ec, 0x3a3a36, 0.7));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3, 6, 5); key.castShadow = true; key.shadow.mapSize.set(4096, 4096); Object.assign(key.shadow.camera, { left: -6, right: 6, top: 4, bottom: -2 }); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.02; scene.add(key);
+const rim = new THREE.DirectionalLight(0xc8d8ff, 1.2); rim.position.set(-4, 3, -5); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x5d6368, roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 100);
+const cast = await loadCast('./chars', ['father', 'girl1', 'girl2', 'cop0', 'cop1']);
+const order = ['father', 'girl1', 'girl2', 'cop0', 'cop1'], R = order.map(n => cast[n]); R.forEach(r => scene.add(r.root));
+const notebook = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.015, 0.15), new THREE.MeshStandardMaterial({ color: 0xd9d2c0, roughness: 0.9 }));
+const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.09), new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.5, roughness: 0.4 }));
+scene.add(notebook, camBox);
+const between = (r, a, b, out, k = 0.5) => { const pa = r.bones[a].getWorldPosition(new THREE.Vector3()), pb = r.bones[b].getWorldPosition(new THREE.Vector3()); return out.copy(pa).lerp(pb, k); };
+window.render = t => {
+  const v = Math.round(t);
+  R.forEach((r, i) => { r.root.position.set((i - 2) * 1.05, 0, 0); r.root.rotation.set(0, 0, 0); stand(r, 0, i); });
+  notebook.visible = camBox.visible = false;
+  if (v === 1) R.forEach(r => r.root.rotation.y = Math.PI / 2);
+  if (v === 2) {
+    const [f, g1, g2, c0, c1] = R;
+    f.root.rotation.y = 0.5; point(f, 1); g1.root.position.y = walk(g1, 1.2); g2.root.position.y = walk(g2, 3.6); g1.root.rotation.y = 0.3; g2.root.rotation.y = -0.2;
+    c0.root.position.y = kneel(c0, 0); c0.root.rotation.y = 0.4;
+    write(c1, 0); notebook.visible = true; between(c1, 'hand_l', 'hand_r', notebook.position); notebook.position.y -= 0.02; notebook.rotation.set(-0.6, 0, 0);
+    photograph(f, 0, 0); point(f, 1);
+  }
+  if (v === 4) { const c = R[4]; photograph(c, 0, 1); camBox.visible = true; between(c, 'hand_l', 'hand_r', camBox.position); camBox.position.z += 0.05; }
+  scene.updateMatrixWorld(true);
+  if (v <= 2) { cam.fov = 30; cam.position.set(0, 1.0, 9.2); cam.lookAt(0, 0.82, 0); }
+  if (v === 3) { cam.fov = 28; const p = R[0].root.position; cam.position.set(p.x + 0.9, 1.55, 2.4); cam.lookAt(p.x, 1.25, 0); }
+  if (v === 4) { cam.fov = 28; const p = R[4].root.position; cam.position.set(p.x - 1.0, 1.5, 2.6); cam.lookAt(p.x, 1.2, 0); }
+  cam.updateProjectionMatrix(); renderer.render(scene, cam);
+};
+window.TEXTS = t => { window.render(t); return []; }; window.SUBCHECK = () => []; window.EV = []; window.READY = true;
+</script></body></html>

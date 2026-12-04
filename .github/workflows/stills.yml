@@ -6,6 +6,10 @@ on:
         description: 'Seconds to render as stills (space separated)'
         required: true
         default: '3 9 11 14 16.5 20.5 26 29'
+      page:
+        description: 'Which page: scene or sheet'
+        required: true
+        default: 'scene'
 jobs:
   stills:
     runs-on: ubuntu-latest
@@ -26,8 +30,9 @@ jobs:
           LEMO_ANGLE: swiftshader
           LEMO_CHROME_ARGS: --enable-unsafe-swiftshader
         run: |
+          cp scene/cast.js sheet/ && cp -r scene/chars sheet/
           cd lemo
-          node core/render/still.mjs "$GITHUB_WORKSPACE/scene" $TIMES --out "$GITHUB_WORKSPACE/stills"
+          node core/render/still.mjs "$GITHUB_WORKSPACE/${{ github.event.inputs.page }}" $TIMES --out "$GITHUB_WORKSPACE/stills"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
