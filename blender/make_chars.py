@@ -5,6 +5,9 @@ from mathutils import Vector
 OUT = sys.argv[sys.argv.index('--') + 1]; PACK = sys.argv[sys.argv.index('--') + 2]
 os.makedirs(OUT, exist_ok=True)
 PKG = 'bl_ext.user_default.mpfb'
+import addon_utils
+if not addon_utils.check(PKG)[1]: bpy.ops.preferences.addon_enable(module=PKG)
+print('[addon]', addon_utils.check(PKG))
 home = bpy.utils.extension_path_user(PKG, create=True); data = os.path.join(home, 'data'); os.makedirs(data, exist_ok=True)
 with zipfile.ZipFile(PACK) as z: z.extractall(data)
 for sub in sorted(os.listdir(data)): print('[data]', sub, len(os.listdir(os.path.join(data, sub))) if os.path.isdir(os.path.join(data, sub)) else '')
