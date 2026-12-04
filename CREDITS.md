@@ -18,3 +18,12 @@ Character clothing from the MakeHuman community asset library (makehumancommunit
 - uniform cap (train driver) by punkduck (CC-BY), asset 631
 
 Bodies: MakeHuman / MPFB system assets (CC0). Environment: Poly Haven (CC0).
+
+## Isdal Woman v2 cast (MakeHuman community, via makehumancommunity.org)
+- "Turtle Neck" by MargaretToigo (CC0)
+- "Light Skin with Natural Makeup" by MargaretToigo (CC0)
+- "Elvs Pencil Skirt 1" by Elvaerwyn (CC BY)
+- "Elvs Male Trilby Hat" by Elvaerwyn (CC BY)
+- "Low-heeled boots" by scailman (CC BY)
+- "Winter coat" by punkduck (CC BY)
+- Hair, eyebrows, eyelashes, eyes and base skins: MakeHuman system assets (CC0)
