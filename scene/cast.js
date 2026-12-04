@@ -135,10 +135,11 @@ export async function loadCast(base, names = Object.keys(CAST)) {
     // tailored 1970 clothes grown from the body
     const TORSO = /pelvis|spine|clavicle|upperarm|lowerarm|neck/, kneeY = wp('calf_l').y, ankleY = wp('foot_l').y, wristOK = (b) => !/hand|thumb|index|middle|ring|pinky/.test(b);
     const hipY = rig.hipY;
-    const ring = y => { const bx = new THREE.Box3(); for (let i = 0; i < Pp.count; i++) { v.fromBufferAttribute(Pp, i).applyMatrix4(body.bindMatrix); if (Math.abs(v.y - y) < 0.02 && Math.abs(v.x) < 0.3) bx.expandByPoint(v); } return { w: bx.getSize(new THREE.Vector3()), c: bx.getCenter(new THREE.Vector3()) }; };
+    const bodyBones = body.skeleton.bones, domB = i => { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const ww = SW.getComponent(i, k); if (ww > w) { w = ww; b = SI.getComponent(i, k); } } return bodyBones[b].name; };
+    const ring = y => { const bx = new THREE.Box3(); for (let i = 0; i < Pp.count; i++) { if (!/pelvis|spine|thigh|neck|clavicle/.test(domB(i))) continue; v.fromBufferAttribute(Pp, i).applyMatrix4(body.bindMatrix); if (Math.abs(v.y - y) < 0.02) bx.expandByPoint(v); } return { w: bx.getSize(new THREE.Vector3()), c: bx.getCenter(new THREE.Vector3()) }; };
     const neckY = wp('neck_01').y, nk = ring(neckY + 0.02), sc2 = (rig.H + 0.2) / 1.78;
     if (spec.top === 'anorak') { const m = cloth(spec.topC); shell(body, (b, p) => TORSO.test(b) && wristOK(b) && !/neck/.test(b) && p.y > hipY + 0.03, (b, p) => /arm/.test(b) ? 0.026 : 0.04, m);
-      { const hm = ring(hipY + 0.06); skirt(body, hipY + 0.09, hipY - 0.12 * sc2, hm.w.x / 2 + 0.042, hm.w.x / 2 + 0.06, hm.w.z / 2 + 0.05, m, { rows: 5, legs: 0.35, cz: hm.c.z }); }
+      { const hm = ring(hipY + 0.06); skirt(body, hipY + 0.09, hipY - 0.12 * sc2, hm.w.x / 2 + 0.03, hm.w.x / 2 + 0.045, hm.w.z / 2 + 0.035, m, { rows: 5, legs: 0.45, cz: hm.c.z }); }
       skirt(body, neckY + 0.05 * sc2, neckY - 0.06, nk.w.x / 2 + 0.02, nk.w.x / 2 + 0.085, nk.w.z / 2 + 0.03, m, { rows: 4, bone: 'spine_03', cz: nk.c.z }); }
     if (spec.top === 'coat') { shell(body, (b, p) => TORSO.test(b) && wristOK(b) && !/neck/.test(b) && p.y > hipY + 0.02, (b) => /arm/.test(b) ? 0.03 : 0.05, cloth(spec.topC));
       const bx = new THREE.Box3(); for (let i = 0; i < Pp.count; i += 3) { v.fromBufferAttribute(Pp, i).applyMatrix4(body.bindMatrix); if (Math.abs(v.y - (hipY + 0.07)) < 0.03 && Math.abs(v.x) < 0.3) bx.expandByPoint(v); }
