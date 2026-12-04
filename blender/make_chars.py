@@ -19,11 +19,11 @@ TS = importlib.import_module(PKG + '.services.targetservice').TargetService
 
 # age: 0 = 1 yr, 0.1875 = 11 yrs, 0.5 = 25 yrs, 1 = 90 yrs
 CHARS = {
-  'father': dict(macro=dict(gender=1.0, age=0.62, muscle=0.58, weight=0.55, height=0.62, proportions=0.6), clothes=['male_casualsuit04', 'shoes03']),
-  'girl1':  dict(macro=dict(gender=0.0, age=0.215, muscle=0.5, weight=0.48, height=0.55, proportions=0.5), clothes=['female_casualsuit01', 'shoes02']),
-  'girl2':  dict(macro=dict(gender=0.0, age=0.18, muscle=0.5, weight=0.5, height=0.5, proportions=0.5), clothes=['female_casualsuit02', 'shoes02']),
+  'father': dict(macro=dict(gender=1.0, age=0.62, muscle=0.58, weight=0.55, height=0.62, proportions=0.6), clothes=['shoes03']),
+  'girl1':  dict(macro=dict(gender=0.0, age=0.215, muscle=0.5, weight=0.48, height=0.55, proportions=0.5), clothes=['shoes02']),
+  'girl2':  dict(macro=dict(gender=0.0, age=0.18, muscle=0.5, weight=0.5, height=0.5, proportions=0.5), clothes=['shoes02']),
   'cop_a':  dict(macro=dict(gender=1.0, age=0.6, muscle=0.6, weight=0.62, height=0.6, proportions=0.6), clothes=['male_elegantsuit01', 'shoes01']),
-  'cop_b':  dict(macro=dict(gender=1.0, age=0.7, muscle=0.5, weight=0.7, height=0.55, proportions=0.55), clothes=['male_worksuit01', 'shoes06']),
+  'cop_b':  dict(macro=dict(gender=1.0, age=0.7, muscle=0.5, weight=0.7, height=0.55, proportions=0.55), clothes=['male_elegantsuit01', 'shoes06']),
 }
 def clear():
   bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete()
@@ -56,6 +56,9 @@ for name, spec in CHARS.items():
     p = AS.find_asset_absolute_path(c + '/' + c + '.mhclo', 'clothes')
     if not p: print('[warn] missing clothes', c); continue
     HS.add_mhclo_asset(p, body, asset_type='Clothes', subdiv_levels=0); got.append(c)
+  # keep the whole body (the tailored garments are grown from its skin): drop the clothes' delete-masks, keep the helper mask
+  for m in list(body.modifiers):
+    if m.type == 'MASK' and 'helper' not in m.name.lower() and 'joint' not in m.name.lower(): print('[mask] removed', m.name); body.modifiers.remove(m)
   for o in bpy.data.objects: bake_shapekeys(o)
   shrink_head(body)
   rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); rig.name = name
