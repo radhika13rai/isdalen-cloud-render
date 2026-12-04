@@ -205,7 +205,7 @@ gm = ter.modifiers.new('grass', 'NODES'); gm.node_group = ng
 def lin(h): return tuple(((h >> s & 255) / 255) ** 2.2 for s in (16, 8, 0))
 GREEN = bpy.data.materials.new('green'); GREEN.use_nodes = True; gb = GREEN.node_tree.nodes['Principled BSDF']
 gb.inputs['Base Color'].default_value = (*lin(0x3a7a55), 1); gb.inputs['Roughness'].default_value = 0.42; gb.inputs['Coat Weight'].default_value = 0.35
-SHOE = bpy.data.materials.new('shoe'); SHOE.use_nodes = True; sb = SHOE.node_tree.nodes['Principled BSDF']; sb.inputs['Base Color'].default_value = (*lin(0x1a1816), 1); sb.inputs['Roughness'].default_value = 0.55
+SHOE = bpy.data.materials.new('shoe'); SHOE.use_nodes = True; sb = SHOE.node_tree.nodes['Principled BSDF']; sb.inputs['Base Color'].default_value = (*lin(0x2b2119), 1); sb.inputs['Roughness'].default_value = 0.45
 
 def import_char(name, loc, face_to):
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/{name}.glb')
@@ -214,10 +214,22 @@ def import_char(name, loc, face_to):
     body = next(o for o in objs if o.type == 'MESH' and o.name.lower().split('.')[-1].startswith('body') or (o.type == 'MESH' and o.name.lower().endswith('body')))
     for o in objs:
         if o.type == 'MESH':
-            if o is body or 'eye' in o.name.lower() or 'poly' in o.name.lower():
+            nm = o.name.lower()
+            if o is body or 'eye' in nm or 'poly' in nm:
                 o.data.materials.clear(); o.data.materials.append(GREEN)
+            elif 'boot' in nm or 'shoe' in nm:
+                o.data.materials.clear(); o.data.materials.append(SHOE)
             for p in o.data.polygons: p.use_smooth = True
             log('mesh', o.name, [m.name for m in o.data.materials if m])
+    for o in [o for o in objs if o.type == 'MESH' and o.name.lower().startswith('icosphere')]: bpy.data.objects.remove(o)
+    objs = [o for o in objs if o.name in bpy.data.objects]
+    tops = [o for o in objs if o.type == 'MESH' and any(k in o.name.lower() for k in ('sweater', 'lusekofta', 'jacket', 'coat'))]
+    pants = [o for o in objs if o.type == 'MESH' and 'pants' in o.name.lower()]
+    if tops and pants:
+        pz = arm.data.bones['pelvis'].head_local.z
+        for o in pants:
+            bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if (arm.matrix_world.inverted() @ (M @ v.co)).z > pz + 0.02], context='VERTS'); bm.to_mesh(o.data); bm.free()
     arm.location = (loc[0], loc[1], H(*loc) - 0.01)
     dx, dy = face_to[0] - loc[0], face_to[1] - loc[1]; arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
     bpy.context.view_layer.update()
@@ -420,7 +432,6 @@ log('scatter done'); log('characters')
 father, fb = import_char('father', FAM, SITE)
 g1, b1 = import_char('girl1', (FAM[0] + 0.95, FAM[1] + 0.85), SITE)
 g2, b2 = import_char('girl2', (FAM[0] + 1.0, FAM[1] - 0.75), (SITE[0], SITE[1] - 3))
-for a, b, hc in ((father, fb, 0xb7ae9c), (g1, b1, 0xb7ae9c), (g2, b2, 0xa8452e)): mannequin_head(a, b, hc)
 # poses
 arms_down(father, 'l'); aim(father, 'upperarm_r', cdir(father, -0.12, 1, 0.22)); aim(father, 'lowerarm_r', cdir(father, -0.1, 1, 0.26)); aim(father, 'hand_r', cdir(father, -0.1, 1, 0.24))
 turn(father, 'spine_02', Vector((0, 0, 1)), math.radians(-6))
