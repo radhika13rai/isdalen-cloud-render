@@ -1,11 +1,177 @@
 {
+ "woman": {
+  "clothes": [
+   "turtle_neck",
+   "elvs_disco_pencilskirt1",
+   "botastaconbajo",
+   "coat",
+   "skin:lightskinfemale_natural_makeup.mhmat",
+   "eyes:high-poly.mhclo",
+   "hair:ponytail01.mhclo",
+   "eyebrows:eyebrow011.mhclo",
+   "eyelashes:eyelashes01.mhclo"
+  ],
+  "bones": [
+   "Root",
+   "pelvis",
+   "spine_01",
+   "spine_02",
+   "spine_03",
+   "clavicle_l",
+   "upperarm_l",
+   "lowerarm_l",
+   "hand_l",
+   "index_01_l",
+   "index_02_l",
+   "index_03_l",
+   "middle_01_l",
+   "middle_02_l",
+   "middle_03_l",
+   "pinky_01_l",
+   "pinky_02_l",
+   "pinky_03_l",
+   "ring_01_l",
+   "ring_02_l",
+   "ring_03_l",
+   "thumb_01_l",
+   "thumb_02_l",
+   "thumb_03_l",
+   "clavicle_r",
+   "upperarm_r",
+   "lowerarm_r",
+   "hand_r",
+   "index_01_r",
+   "index_02_r",
+   "index_03_r",
+   "middle_01_r",
+   "middle_02_r",
+   "middle_03_r",
+   "pinky_01_r",
+   "pinky_02_r",
+   "pinky_03_r",
+   "ring_01_r",
+   "ring_02_r",
+   "ring_03_r",
+   "thumb_01_r",
+   "thumb_02_r",
+   "thumb_03_r",
+   "neck_01",
+   "head",
+   "thigh_l",
+   "calf_l",
+   "foot_l",
+   "ball_l",
+   "thigh_r",
+   "calf_r",
+   "foot_r",
+   "ball_r"
+  ],
+  "meshes": [
+   "woman.body",
+   "woman.botastaconbajo",
+   "woman.coat",
+   "woman.elvs_disco_pencilskirt1",
+   "woman.eyebrow011",
+   "woman.eyelashes01",
+   "woman.high-poly",
+   "woman.ponytail01",
+   "woman.turtle_neck"
+  ],
+  "size": 22108960,
+  "height": 1.403511881828308
+ },
+ "detective": {
+  "clothes": [
+   "jacket_tie_pants",
+   "mens_trench_coat_elv1",
+   "boots_ankle_male",
+   "m_trilby_hat",
+   "skin:middleage_caucasian_male.mhmat",
+   "eyes:high-poly.mhclo",
+   "hair:short02.mhclo",
+   "eyebrows:eyebrow001.mhclo",
+   "eyelashes:eyelashes01.mhclo"
+  ],
+  "bones": [
+   "Root",
+   "pelvis",
+   "spine_01",
+   "spine_02",
+   "spine_03",
+   "clavicle_l",
+   "upperarm_l",
+   "lowerarm_l",
+   "hand_l",
+   "index_01_l",
+   "index_02_l",
+   "index_03_l",
+   "middle_01_l",
+   "middle_02_l",
+   "middle_03_l",
+   "pinky_01_l",
+   "pinky_02_l",
+   "pinky_03_l",
+   "ring_01_l",
+   "ring_02_l",
+   "ring_03_l",
+   "thumb_01_l",
+   "thumb_02_l",
+   "thumb_03_l",
+   "clavicle_r",
+   "upperarm_r",
+   "lowerarm_r",
+   "hand_r",
+   "index_01_r",
+   "index_02_r",
+   "index_03_r",
+   "middle_01_r",
+   "middle_02_r",
+   "middle_03_r",
+   "pinky_01_r",
+   "pinky_02_r",
+   "pinky_03_r",
+   "ring_01_r",
+   "ring_02_r",
+   "ring_03_r",
+   "thumb_01_r",
+   "thumb_02_r",
+   "thumb_03_r",
+   "neck_01",
+   "head",
+   "thigh_l",
+   "calf_l",
+   "foot_l",
+   "ball_l",
+   "thigh_r",
+   "calf_r",
+   "foot_r",
+   "ball_r"
+  ],
+  "meshes": [
+   "detective.body",
+   "detective.boots_ankle_male",
+   "detective.eyebrow001",
+   "detective.eyelashes01",
+   "detective.high-poly",
+   "detective.jacket_tie_pants",
+   "detective.m_trilby_hat",
+   "detective.mens_trench_coat_elv1",
+   "detective.short02"
+  ],
+  "size": 24934872,
+  "height": 1.709733486175537
+ },
  "father": {
   "clothes": [
    "sweater_fisherman",
    "pants_wool",
    "boots_ankle_male",
    "knitted_hat_01",
-   "eyes:low-poly"
+   "skin:middleage_caucasian_male.mhmat",
+   "eyes:high-poly.mhclo",
+   "hair:short04.mhclo",
+   "eyebrows:eyebrow003.mhclo",
+   "eyelashes:eyelashes01.mhclo"
   ],
   "bones": [
    "Root",
@@ -65,12 +231,15 @@
   "meshes": [
    "father.body",
    "father.boots_ankle_male",
+   "father.eyebrow003",
+   "father.eyelashes01",
+   "father.high-poly",
    "father.knitted_hat_01",
-   "father.low-poly",
    "father.pants_wool",
+   "father.short04",
    "father.sweater_fisherman"
   ],
-  "size": 24062028,
+  "size": 30369904,
   "height": 1.710357427597046
  },
  "girl1": {
@@ -79,7 +248,11 @@
    "pants_wool",
    "boots_ankle",
    "knitted_hat_01",
-   "eyes:low-poly"
+   "skin:young_caucasian_female.mhmat",
+   "eyes:high-poly.mhclo",
+   "hair:braid01.mhclo",
+   "eyebrows:eyebrow010.mhclo",
+   "eyelashes:eyelashes01.mhclo"
   ],
   "bones": [
    "Root",
@@ -139,12 +312,15 @@
   "meshes": [
    "girl1.body",
    "girl1.boots_ankle",
+   "girl1.braid01",
+   "girl1.eyebrow010",
+   "girl1.eyelashes01",
    "girl1.f_lusekofta",
+   "girl1.high-poly",
    "girl1.knitted_hat_01",
-   "girl1.low-poly",
    "girl1.pants_wool"
   ],
-  "size": 78945656,
+  "size": 86481608,
   "height": 1.2041083574295044
  },
  "girl2": {
@@ -153,7 +329,11 @@
    "pants_wool",
    "boots_ankle",
    "elvs_beanie_slouch",
-   "eyes:low-poly"
+   "skin:young_caucasian_female.mhmat",
+   "eyes:high-poly.mhclo",
+   "hair:bob01.mhclo",
+   "eyebrows:eyebrow010.mhclo",
+   "eyelashes:eyelashes01.mhclo"
   ],
   "bones": [
    "Root",
@@ -211,14 +391,17 @@
    "ball_r"
   ],
   "meshes": [
+   "girl2.bob01",
    "girl2.body",
    "girl2.boots_ankle",
    "girl2.elvs_beanie_slouch",
+   "girl2.eyebrow010",
+   "girl2.eyelashes01",
+   "girl2.high-poly",
    "girl2.knitted_sweater_01",
-   "girl2.low-poly",
    "girl2.pants_wool"
   ],
-  "size": 20990936,
+  "size": 30212972,
   "height": 1.115464687347412
  },
  "cop_a": {
@@ -227,7 +410,11 @@
    "mens_trench_coat_elv1",
    "boots_ankle_male",
    "uniform_cap",
-   "eyes:low-poly"
+   "skin:middleage_caucasian_male.mhmat",
+   "eyes:high-poly.mhclo",
+   "hair:short02.mhclo",
+   "eyebrows:eyebrow001.mhclo",
+   "eyelashes:eyelashes01.mhclo"
   ],
   "bones": [
    "Root",
@@ -287,12 +474,15 @@
   "meshes": [
    "cop_a.body",
    "cop_a.boots_ankle_male",
+   "cop_a.eyebrow001",
+   "cop_a.eyelashes01",
+   "cop_a.high-poly",
    "cop_a.jacket_tie_pants",
-   "cop_a.low-poly",
    "cop_a.mens_trench_coat_elv1",
+   "cop_a.short02",
    "cop_a.uniform_cap"
   ],
-  "size": 16666516,
+  "size": 24273208,
   "height": 1.6810126304626465
  },
  "cop_b": {
@@ -301,7 +491,11 @@
    "uniform_pants",
    "boots_ankle_male",
    "uniform_cap",
-   "eyes:low-poly"
+   "skin:young_caucasian_male.mhmat",
+   "eyes:high-poly.mhclo",
+   "hair:short02.mhclo",
+   "eyebrows:eyebrow002.mhclo",
+   "eyelashes:eyelashes01.mhclo"
   ],
   "bones": [
    "Root",
@@ -361,12 +555,15 @@
   "meshes": [
    "cop_b.body",
    "cop_b.boots_ankle_male",
-   "cop_b.low-poly",
+   "cop_b.eyebrow002",
+   "cop_b.eyelashes01",
+   "cop_b.high-poly",
+   "cop_b.short02",
    "cop_b.uniform_cap",
    "cop_b.uniform_jacket",
    "cop_b.uniform_pants"
   ],
-  "size": 22746016,
-  "height": 1.620887041091919
+  "size": 30384348,
+  "height": 1.6689939498901367
  }
 }
