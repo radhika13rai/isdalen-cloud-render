@@ -1,0 +1,35 @@
+name: Render stills
+on:
+  workflow_dispatch:
+    inputs:
+      times:
+        description: 'Seconds to render as stills (space separated)'
+        required: true
+        default: '3 9 11 14 16.5 20.5 26 29'
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Lemo-Opuscar toolkit
+        run: |
+          git clone --filter=blob:none https://github.com/lemomo-ai/lemo-opuscar.git lemo
+          cd lemo && git checkout 439b98a && git apply ../lemo-browser.patch
+          npm install --no-audit --no-fund
+          npx playwright-core install --with-deps chromium
+      - name: Render stills (WebGL on SwiftShader)
+        env:
+          TIMES: ${{ github.event.inputs.times }}
+          LEMO_ANGLE: swiftshader
+          LEMO_CHROME_ARGS: --enable-unsafe-swiftshader
+        run: |
+          cd lemo
+          node core/render/still.mjs "$GITHUB_WORKSPACE/scene" $TIMES --out "$GITHUB_WORKSPACE/stills"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stills
+          path: stills/
