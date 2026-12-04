@@ -1,0 +1,190 @@
+{
+ "sweater_fisherman": {
+  "nid": "1187",
+  "title": "Fisherman Sweater",
+  "author": "MargaretToigo",
+  "license": "CC0",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1552483805/sweater_fisherman.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1877840273/sweater_fisherman.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/547018862/shirt-knit-NORM.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1275520825/sweater_fisherman.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/550450202/shirt-knit.png"
+  ]
+ },
+ "pants_wool": {
+  "nid": "1194",
+  "title": "Wool Pants",
+  "author": "MargaretToigo",
+  "license": "CC0",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/545215798/pants_wool.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1471644656/pants_wool.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/286296307/pants_wool.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1155215400/Pants_wool.png"
+  ]
+ },
+ "boots_ankle_male": {
+  "nid": "1743",
+  "title": "Ankle Boots Male",
+  "author": "MargaretToigo",
+  "license": "CC0",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1391865318/boots_ankle_male.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1532475373/boots_ankle_male.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1651252535/BootsAnkle-spec.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/544421853/BootsAnkle-norm.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/720949648/boots_ankle_male.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1408591338/BootsAnkleM.png"
+  ]
+ },
+ "boots_ankle": {
+  "nid": "1738",
+  "title": "Ankle Boots Female",
+  "author": "MargaretToigo",
+  "license": "CC0",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1341113455/boots_ankle.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/315731864/boots_ankle.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/371057513/BootsAnkle-spec.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/847749664/BootsAnkle-norm.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/609559763/boots_ankle.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/634878814/BootsAnkle.png"
+  ]
+ },
+ "f_lusekofta": {
+  "nid": "1527",
+  "title": "F Lusekofta",
+  "author": "Mindfront",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/540975292/f_lusekofta.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/7110232/F_Lusekofta_METAL.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/674681676/f_lusekofta.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1562291693/F_Lusekofta_SPEC.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1437982004/F_Lusekofta_NRM.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/183051602/f_lusekofta.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1438262543/F_Lusekofta.png"
+  ]
+ },
+ "knitted_sweater_01": {
+  "nid": "660",
+  "title": "Knitted Sweater 01",
+  "author": "Mindfront",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/633516452/knitted_sweater_01.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1880307685/knitted_sweater_01.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/459527170/Knitted_Sweater_01_SPEC.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1560418977/Knitted_Sweater_01_NRM.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1883267030/knitted_sweater_01.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1810772383/Knitted_Sweater_01.png"
+  ]
+ },
+ "knitted_sweater_02": {
+  "nid": "661",
+  "title": "Knitted Sweater 02",
+  "author": "Mindfront",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/910506284/knitted_sweater_02.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1932149406/knitted_sweater_02.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1724054966/Knitted_Sweater_02_SPEC.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/428154003/Knitted_Sweater_02_NRM.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1208959878/knitted_sweater_02.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1646706905/Knitted_Sweater_02.png"
+  ]
+ },
+ "knitted_hat_01": {
+  "nid": "745",
+  "title": "Knitted Hat 01",
+  "author": "Mindfront",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/843175107/knitted_hat_01.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1662753144/knitted_hat_01.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1117436798/Knitted_Hat_01_SPEC.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/443039347/Knitted_Hat_01_NRM.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1307585204/knitted_hat_01.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1291760706/Knitted_Hat_01.png"
+  ]
+ },
+ "elvs_beanie_slouch": {
+  "nid": "2088",
+  "title": "Elvs slouchy beanie1",
+  "author": "Elvaerwyn",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1344696543/elvs_beanie_slouch.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/701770079/elvs_beanie_slouch.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1730733960/herringnormals.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1634646148/elvs_beanie_slouch.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/2113786204/herrinbonemens1.png"
+  ]
+ },
+ "jacket_tie_pants": {
+  "nid": "1265",
+  "title": "Men's Suit Tie and Jacket",
+  "author": "MargaretToigo",
+  "license": "CC0",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/489317868/jacket_tie_pants.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/542298342/Suit-tie-Jacket-bump.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1123714650/jacket_tie_pants.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/88326358/Suit-tie-Jacket-spec.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/2004310191/jacket_tie_pants.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/436335329/Suit-tie-Jacket-diff.png"
+  ]
+ },
+ "mens_trench_coat_elv1": {
+  "nid": "1815",
+  "title": "Elvs Male Trench Coat1",
+  "author": "Elvaerwyn",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/2708597/mens_trench_coat_elv1.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1771718739/mens_trench_coat_elv1.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1210216429/mens_trench_coat_elv1.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/333012365/trench1.jpg"
+  ]
+ },
+ "uniform_jacket": {
+  "nid": "629",
+  "title": "uniform jacket (train driver)",
+  "author": "punkduck",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/686685057/uniform_jacket.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/1170370013/uniform_jacket.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/25429071/uniform_jacket_normals.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/1273355801/uniform_jacket.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/270740060/uniform_jacket.png"
+  ]
+ },
+ "uniform_pants": {
+  "nid": "630",
+  "title": "uniform pants (train driver)",
+  "author": "punkduck",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/1891524357/uniform_pants.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/444683218/uniform_pants.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/1705623620/uniform_pants_normals.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/1582676689/uniform_pants.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/1812166270/uniform_pants.png"
+  ]
+ },
+ "uniform_cap": {
+  "nid": "631",
+  "title": "uniform cap (train driver)",
+  "author": "punkduck",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/2036679823/uniform_cap.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/326093513/uniform_cap.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/913925831/uniform_cap_normals.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/58135164/uniform_cap.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/943202306/uniform_cap.png"
+  ]
+ }
+}

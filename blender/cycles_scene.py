@@ -211,11 +211,13 @@ def import_char(name, loc, face_to):
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/{name}.glb')
     objs = [o for o in bpy.data.objects if o not in before]
     arm = next(o for o in objs if o.type == 'ARMATURE')
-    body = next(o for o in objs if o.type == 'MESH' and 'body' in o.name.lower())
+    body = next(o for o in objs if o.type == 'MESH' and o.name.lower().split('.')[-1].startswith('body') or (o.type == 'MESH' and o.name.lower().endswith('body')))
     for o in objs:
         if o.type == 'MESH':
-            o.data.materials.clear(); o.data.materials.append(GREEN if o is body else SHOE)
+            if o is body or 'eye' in o.name.lower() or 'poly' in o.name.lower():
+                o.data.materials.clear(); o.data.materials.append(GREEN)
             for p in o.data.polygons: p.use_smooth = True
+            log('mesh', o.name, [m.name for m in o.data.materials if m])
     arm.location = (loc[0], loc[1], H(*loc) - 0.01)
     dx, dy = face_to[0] - loc[0], face_to[1] - loc[1]; arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
     bpy.context.view_layer.update()
@@ -249,7 +251,7 @@ def mannequin_head(arm, body, hat_col):
     hv = head_verts(body, 0.3)
     bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
     sel = [bm.verts[i] for i in hv]
-    for it in range(28):                      # fill concavities only: a vertex moves toward its neighbours' average only if that is outward
+    for it in range(10):                      # fill concavities only: a vertex moves toward its neighbours' average only if that is outward
         bm.normal_update(); moves = []
         for v in sel:
             nb = [e.other_vert(v) for e in v.link_edges]
@@ -260,7 +262,6 @@ def mannequin_head(arm, body, hat_col):
     for it in range(3):
         bmesh.ops.smooth_vert(bm, verts=sel, factor=0.35, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(body.data); bm.free(); body.data.update()
-    knit_hat(arm, body, hat_col)
 
 def knit_hat(arm, body, hat_col):
     """Beanie shaped to the real skull: cut above the brow (lower at the back), eased out, slight slouch, folded cuff, bobble."""
@@ -413,7 +414,7 @@ def dress(arm, body, top_col, legs_col, hem=0.2, ease=0.035):
     pin_legs = lambda p: 1.0 if p.z > wz - 0.035 else (0.35 if any(p.z < a.z + 0.04 and (p - a).length < 0.12 for a in ankles) else 0.0)
     finish_garment(arm, arm.name + '_legs', bm, legs_col, T_HERR, 7, pin_legs, op)
 
-SIMF = 24
+SIMF = 2
 
 log('scatter done'); log('characters')
 father, fb = import_char('father', FAM, SITE)
@@ -426,7 +427,6 @@ turn(father, 'spine_02', Vector((0, 0, 1)), math.radians(-6))
 for a in (g1, g2):
     arms_down(a, 'l', 0.14, 0.12, 0.45); arms_down(a, 'r', 0.14, 0.12, 0.45)
 aim(g2, 'neck_01', cdir(g2, 0.25, 0.4, 1)); aim(g1, 'thigh_l', cdir(g1, 0.05, 0.22, -1)); aim(g1, 'calf_l', cdir(g1, 0.05, 0.05, -1))
-dress(father, fb, 0x4b5a46, 0x3a3630); dress(g1, b1, 0x7a4f34, 0x2f3442); dress(g2, b2, 0x5f6440, 0x3b3a44)
 
 log('dressed'); log('cloth sim')
 sc.frame_start, sc.frame_end = 1, SIMF

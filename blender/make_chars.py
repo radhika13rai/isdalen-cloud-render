@@ -3,6 +3,7 @@
 import bpy, os, sys, zipfile, json, bmesh, glob
 from mathutils import Vector
 OUT = sys.argv[sys.argv.index('--') + 1]; PACK = sys.argv[sys.argv.index('--') + 2]
+COMM = sys.argv[sys.argv.index('--') + 3] if len(sys.argv) > sys.argv.index('--') + 3 else ''
 os.makedirs(OUT, exist_ok=True)
 PKG = 'bl_ext.user_default.mpfb'
 import addon_utils
@@ -18,12 +19,12 @@ AS = importlib.import_module(PKG + '.services.assetservice').AssetService
 TS = importlib.import_module(PKG + '.services.targetservice').TargetService
 
 # age: 0 = 1 yr, 0.1875 = 11 yrs, 0.5 = 25 yrs, 1 = 90 yrs
-CHARS = {
-  'father': dict(macro=dict(gender=1.0, age=0.62, muscle=0.58, weight=0.55, height=0.62, proportions=0.6), clothes=['shoes03']),
-  'girl1':  dict(macro=dict(gender=0.0, age=0.215, muscle=0.5, weight=0.48, height=0.55, proportions=0.5), clothes=['shoes02']),
-  'girl2':  dict(macro=dict(gender=0.0, age=0.18, muscle=0.5, weight=0.5, height=0.5, proportions=0.5), clothes=['shoes02']),
-  'cop_a':  dict(macro=dict(gender=1.0, age=0.6, muscle=0.6, weight=0.62, height=0.6, proportions=0.6), clothes=['male_elegantsuit01', 'shoes01']),
-  'cop_b':  dict(macro=dict(gender=1.0, age=0.7, muscle=0.5, weight=0.7, height=0.55, proportions=0.55), clothes=['male_elegantsuit01', 'shoes06']),
+CHARS = {   # 1970 Norway: MakeHuman community clothes (CC0 / CC BY, see CREDITS.md)
+  'father': dict(macro=dict(gender=1.0, age=0.62, muscle=0.58, weight=0.55, height=0.62, proportions=0.6), clothes=['sweater_fisherman', 'pants_wool', 'boots_ankle_male', 'knitted_hat_01']),
+  'girl1':  dict(macro=dict(gender=0.0, age=0.215, muscle=0.5, weight=0.48, height=0.55, proportions=0.5), clothes=['f_lusekofta', 'pants_wool', 'boots_ankle', 'knitted_hat_01']),
+  'girl2':  dict(macro=dict(gender=0.0, age=0.18, muscle=0.5, weight=0.5, height=0.5, proportions=0.5), clothes=['knitted_sweater_01', 'pants_wool', 'boots_ankle', 'elvs_beanie_slouch']),
+  'cop_a':  dict(macro=dict(gender=1.0, age=0.6, muscle=0.6, weight=0.62, height=0.6, proportions=0.6), clothes=['jacket_tie_pants', 'mens_trench_coat_elv1', 'boots_ankle_male', 'uniform_cap']),
+  'cop_b':  dict(macro=dict(gender=1.0, age=0.7, muscle=0.5, weight=0.7, height=0.55, proportions=0.55), clothes=['uniform_jacket', 'uniform_pants', 'boots_ankle_male', 'uniform_cap']),
 }
 def clear():
   bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete()
@@ -53,14 +54,14 @@ for name, spec in CHARS.items():
   HS.add_builtin_rig(body, 'game_engine', import_weights=True)
   got = []
   for c in spec['clothes']:
-    p = AS.find_asset_absolute_path(c + '/' + c + '.mhclo', 'clothes')
+    p = os.path.join(COMM, c, c + '.mhclo') if COMM and os.path.exists(os.path.join(COMM, c, c + '.mhclo')) else AS.find_asset_absolute_path(c + '/' + c + '.mhclo', 'clothes')
     if not p: print('[warn] missing clothes', c); continue
     HS.add_mhclo_asset(p, body, asset_type='Clothes', subdiv_levels=0); got.append(c)
-  # keep the whole body (the tailored garments are grown from its skin): drop the clothes' delete-masks, keep the helper mask
-  for m in list(body.modifiers):
-    if m.type == 'MASK' and 'helper' not in m.name.lower() and 'joint' not in m.name.lower(): print('[mask] removed', m.name); body.modifiers.remove(m)
+  for ey in ('low-poly', 'high-poly'):          # eyeballs fill the sockets (coloured green in the scene: sculpted mannequin eyes)
+    p = AS.find_asset_absolute_path(ey + '/' + ey + '.mhclo', 'eyes')
+    if p: HS.add_mhclo_asset(p, body, asset_type='Eyes', subdiv_levels=0); got.append('eyes:' + ey); break
+  print('[mods]', [(m.type, m.name) for m in body.modifiers])   # clothes' delete-masks stay: no body poking through
   for o in bpy.data.objects: bake_shapekeys(o)
-  shrink_head(body)
   rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); rig.name = name
   bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in bpy.data.objects if o.type in ('MESH', 'ARMATURE')]
   bpy.context.view_layer.objects.active = rig
