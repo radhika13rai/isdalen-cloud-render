@@ -19,13 +19,33 @@ AS = importlib.import_module(PKG + '.services.assetservice').AssetService
 TS = importlib.import_module(PKG + '.services.targetservice').TargetService
 
 # age: 0 = 1 yr, 0.1875 = 11 yrs, 0.5 = 25 yrs, 1 = 90 yrs
-CHARS = {   # 1970 Norway: MakeHuman community clothes (CC0 / CC BY, see CREDITS.md)
-  'father': dict(macro=dict(gender=1.0, age=0.62, muscle=0.58, weight=0.55, height=0.62, proportions=0.6), clothes=['sweater_fisherman', 'pants_wool', 'boots_ankle_male', 'knitted_hat_01']),
-  'girl1':  dict(macro=dict(gender=0.0, age=0.215, muscle=0.5, weight=0.48, height=0.55, proportions=0.5), clothes=['f_lusekofta', 'pants_wool', 'boots_ankle', 'knitted_hat_01']),
-  'girl2':  dict(macro=dict(gender=0.0, age=0.18, muscle=0.5, weight=0.5, height=0.5, proportions=0.5), clothes=['knitted_sweater_01', 'pants_wool', 'boots_ankle', 'elvs_beanie_slouch']),
-  'cop_a':  dict(macro=dict(gender=1.0, age=0.6, muscle=0.6, weight=0.62, height=0.6, proportions=0.6), clothes=['jacket_tie_pants', 'mens_trench_coat_elv1', 'boots_ankle_male', 'uniform_cap']),
-  'cop_b':  dict(macro=dict(gender=1.0, age=0.7, muscle=0.5, weight=0.7, height=0.55, proportions=0.55), clothes=['uniform_jacket', 'uniform_pants', 'boots_ankle_male', 'uniform_cap']),
+CHARS = {   # 1970 Norway: MakeHuman community clothes (CC0 / CC BY, see CREDITS.md); skin = real texture (blue extras are tinted in the scene)
+  'woman':  dict(macro=dict(gender=0.0, age=0.56, muscle=0.45, weight=0.45, height=0.42, proportions=0.65), clothes=['turtle_neck', 'elvs_disco_pencilskirt1', 'botastaconbajo', 'coat'],
+                 skin=['lightskinfemale_natural_makeup', 'middleage_caucasian_female', 'young_caucasian_female'], hair=['ponytail01', 'bob02'], brows='eyebrow011'),
+  'detective': dict(macro=dict(gender=1.0, age=0.68, muscle=0.55, weight=0.6, height=0.62, proportions=0.6), clothes=['jacket_tie_pants', 'mens_trench_coat_elv1', 'boots_ankle_male', 'm_trilby_hat'],
+                 skin=['middleage_caucasian_male', 'old_caucasian_male', 'young_caucasian_male'], hair=['short02', 'short04'], brows='eyebrow001'),
+  'father': dict(macro=dict(gender=1.0, age=0.62, muscle=0.58, weight=0.55, height=0.62, proportions=0.6), clothes=['sweater_fisherman', 'pants_wool', 'boots_ankle_male', 'knitted_hat_01'],
+                 skin=['middleage_caucasian_male', 'young_caucasian_male'], hair=['short04', 'short02'], brows='eyebrow003'),
+  'girl1':  dict(macro=dict(gender=0.0, age=0.215, muscle=0.5, weight=0.48, height=0.55, proportions=0.5), clothes=['f_lusekofta', 'pants_wool', 'boots_ankle', 'knitted_hat_01'],
+                 skin=['young_caucasian_female'], hair=['braid01', 'ponytail01'], brows='eyebrow010'),
+  'girl2':  dict(macro=dict(gender=0.0, age=0.18, muscle=0.5, weight=0.5, height=0.5, proportions=0.5), clothes=['knitted_sweater_01', 'pants_wool', 'boots_ankle', 'elvs_beanie_slouch'],
+                 skin=['young_caucasian_female'], hair=['bob01', 'ponytail01'], brows='eyebrow010'),
+  'cop_a':  dict(macro=dict(gender=1.0, age=0.6, muscle=0.6, weight=0.62, height=0.6, proportions=0.6), clothes=['jacket_tie_pants', 'mens_trench_coat_elv1', 'boots_ankle_male', 'uniform_cap'],
+                 skin=['middleage_caucasian_male'], hair=['short02'], brows='eyebrow001'),
+  'cop_b':  dict(macro=dict(gender=1.0, age=0.55, muscle=0.5, weight=0.6, height=0.58, proportions=0.55), clothes=['uniform_jacket', 'uniform_pants', 'boots_ankle_male', 'uniform_cap'],
+                 skin=['young_caucasian_male', 'middleage_caucasian_male'], hair=['short02'], brows='eyebrow002'),
 }
+def first_asset(names, kind, ext):
+  for n in names:
+    cp = os.path.join(COMM, n, n + ext) if COMM else ''
+    if cp and os.path.exists(cp): return cp
+    for cand in (os.path.join(data, kind, n, n + ext),):
+      if os.path.exists(cand): return cand
+    p = AS.find_asset_absolute_path(n + '/' + n + ext, kind)
+    if p: return p
+  hits = sorted(glob.glob(os.path.join(data, kind, '*', '*' + ext)))
+  print('[warn] none of', names, 'in', kind, '; have', [os.path.basename(h) for h in hits][:30])
+  return None
 def clear():
   bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete()
   for c in (bpy.data.meshes, bpy.data.armatures, bpy.data.materials, bpy.data.images): [c.remove(x) for x in list(c) if x.users == 0]
@@ -57,9 +77,13 @@ for name, spec in CHARS.items():
     p = os.path.join(COMM, c, c + '.mhclo') if COMM and os.path.exists(os.path.join(COMM, c, c + '.mhclo')) else AS.find_asset_absolute_path(c + '/' + c + '.mhclo', 'clothes')
     if not p: print('[warn] missing clothes', c); continue
     HS.add_mhclo_asset(p, body, asset_type='Clothes', subdiv_levels=0); got.append(c)
-  for ey in ('low-poly', 'high-poly'):          # eyeballs fill the sockets (coloured green in the scene: sculpted mannequin eyes)
-    p = AS.find_asset_absolute_path(ey + '/' + ey + '.mhclo', 'eyes')
-    if p: HS.add_mhclo_asset(p, body, asset_type='Eyes', subdiv_levels=0); got.append('eyes:' + ey); break
+  sk = first_asset(spec['skin'], 'skins', '.mhmat')
+  if sk: HS.set_character_skin(sk, body, skin_type='GAMEENGINE'); got.append('skin:' + os.path.basename(sk))
+  for kind, names, at in (('eyes', ['brown', 'high-poly', 'low-poly'], 'Eyes'), ('hair', spec['hair'], 'Hair'), ('eyebrows', [spec['brows'], 'eyebrow001'], 'Eyebrows'), ('eyelashes', ['eyelashes01', 'eyelashes02'], 'Eyelashes')):
+    p = first_asset(names, kind, '.mhclo')
+    if p:
+      try: HS.add_mhclo_asset(p, body, asset_type=at, subdiv_levels=0, material_type='MAKESKIN'); got.append(kind + ':' + os.path.basename(p))
+      except Exception as e: print('[warn]', kind, e)
   print('[mods]', [(m.type, m.name) for m in body.modifiers])   # clothes' delete-masks stay: no body poking through
   for o in bpy.data.objects: bake_shapekeys(o)
   rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); rig.name = name

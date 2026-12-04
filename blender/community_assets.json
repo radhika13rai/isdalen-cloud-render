@@ -186,5 +186,79 @@
    "http://files.makehumancommunity.org/sites/default/files/clothes/1665/58135164/uniform_cap.mhclo",
    "http://files.makehumancommunity.org/sites/default/files/clothes/1665/943202306/uniform_cap.png"
   ]
+ },
+ "turtle_neck": {
+  "nid": "1104",
+  "title": "Turtle Neck",
+  "author": "MargaretToigo",
+  "license": "CC0",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/89835902/turtle_neck.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1705980239/turtle_neck.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/887990814/TurtleNeckUV-norm.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/876388974/turtle_neck.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/745985932/TurtleNeck_teal.png"
+  ]
+ },
+ "elvs_disco_pencilskirt1": {
+  "nid": "2581",
+  "title": "Elvs Pencil Skirt 1",
+  "author": "Elvaerwyn",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/478239756/elvs_disco_pencilskirt1.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/478376288/elvs_disco_pencilskirt1.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1774510020/normals.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1117649560/elvs_disco_pencilskirt1.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/402665785/clothtexturevintagelv.png"
+  ]
+ },
+ "botastaconbajo": {
+  "nid": "853",
+  "title": "Low-heeled boots",
+  "author": "scailman",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2305/1212026927/botastaconbajo.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2305/1013442415/botastaconbajo.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2305/757667422/botas_tacon_bajo_nrml.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2305/1322162133/botastaconbajo.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2305/1656466169/botas_tacon_bajo.png"
+  ]
+ },
+ "coat": {
+  "nid": "443",
+  "title": "Winter coat",
+  "author": "punkduck",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/240429769/coat.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/635227267/coat.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/1679758305/coat.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1665/1594457680/coat.png"
+  ]
+ },
+ "m_trilby_hat": {
+  "nid": "1413",
+  "title": "Elvs Male Trilby Hat",
+  "author": "Elvaerwyn",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1134802044/m_trilby_hat.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1918096534/m_trilby_hat.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1755860021/trilby_normals.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1655852395/m_trilby_hat.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/1785009344/trilby_tex8.png"
+  ]
+ },
+ "lightskinfemale_natural_makeup": {
+  "nid": "1125",
+  "title": "Light Skin with Natural Makeup",
+  "author": "MargaretToigo",
+  "license": "CC0",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/skins/1968/181636911/lightskinfemale_natural_makeup.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/skins/1968/1946877117/young_lightskinned_female_diffuse4.png"
+  ]
  }
 }
