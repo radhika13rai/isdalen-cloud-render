@@ -8,15 +8,49 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 export const GREEN = new THREE.MeshPhysicalMaterial({ color: 0x3a7a55, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.5, envMapIntensity: 1.1 });
 const KNITC = { father: 0x7d7468, girl1: 0x9a8d80, girl2: 0x8b4a3c };
 const CAST = {      // file, clothing tint, hat
-  father: { file: 'father', tint: [0x4a5a48, 0x2f3238], hat: 'knit' },
-  girl1:  { file: 'girl1', tint: [0x7a5238, 0x343a48], hat: 'knit' },
-  girl2:  { file: 'girl2', tint: [0x66693f, 0x343a48], hat: 'knit' },
-  cop0:   { file: 'cop_a', tint: [0x1f2634, 0x1b1f28], hat: 'cap' },
-  cop1:   { file: 'cop_b', tint: [0x1d2330, 0x1a1d24], hat: 'cap' },
-  cop2:   { file: 'cop_a', tint: [0x222a38, 0x1b1f28], hat: 'cap' },
-  cop3:   { file: 'cop_b', tint: [0x1f2532, 0x1a1d24], hat: 'cap' },
+  father: { file: 'father', tint: [0x2f3238, 0x2f3238], hat: 'knit', top: 'anorak', topC: 0x4b5a46, legsC: 0x3a3630 },
+  girl1:  { file: 'girl1', tint: [0x343a48, 0x343a48], hat: 'knit', top: 'anorak', topC: 0x7a4f34, legsC: 0x2f3442 },
+  girl2:  { file: 'girl2', tint: [0x343a48, 0x343a48], hat: 'knit', top: 'anorak', topC: 0x5f6440, legsC: 0x3b3a44 },
+  cop0:   { file: 'cop_a', tint: [0x1f2634, 0x1b1f28], hat: 'cap', top: 'coat', topC: 0x1c2230, legsC: 0x171a22 },
+  cop1:   { file: 'cop_b', tint: [0x1d2330, 0x1a1d24], hat: 'cap', top: 'coat', topC: 0x1e2433, legsC: 0x171a22 },
+  cop2:   { file: 'cop_a', tint: [0x222a38, 0x1b1f28], hat: 'cap', top: 'coat', topC: 0x202636, legsC: 0x171a22 },
+  cop3:   { file: 'cop_b', tint: [0x1f2532, 0x1a1d24], hat: 'cap', top: 'coat', topC: 0x1d2331, legsC: 0x171a22 },
 };
 const loader = new GLTFLoader(), cache = {};
+// wool texture (tileable noise → normal map) for the tailored garments
+const woolN = (() => { const N = 256, h = new Float32Array(N * N), r = (() => { let a = 99; return () => (a = (a * 16807) % 2147483647) / 2147483647; })(); const g = Array.from({ length: 64 * 64 }, r);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const gx = x / 4, gy = y / 4, x0 = Math.floor(gx) % 64, y0 = Math.floor(gy) % 64, fx = gx % 1, fy = gy % 1, A = (i, j) => g[(j % 64) * 64 + (i % 64)];
+    h[y * N + x] = (A(x0, y0) * (1 - fx) + A(x0 + 1, y0) * fx) * (1 - fy) + (A(x0, y0 + 1) * (1 - fx) + A(x0 + 1, y0 + 1) * fx) * fy + Math.sin(y * 0.9) * 0.15; }
+  const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), d = x.createImageData(N, N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = (u, v) => h[((v + N) % N) * N + ((u + N) % N)]; let nx = (a(i - 1, j) - a(i + 1, j)) * 3, ny = (a(i, j - 1) - a(i, j + 1)) * 3; const l = Math.hypot(nx, ny, 1), q = (j * N + i) * 4;
+    d.data[q] = (nx / l * 0.5 + 0.5) * 255; d.data[q + 1] = (ny / l * 0.5 + 0.5) * 255; d.data[q + 2] = (1 / l * 0.5 + 0.5) * 255; d.data[q + 3] = 255; }
+  x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 14); return t; })();
+const cloth = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.96, normalMap: woolN, normalScale: new THREE.Vector2(0.6, 0.6), side: THREE.DoubleSide });
+// garment grown from the body: keep triangles whose vertices are driven by `keep(boneName, pos)`, push them out along the normal by `off(boneName, pos)`,
+// and skin the result to the same skeleton, so it follows every pose
+function shell(body, keep, off, mat) {
+  const g = body.geometry, P = g.attributes.position, N = g.attributes.normal, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, UV = g.attributes.uv, idx = g.index.array, bones = body.skeleton.bones;
+  const dom = i => { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const ww = SW.getComponent(i, k); if (ww > w) { w = ww; b = SI.getComponent(i, k); } } return bones[b].name; };
+  const map = new Map(), pos = [], nor = [], si = [], sw = [], uv = [], ind = [], v = new THREE.Vector3();
+  const use = i => { if (map.has(i)) return map.get(i); const bn = dom(i); v.fromBufferAttribute(P, i); const o = off(bn, v); const n = new THREE.Vector3().fromBufferAttribute(N, i);
+    pos.push(v.x + n.x * o, v.y + n.y * o, v.z + n.z * o); nor.push(n.x, n.y, n.z); for (let k = 0; k < 4; k++) { si.push(SI.getComponent(i, k)); sw.push(SW.getComponent(i, k)); } if (UV) uv.push(UV.getX(i), UV.getY(i));
+    map.set(i, pos.length / 3 - 1); return map.get(i); };
+  for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2]; let ok = true; for (const i of [a, b, c]) { v.fromBufferAttribute(P, i); if (!keep(dom(i), v)) { ok = false; break; } } if (ok) ind.push(use(a), use(b), use(c)); }
+  const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ng.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  ng.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); ng.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); if (uv.length) ng.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ng.setIndex(ind); ng.computeVertexNormals();
+  const m = new THREE.SkinnedMesh(ng, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; body.parent.add(m); m.bind(body.skeleton, body.bindMatrix); return m;
+}
+// a skinned coat skirt (hips to knees), split weights between the thighs so it swings with the legs
+function skirt(body, top, bot, wHip, wHem, depth, mat) {
+  const bones = body.skeleton.bones, bi = n => bones.findIndex(b => b.name === n), P = bi('pelvis'), L = bi('thigh_l'), R = bi('thigh_r');
+  const seg = 36, rows = 10, pos = [], si = [], sw = [], ind = [], inv = body.bindMatrix.clone().invert();
+  for (let r = 0; r <= rows; r++) { const k = r / rows, y = top + (bot - top) * k, w = wHip + (wHem - wHip) * k, dd = depth + (depth * 1.15 - depth) * k;
+    for (let s = 0; s <= seg; s++) { const a = s / seg * Math.PI * 2, x = Math.sin(a) * w, z = Math.cos(a) * dd + (Math.cos(a * 7) * 0.006) * k; const p = new THREE.Vector3(x, y, z).applyMatrix4(inv); pos.push(p.x, p.y, p.z);
+      const side = x > 0 ? L : R, sideW = Math.min(1, Math.abs(Math.sin(a)) * 1.6) * Math.min(1, k * 1.8); si.push(P, side, 0, 0); sw.push(1 - sideW * 0.85, sideW * 0.85, 0, 0); } }
+  for (let r = 0; r < rows; r++) for (let s = 0; s < seg; s++) { const a = r * (seg + 1) + s, b = a + seg + 1; ind.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(ind); g.computeVertexNormals();
+  const m = new THREE.SkinnedMesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; body.parent.add(m); m.bind(body.skeleton, body.bindMatrix); return m;
+}
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 
@@ -60,7 +94,25 @@ export async function loadCast(base, names = Object.keys(CAST)) {
     const wp = k => bones[k].getWorldPosition(new THREE.Vector3());
     rig.H = wp('head').y; rig.thigh = wp('thigh_l').distanceTo(wp('calf_l')); rig.calf = wp('calf_l').distanceTo(wp('foot_l')); rig.hipY = wp('thigh_l').y;
     const hs = THREE.MathUtils.clamp((rig.H + 0.2) / 1.78, 0.82, 1.08);      // children get slightly smaller heads in absolute size
-    rig.headGear = headGear(spec.hat, KNITC[n], hs); bones.head.add(rig.headGear);
+    // find the body, collapse its head (real face) inside, and fit the mannequin head to the original head's size and centre
+    let body = null; root.traverse(o => { if (o.isSkinnedMesh && o.material === GREEN) body = o; });
+    const g = body.geometry, Pp = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, hb = body.skeleton.bones.findIndex(b => b.name === 'head');
+    const box = new THREE.Box3(), v = new THREE.Vector3(), hv = [];
+    for (let i = 0; i < Pp.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (SI.getComponent(i, k) === hb) w += SW.getComponent(i, k); if (w > 0.35) { v.fromBufferAttribute(Pp, i); box.expandByPoint(v); hv.push([i, w]); } }
+    const ctr = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    if (!g.userData.faceless) { for (const [i, w] of hv) { v.fromBufferAttribute(Pp, i); v.lerp(ctr, Math.min(1, w * 1.2) * 0.32); Pp.setXYZ(i, v.x, v.y, v.z); } Pp.needsUpdate = true; g.computeVertexNormals(); g.userData.faceless = true; }
+    rig.headGear = headGear(spec.hat, KNITC[n], 1); bones.head.add(rig.headGear);
+    const wc = ctr.clone().applyMatrix4(body.bindMatrix).applyMatrix4(body.matrixWorld); bones.head.updateMatrixWorld(true);
+    const local = bones.head.worldToLocal(wc.clone()); const sc = size.y / 0.235;
+    rig.headGear.scale.setScalar(sc); rig.headGear.position.copy(local).add(new THREE.Vector3(0, -0.11 * sc, 0).applyQuaternion(bones.head.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(root.getWorldQuaternion(new THREE.Quaternion()))));
+    // tailored 1970 clothes grown from the body
+    const TORSO = /pelvis|spine|clavicle|upperarm|lowerarm|neck/, kneeY = wp('calf_l').y, ankleY = wp('foot_l').y, wristOK = (b) => !/hand|thumb|index|middle|ring|pinky/.test(b);
+    const hipY = rig.hipY;
+    if (spec.top === 'anorak') shell(body, (b, p) => (TORSO.test(b) && wristOK(b) && !/neck/.test(b)) || (/thigh/.test(b) && p.y > hipY - 0.12), (b, p) => /arm/.test(b) ? 0.03 : 0.045, cloth(spec.topC));
+    if (spec.top === 'coat') { shell(body, (b, p) => (TORSO.test(b) && wristOK(b) && !(/neck/.test(b) && p.y > rig.H - 0.06)) || (/thigh/.test(b) && p.y > hipY - 0.05), (b) => /arm/.test(b) ? 0.032 : 0.05, cloth(spec.topC));
+      const bx = new THREE.Box3(); for (let i = 0; i < Pp.count; i += 7) { v.fromBufferAttribute(Pp, i).applyMatrix4(body.bindMatrix); if (Math.abs(v.y - (hipY - 0.05)) < 0.04) bx.expandByPoint(v); }
+      const hw = bx.getSize(new THREE.Vector3()); skirt(body, hipY + 0.02, kneeY - 0.04, hw.x / 2 + 0.05, hw.x / 2 + 0.14, hw.z / 2 + 0.06, cloth(spec.topC)); }
+    shell(body, (b, p) => /thigh|calf/.test(b) && p.y > ankleY + 0.04, (b) => /thigh/.test(b) ? 0.028 : 0.022, cloth(spec.legsC));
     out[n] = rig;
   }
   return out;
