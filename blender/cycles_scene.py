@@ -1,5 +1,5 @@
 # Isdalen Cycles test still — Blender 4.5, run headless:  blender -b -P scene.py -- OUT CHARS CACHE
-import bpy, bmesh, math, random, sys, os, json, urllib.request
+import bpy, bmesh, math, random, sys, os, re, json, urllib.request
 from mathutils import Vector, Matrix, Quaternion, noise
 
 argv = sys.argv[sys.argv.index('--') + 1:]
@@ -40,10 +40,7 @@ def ph_model(aid, res='2k', join=False):
     meshes = [o for o in objs if o.type == 'MESH']
     for o in meshes:  # bake parent transforms so each mesh is standalone
         mw = o.matrix_world.copy(); o.parent = None; o.matrix_world = mw
-    if join and len(meshes) > 1:
-        with bpy.context.temp_override(active_object=meshes[0], selected_editable_objects=meshes, selected_objects=meshes):
-            bpy.ops.object.join()
-        meshes = [meshes[0]]
+    meshes = [o for o in meshes if not re.search(r'LOD[1-9]', o.name)]   # each variant separately, full detail only
     for o in meshes:
         with bpy.context.temp_override(active_object=o, selected_editable_objects=[o], selected_objects=[o]):
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
@@ -186,7 +183,8 @@ rr = N.new('FunctionNodeRandomValue'); rr.data_type = 'FLOAT_VECTOR'; rr.inputs[
 rs = N.new('FunctionNodeRandomValue'); rs.data_type = 'FLOAT'; rs.inputs[2].default_value = 0.55; rs.inputs[3].default_value = 1.35
 ri = N.new('FunctionNodeRandomValue'); ri.data_type = 'INT'; ri.inputs[4].default_value = 0; ri.inputs[5].default_value = 99
 jn = N.new('GeometryNodeJoinGeometry')
-L.new(gi.outputs[0], dp.inputs['Mesh']); L.new(na.outputs['Attribute'], dp.inputs['Density Factor'])
+dmul = N.new('ShaderNodeMath'); dmul.operation = 'MULTIPLY'; dmul.inputs[1].default_value = 34
+L.new(gi.outputs[0], dp.inputs['Mesh']); L.new(na.outputs['Attribute'], dmul.inputs[0]); L.new(dmul.outputs[0], dp.inputs['Density'])
 L.new(dp.outputs['Points'], ip.inputs['Points']); L.new(ci.outputs[0], ip.inputs['Instance'])
 L.new(rr.outputs[0], ip.inputs['Rotation']); L.new(rs.outputs[1], ip.inputs['Scale']); L.new(ri.outputs[2], ip.inputs['Instance Index'])
 L.new(gi.outputs[0], jn.inputs[0]); L.new(ip.outputs[0], jn.inputs[0]); L.new(jn.outputs[0], go.inputs[0])
