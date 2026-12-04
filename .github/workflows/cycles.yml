@@ -13,7 +13,8 @@ jobs:
         with: {path: cache, key: polyhaven-v1}
       - name: Blender 4.5 LTS
         run: |
-          sudo swapoff -a || true; sudo fallocate -l 14G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile >/dev/null && sudo swapon /mnt/swapfile; free -m
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost; df -h / /mnt | tail -2
+          sudo swapoff -a || true; sudo fallocate -l 12G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 >/dev/null && sudo swapon /swapfile2; free -m; df -h / | tail -1
           sudo apt-get -qq update && sudo apt-get -qq install -y libxi6 libxkbcommon0 libsm6 libxrender1 libgl1 libxxf86vm1 libxfixes3 libegl1 >/dev/null
           V=$(curl -s https://download.blender.org/release/Blender4.5/ | grep -oE 'blender-4\.5\.[0-9]+-linux-x64\.tar\.xz' | sort -V | tail -1)
           curl -sL https://download.blender.org/release/Blender4.5/$V | tar xJ; mv blender-4.5.*-linux-x64 bl
@@ -21,7 +22,7 @@ jobs:
         run: |
           set -o pipefail
           (while true; do echo "[mem] $(free -m | awk '/Mem/{m=$3"/"$2} /Swap/{w=$3"/"$2} END{print "ram "m" swap "w}')"; sleep 20; done) &
-          ./bl/blender -b -noaudio --python-exit-code 1 -P blender/cycles_scene.py -- "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/scene/chars" "$GITHUB_WORKSPACE/cache" ${{ github.event.inputs.samples }} 2>&1 | grep -vE "^(Read |Info: )" | grep --line-buffered -vE "Fra:.*Sample"
+          ./bl/blender -b -noaudio --python-exit-code 1 -P blender/cycles_scene.py -- "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/scene/chars" "$GITHUB_WORKSPACE/cache" ${{ github.event.inputs.samples }} 2>&1 | grep -vE "^(Read |Info: )" | grep --line-buffered -vE "Fra:.*(Sample|Synchroniz|Updating|Loading|Building|Initializ)"
           ls -la out
       - uses: actions/upload-artifact@v4
         with: {name: cycles, path: out}
