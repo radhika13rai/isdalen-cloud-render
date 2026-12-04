@@ -221,8 +221,9 @@ def import_char(name, loc, face_to):
                 o.data.materials.clear(); o.data.materials.append(SHOE)
             for p in o.data.polygons: p.use_smooth = True
             log('mesh', o.name, [m.name for m in o.data.materials if m])
-    for o in [o for o in objs if o.type == 'MESH' and o.name.lower().startswith('icosphere')]: bpy.data.objects.remove(o)
-    objs = [o for o in objs if o.name in bpy.data.objects]
+    junk = [o for o in objs if o.type == 'MESH' and o.name.lower().startswith('icosphere')]
+    objs = [o for o in objs if o not in junk]
+    for o in junk: bpy.data.objects.remove(o)
     tops = [o for o in objs if o.type == 'MESH' and any(k in o.name.lower() for k in ('sweater', 'lusekofta', 'jacket', 'coat'))]
     pants = [o for o in objs if o.type == 'MESH' and 'pants' in o.name.lower()]
     if tops and pants:
