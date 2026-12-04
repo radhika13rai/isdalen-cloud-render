@@ -11,10 +11,12 @@ jobs:
       - run: pip -q install faster-whisper
       - run: |
           python - <<'PY'
-          import json
+          import json, subprocess, numpy as np
+          raw = subprocess.run(["ffmpeg","-v","error","-i","voice/isdal_v2_vo.mp3","-ac","1","-ar","16000","-f","f32le","-"], capture_output=True, check=True).stdout
+          audio = np.frombuffer(raw, np.float32)
           from faster_whisper import WhisperModel
           m = WhisperModel("medium.en", device="cpu", compute_type="int8", cpu_threads=4)
-          segs, info = m.transcribe("voice/isdal_v2_vo.mp3", language="en", word_timestamps=True, beam_size=5)
+          segs, info = m.transcribe(audio, language="en", word_timestamps=True, beam_size=5)
           out = [{"start": s.start, "end": s.end, "text": s.text.strip(),
                   "words": [[w.word.strip(), round(w.start, 3), round(w.end, 3)] for w in s.words]} for s in segs]
           json.dump({"dur": info.duration, "segments": out}, open("vo_words.json", "w"), indent=1)
