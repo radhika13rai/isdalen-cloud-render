@@ -28,25 +28,38 @@ const woolN = (() => { const N = 256, h = new Float32Array(N * N), r = (() => { 
 const cloth = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.96, normalMap: woolN, normalScale: new THREE.Vector2(0.6, 0.6), side: THREE.DoubleSide });
 // garment grown from the body: keep triangles whose vertices are driven by `keep(boneName, pos)`, push them out along the normal by `off(boneName, pos)`,
 // and skin the result to the same skeleton, so it follows every pose
-function shell(body, keep, off, mat) {
+function shell(body, keep, off, mat, iters = 14) {
   const g = body.geometry, P = g.attributes.position, N = g.attributes.normal, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, UV = g.attributes.uv, idx = g.index.array, bones = body.skeleton.bones;
   const dom = i => { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const ww = SW.getComponent(i, k); if (ww > w) { w = ww; b = SI.getComponent(i, k); } } return bones[b].name; };
   const map = new Map(), pos = [], nor = [], si = [], sw = [], uv = [], ind = [], v = new THREE.Vector3();
-  const use = i => { if (map.has(i)) return map.get(i); const bn = dom(i); v.fromBufferAttribute(P, i); const o = off(bn, v); const n = new THREE.Vector3().fromBufferAttribute(N, i);
-    pos.push(v.x + n.x * o, v.y + n.y * o, v.z + n.z * o); nor.push(n.x, n.y, n.z); for (let k = 0; k < 4; k++) { si.push(SI.getComponent(i, k)); sw.push(SW.getComponent(i, k)); } if (UV) uv.push(UV.getX(i), UV.getY(i));
+  const offs = [];
+  const use = i => { if (map.has(i)) return map.get(i); const bn = dom(i); v.fromBufferAttribute(P, i); offs.push(off(bn, v)); const n = new THREE.Vector3().fromBufferAttribute(N, i);
+    pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); for (let k = 0; k < 4; k++) { si.push(SI.getComponent(i, k)); sw.push(SW.getComponent(i, k)); } if (UV) uv.push(UV.getX(i), UV.getY(i));
     map.set(i, pos.length / 3 - 1); return map.get(i); };
   for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2]; let ok = true; for (const i of [a, b, c]) { v.fromBufferAttribute(P, i); if (!keep(dom(i), v)) { ok = false; break; } } if (ok) ind.push(use(a), use(b), use(c)); }
+  // Laplacian smoothing: fabric doesn't follow every muscle (or a chest); welded by position so UV seams don't tear
+  const nv = pos.length / 3, key = i => `${pos[i*3].toFixed(4)},${pos[i*3+1].toFixed(4)},${pos[i*3+2].toFixed(4)}`, weld = new Map(), wid = new Int32Array(nv);
+  for (let i = 0; i < nv; i++) { const k = key(i); if (!weld.has(k)) weld.set(k, weld.size); wid[i] = weld.get(k); }
+  const nw = weld.size, adj = Array.from({ length: nw }, () => new Set());
+  for (let t = 0; t < ind.length; t += 3) for (let e = 0; e < 3; e++) { const a = wid[ind[t + e]], b = wid[ind[t + (e + 1) % 3]]; adj[a].add(b); adj[b].add(a); }
+  let W = new Float32Array(nw * 3); for (let i = 0; i < nv; i++) W.set([pos[i*3], pos[i*3+1], pos[i*3+2]], wid[i] * 3);
+  for (let it = 0; it < iters; it++) { const Nw = new Float32Array(W); for (let i = 0; i < nw; i++) { if (adj[i].size < 3) continue; let x = 0, y = 0, z = 0; for (const j of adj[i]) { x += W[j*3]; y += W[j*3+1]; z += W[j*3+2]; } const n = adj[i].size;
+    Nw[i*3] = W[i*3] * 0.4 + x / n * 0.6; Nw[i*3+1] = W[i*3+1] * 0.4 + y / n * 0.6; Nw[i*3+2] = W[i*3+2] * 0.4 + z / n * 0.6; } W = Nw; }
+  for (let i = 0; i < nv; i++) { pos[i*3] = W[wid[i]*3]; pos[i*3+1] = W[wid[i]*3+1]; pos[i*3+2] = W[wid[i]*3+2]; }
+  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setIndex(ind); tg.computeVertexNormals();
+  const TN = tg.attributes.normal, wn = new Float32Array(nw * 3); for (let i = 0; i < nv; i++) { wn[wid[i]*3] += TN.getX(i); wn[wid[i]*3+1] += TN.getY(i); wn[wid[i]*3+2] += TN.getZ(i); }
+  for (let i = 0; i < nv; i++) { const a = wid[i] * 3, l = Math.hypot(wn[a], wn[a+1], wn[a+2]) || 1; pos[i*3] += wn[a] / l * offs[i]; pos[i*3+1] += wn[a+1] / l * offs[i]; pos[i*3+2] += wn[a+2] / l * offs[i]; }
   const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ng.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   ng.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); ng.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); if (uv.length) ng.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ng.setIndex(ind); ng.computeVertexNormals();
   const m = new THREE.SkinnedMesh(ng, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; body.parent.add(m); m.bind(body.skeleton, body.bindMatrix); return m;
 }
 // a skinned coat skirt (hips to knees), split weights between the thighs so it swings with the legs
-function skirt(body, top, bot, wHip, wHem, depth, mat) {
+function skirt(body, top, bot, wHip, wHem, depth, mat, opt = {}) {
   const bones = body.skeleton.bones, bi = n => bones.findIndex(b => b.name === n), P = bi('pelvis'), L = bi('thigh_l'), R = bi('thigh_r');
-  const seg = 36, rows = 10, pos = [], si = [], sw = [], ind = [], inv = body.bindMatrix.clone().invert();
+  const seg = 40, rows = opt.rows ?? 10, pos = [], si = [], sw = [], ind = [], inv = body.bindMatrix.clone().invert(); const cz = opt.cz ?? 0;
   for (let r = 0; r <= rows; r++) { const k = r / rows, y = top + (bot - top) * k, w = wHip + (wHem - wHip) * k, dd = depth + (depth * 1.15 - depth) * k;
-    for (let s = 0; s <= seg; s++) { const a = s / seg * Math.PI * 2, x = Math.sin(a) * w, z = Math.cos(a) * dd + (Math.cos(a * 7) * 0.006) * k; const p = new THREE.Vector3(x, y, z).applyMatrix4(inv); pos.push(p.x, p.y, p.z);
-      const side = x > 0 ? L : R, sideW = Math.min(1, Math.abs(Math.sin(a)) * 1.6) * Math.min(1, k * 1.8); si.push(P, side, 0, 0); sw.push(1 - sideW * 0.85, sideW * 0.85, 0, 0); } }
+    for (let s = 0; s <= seg; s++) { const a = s / seg * Math.PI * 2, x = Math.sin(a) * w, z = Math.cos(a) * dd + (Math.cos(a * 7) * 0.006) * k; const p = new THREE.Vector3(x, y, z + cz).applyMatrix4(inv); pos.push(p.x, p.y, p.z);
+      if (opt.bone != null) { si.push(bi(opt.bone), 0, 0, 0); sw.push(1, 0, 0, 0); continue; } const side = x > 0 ? L : R, sideW = Math.min(1, Math.abs(Math.sin(a)) * 1.6) * Math.min(1, k * 1.8) * (opt.legs ?? 1); si.push(P, side, 0, 0); sw.push(1 - sideW * 0.85, sideW * 0.85, 0, 0); } }
   for (let r = 0; r < rows; r++) for (let s = 0; s < seg; s++) { const a = r * (seg + 1) + s, b = a + seg + 1; ind.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(ind); g.computeVertexNormals();
   const m = new THREE.SkinnedMesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; body.parent.add(m); m.bind(body.skeleton, body.bindMatrix); return m;
@@ -108,11 +121,16 @@ export async function loadCast(base, names = Object.keys(CAST)) {
     // tailored 1970 clothes grown from the body
     const TORSO = /pelvis|spine|clavicle|upperarm|lowerarm|neck/, kneeY = wp('calf_l').y, ankleY = wp('foot_l').y, wristOK = (b) => !/hand|thumb|index|middle|ring|pinky/.test(b);
     const hipY = rig.hipY;
-    if (spec.top === 'anorak') shell(body, (b, p) => (TORSO.test(b) && wristOK(b) && !/neck/.test(b)) || (/thigh/.test(b) && p.y > hipY - 0.12), (b, p) => /arm/.test(b) ? 0.03 : 0.045, cloth(spec.topC));
-    if (spec.top === 'coat') { shell(body, (b, p) => (TORSO.test(b) && wristOK(b) && !(/neck/.test(b) && p.y > rig.H - 0.06)) || (/thigh/.test(b) && p.y > hipY - 0.05), (b) => /arm/.test(b) ? 0.032 : 0.05, cloth(spec.topC));
+    const ring = y => { const bx = new THREE.Box3(); for (let i = 0; i < Pp.count; i++) { v.fromBufferAttribute(Pp, i).applyMatrix4(body.bindMatrix); if (Math.abs(v.y - y) < 0.02 && Math.abs(v.x) < 0.3) bx.expandByPoint(v); } return { w: bx.getSize(new THREE.Vector3()), c: bx.getCenter(new THREE.Vector3()) }; };
+    const neckY = wp('neck_01').y, nk = ring(neckY + 0.02), sc2 = (rig.H + 0.2) / 1.78;
+    if (spec.top === 'anorak') { const m = cloth(spec.topC); shell(body, (b, p) => (TORSO.test(b) && wristOK(b) && !(/neck/.test(b) && p.y > neckY - 0.01)) && p.y > hipY - 0.02, (b, p) => /arm/.test(b) ? 0.035 : 0.06, m);
+      const hm = ring(hipY + 0.02); skirt(body, hipY + 0.06, hipY - 0.13 * sc2, hm.w.x / 2 + 0.06, hm.w.x / 2 + 0.075, hm.w.z / 2 + 0.07, m, { rows: 4, legs: 0.3, cz: hm.c.z });
+      skirt(body, neckY + 0.07 * sc2, neckY - 0.03, nk.w.x / 2 + 0.03, nk.w.x / 2 + 0.06, nk.w.z / 2 + 0.035, m, { rows: 3, bone: 'neck_01', cz: nk.c.z }); }
+    if (spec.top === 'coat') { shell(body, (b, p) => (TORSO.test(b) && wristOK(b) && !(/neck/.test(b) && p.y > rig.H - 0.06)) || (/thigh/.test(b) && p.y > hipY - 0.05), (b) => /arm/.test(b) ? 0.036 : 0.065, cloth(spec.topC));
       const bx = new THREE.Box3(); for (let i = 0; i < Pp.count; i += 7) { v.fromBufferAttribute(Pp, i).applyMatrix4(body.bindMatrix); if (Math.abs(v.y - (hipY - 0.05)) < 0.04) bx.expandByPoint(v); }
-      const hw = bx.getSize(new THREE.Vector3()); skirt(body, hipY + 0.02, kneeY - 0.04, hw.x / 2 + 0.05, hw.x / 2 + 0.14, hw.z / 2 + 0.06, cloth(spec.topC)); }
-    shell(body, (b, p) => /thigh|calf/.test(b) && p.y > ankleY + 0.04, (b) => /thigh/.test(b) ? 0.028 : 0.022, cloth(spec.legsC));
+      const hw = bx.getSize(new THREE.Vector3()), hc = bx.getCenter(new THREE.Vector3()); skirt(body, hipY + 0.04, kneeY - 0.04, hw.x / 2 + 0.07, hw.x / 2 + 0.15, hw.z / 2 + 0.08, cloth(spec.topC), { cz: hc.z });
+      skirt(body, neckY + 0.075, neckY - 0.04, nk.w.x / 2 + 0.035, nk.w.x / 2 + 0.075, nk.w.z / 2 + 0.04, cloth(spec.topC), { rows: 3, bone: 'neck_01', cz: nk.c.z }); }
+    shell(body, (b, p) => /thigh|calf/.test(b) && p.y > ankleY + 0.04, (b) => /thigh/.test(b) ? 0.03 : 0.026, cloth(spec.legsC), 8);
     out[n] = rig;
   }
   return out;
