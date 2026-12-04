@@ -86,7 +86,7 @@ def pbr(name, t, scale=1.0, tint=None, coord='UV', sheen=0.0, rough_mul=1.0, bum
     d = tex_node(nt, t['diff'], 'sRGB', mp)
     if tint is not None:
         bw = nt.nodes.new('ShaderNodeRGBToBW'); nt.links.new(d.outputs[0], bw.inputs[0])
-        g = nt.nodes.new('ShaderNodeMapRange'); g.inputs['To Min'].default_value = 0.65; g.inputs['To Max'].default_value = 1.25; nt.links.new(bw.outputs[0], g.inputs['Value'])
+        g = nt.nodes.new('ShaderNodeMapRange'); g.inputs['To Min'].default_value = 0.55; g.inputs['To Max'].default_value = 0.95; nt.links.new(bw.outputs[0], g.inputs['Value'])
         mul = nt.nodes.new('ShaderNodeVectorMath'); mul.operation = 'SCALE'; mul.inputs[0].default_value = tint
         nt.links.new(g.outputs[0], mul.inputs['Scale']); nt.links.new(mul.outputs[0], b.inputs['Base Color'])
     else: nt.links.new(d.outputs[0], b.inputs['Base Color'])
@@ -170,7 +170,7 @@ for i in range(30):
     x, y = random.uniform(-20, 18), random.uniform(14, 60)
     if far_from(x, y, [SITE], 5): place(random.choice(tree_src), x, y, random.uniform(5, 11), 0.02, 0.05)
 gc = bpy.data.collections.new('grass_inst'); sc.collection.children.link(gc)
-for g in grass_src + moss_src:
+for g in grass_src:
     gg = g.copy(); gc.objects.link(gg); d = max(g.dimensions) or 1; s_ = (0.32 if g in grass_src else 0.3) / d
     zmin = min(v[2] for v in g.bound_box); gg.scale = (s_, s_, s_); gg.location = (0, 0, -zmin * s_ - 0.02); gg.rotation_euler = (0, 0, 0)
 gc.hide_render = True
@@ -302,7 +302,7 @@ def garment(arm, body, name, keep, tint, tex, pin, push=0.025, smooth=12, tex_sc
     cl.point_cache.frame_start = 1; cl.point_cache.frame_end = 14
     so = ob.modifiers.new('sol', 'SOLIDIFY'); so.thickness = 0.008; so.offset = 1
     sb = ob.modifiers.new('sub', 'SUBSURF'); sb.levels = 1; sb.render_levels = 2
-    ob.data.materials.append(pbr(name + '_m', tex, tex_scale, lin(tint), 'UV', sheen=0.5, rough_mul=1.15))
+    ob.data.materials.append(pbr(name + '_m', tex, tex_scale, lin(tint), 'UV', sheen=0.12, rough_mul=1.15))
     return ob
 
 def collide(body):
@@ -316,10 +316,10 @@ def dress(arm, body, top, legs):
     wr = [mw @ arm.pose.bones[f'hand_{s}'].head for s in 'lr']
     cuff = lambda p: min((p - w).length for w in wr) < 0.07
     collide(body)
-    garment(arm, body, arm.name + '_top', lambda b, p: b.startswith(TORSO) and p.z > pz - 0.09,
+    garment(arm, body, arm.name + '_top', lambda b, p: (b.startswith(TORSO) and p.z > pz - 0.16) or (b == 'neck_01' and p.z < nz + 0.03) or (b.startswith('thigh') and p.z > pz - 0.13),
             top, T_WOOL, lambda p: p.z > nz - 0.1 or cuff(p) or p.z < pz - 0.06, push=0.028)
-    garment(arm, body, arm.name + '_legs', lambda b, p: (b.startswith(('thigh', 'calf')) or (b == 'pelvis' and p.z < pz + 0.06)) and p.z > az + 0.05,
-            legs, T_HERR, lambda p: p.z > pz - 0.04 or p.z < az + 0.12, push=0.018, smooth=9, tex_scale=10)
+    garment(arm, body, arm.name + '_legs', lambda b, p: (b.startswith(('thigh', 'calf')) or (b.startswith(('pelvis', 'spine_01')) and p.z < pz + 0.1)) and p.z > az + 0.05,
+            legs, T_HERR, lambda p: p.z > pz - 0.04 or p.z < az + 0.12, push=0.022, smooth=21, tex_scale=10)
 
 log('scatter done'); log('characters')
 father, fb = import_char('father', FAM, SITE)
