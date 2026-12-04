@@ -18,7 +18,8 @@ jobs:
           curl -sL -o pack.zip https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip || curl -sL -o pack.zip https://files2.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
           unzip -l pack.zip | head -30
       - name: Build
-        run: ./bl/blender -b -noaudio --python-exit-code 1 -P blender/make_chars.py -- "$GITHUB_WORKSPACE/scene/chars" "$GITHUB_WORKSPACE/pack.zip" 2>&1 | grep -vE "^(Read |Info: )" | tail -120; test -f scene/chars/report.json
+        run: |
+          ./bl/blender -b -noaudio --python-exit-code 1 -P blender/make_chars.py -- "$GITHUB_WORKSPACE/scene/chars" "$GITHUB_WORKSPACE/pack.zip" 2>&1 | grep -vE "^(Read |Info: )" | tail -120; test -f scene/chars/report.json
       - name: Commit GLBs
         run: |
           ls -la scene/chars; cat scene/chars/report.json | head -60
