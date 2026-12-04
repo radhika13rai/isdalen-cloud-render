@@ -92,6 +92,7 @@ def pbr(name, t, scale=1.0, tint=None, coord='UV', sheen=0.0, rough_mul=1.0, bum
     else: nt.links.new(d.outputs[0], b.inputs['Base Color'])
     if 'rough' in t:
         r = tex_node(nt, t['rough'], 'Non-Color', mp)
+        r.projection = 'BOX' if coord == 'Object' else 'FLAT'
         if rough_mul != 1.0:
             mm = nt.nodes.new('ShaderNodeMath'); mm.operation = 'MULTIPLY'; mm.inputs[1].default_value = rough_mul; nt.links.new(r.outputs[0], mm.inputs[0]); nt.links.new(mm.outputs[0], b.inputs['Roughness'])
         else: nt.links.new(r.outputs[0], b.inputs['Roughness'])
@@ -99,6 +100,9 @@ def pbr(name, t, scale=1.0, tint=None, coord='UV', sheen=0.0, rough_mul=1.0, bum
         n = tex_node(nt, t['nor'], 'Non-Color', mp); nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 1.0
         nt.links.new(n.outputs[0], nm.inputs['Color']); nt.links.new(nm.outputs[0], b.inputs['Normal'])
     if sheen: b.inputs['Sheen Weight'].default_value = sheen; b.inputs['Sheen Roughness'].default_value = 0.6
+    if coord == 'Object':
+        for n in nt.nodes:
+            if n.type == 'TEX_IMAGE': n.projection = 'BOX'; n.projection_blend = 0.3
     return m
 
 log('downloading assets')
@@ -147,7 +151,7 @@ CAM = (3.6, -1.8)
 def far_from(x, y, pts, d): return all((x - a) ** 2 + (y - b) ** 2 > d * d for a, b in pts)
 rock_src = ph_model('rock_moss_set_01') + ph_model('rock_moss_set_02') + ph_model('boulder_01')
 tree_src = ph_model('fir_tree_01', join=True) + ph_model('pine_tree_01', join=True)
-grass_src = ph_model('grass_medium_01', join=True) + ph_model('grass_medium_02', join=True)
+grass_src = ph_model('grass_medium_01', join=True)
 moss_src = ph_model('moss_01', join=True)
 scat = bpy.data.collections.new('scatter'); sc.collection.children.link(scat)
 def place(src, x, y, size, sink=0.2, tilt=0.15):
@@ -236,96 +240,186 @@ def arms_down(arm, side, fwd=0.08, out=0.16, bend=0.25):
     s = 1 if side == 'l' else -1
     aim(arm, f'upperarm_{side}', cdir(arm, s * out, fwd, -1)); aim(arm, f'lowerarm_{side}', cdir(arm, s * out * 0.4, fwd + bend, -1)); aim(arm, f'hand_{side}', cdir(arm, s * 0.05, fwd + bend * 0.8, -1))
 
-def faceless(arm, body, hat_col, kind='knit'):
-    hb = 'head'; gi = body.vertex_groups[hb].index; mw = body.matrix_world
-    dg = bpy.context.evaluated_depsgraph_get(); ev = body.evaluated_get(dg); me = ev.to_mesh()
-    pts = []
-    for v in body.data.vertices:
-        w = next((g.weight for g in v.groups if g.group == gi), 0)
-        if w > 0.35: pts.append((v.index, w, mw @ me.vertices[v.index].co))
-    ev.to_mesh_clear()
-    lo = Vector((min(p[2].x for p in pts), min(p[2].y for p in pts), min(p[2].z for p in pts)))
-    hi = Vector((max(p[2].x for p in pts), max(p[2].y for p in pts), max(p[2].z for p in pts)))
-    ctr, size = (lo + hi) / 2, hi - lo
-    # collapse the real face inside the mannequin head (rest-space)
-    loc_ctr = mw.inverted() @ ctr
-    for i, w, _ in pts: v = body.data.vertices[i]; v.co = v.co.lerp(loc_ctr, min(1, w * 1.2) * 0.35)
-    r = size.z * 0.5
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1, location=ctr + Vector((0, 0, r * 0.06)))
-    egg = bpy.context.object; egg.scale = (r * 0.82, r * 0.92, r * 1.0)
-    bpy.ops.object.shade_smooth(); egg.data.materials.append(GREEN)
-    hat = None
-    if kind == 'knit':
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1, location=ctr + Vector((0, 0, r * 0.32)))
-        hat = bpy.context.object; hat.scale = (r * 0.9, r * 0.99, r * 0.78)
-        bm = bmesh.new(); bm.from_mesh(hat.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.15], context='VERTS'); bm.to_mesh(hat.data); bm.free()
-        sol = hat.modifiers.new('s', 'SOLIDIFY'); sol.thickness = 0.06
-        bpy.ops.object.shade_smooth()
-        bpy.ops.mesh.primitive_torus_add(major_radius=1, minor_radius=0.13, location=ctr + Vector((0, 0, r * 0.2)))
-        brim = bpy.context.object; brim.scale = (r * 0.93, r * 1.02, r * 0.9); bpy.ops.object.shade_smooth()
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=r * 0.2, location=ctr + Vector((0, 0, r * 1.15))); pom = bpy.context.object; bpy.ops.object.shade_smooth()
-        hm = pbr(f'hat_{hat_col}', T_WOOL, 9, lin(hat_col), 'UV', sheen=0.6, rough_mul=1.1)
-        for o in (hat, brim, pom):
-            o.data.materials.append(hm); sub = o.modifiers.new('sub', 'SUBSURF'); sub.levels = 1; sub.render_levels = 2
-        hat = [hat, brim, pom]
-    sub = egg.modifiers.new('sub', 'SUBSURF'); sub.render_levels = 2
-    bpy.context.view_layer.update()
-    for o in [egg] + (hat or []):
-        m = o.matrix_world.copy(); o.parent = arm; o.parent_type = 'BONE'; o.parent_bone = 'head'; bpy.context.view_layer.update(); o.matrix_world = m
+def head_verts(body, thr):
+    gi = body.vertex_groups['head'].index
+    return {v.index: next((g.weight for g in v.groups if g.group == gi), 0) for v in body.data.vertices if any(g.group == gi and g.weight > thr for g in v.groups)}
 
-# garment = the posed body's region, inflated & smoothed, then cloth-simulated over the body
-def garment(arm, body, name, keep, tint, tex, pin, push=0.025, smooth=12, tex_scale=7):
-    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(body.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
-    me.materials.clear()
-    ob = bpy.data.objects.new(name, me); sc.collection.objects.link(ob); ob.matrix_world = body.matrix_world.copy()
-    names = [g.name for g in body.vertex_groups]
-    DOM = [names[max(v.groups, key=lambda g: g.weight).group] if len(v.groups) else '' for v in body.data.vertices]
-    assert len(DOM) == len(me.vertices), (len(DOM), len(me.vertices))
-    bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
-    mw = ob.matrix_world
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not keep(DOM[v.index], mw @ v.co)], context='VERTS')
-    # drop tiny islands / loose bits
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+def mannequin_head(arm, body, hat_col):
+    """Keep the real skull, brow, nose, cheekbones, jaw and chin; fill eyes, mouth and nostrils so the face reads as a sculpted mannequin."""
+    hv = head_verts(body, 0.3)
+    bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
+    sel = [bm.verts[i] for i in hv]
+    for it in range(28):                      # fill concavities only: a vertex moves toward its neighbours' average only if that is outward
+        bm.normal_update(); moves = []
+        for v in sel:
+            nb = [e.other_vert(v) for e in v.link_edges]
+            if len(nb) < 3: continue
+            avg = sum((n.co for n in nb), Vector()) / len(nb); d = avg - v.co
+            if d.dot(v.normal) > 0: moves.append((v, d * 0.7 * min(1, hv[v.index] * 1.5)))
+        for v, d in moves: v.co += d
     for it in range(3):
-        bm.normal_update()
-        for v in bm.verts: v.co += v.normal * (push / 3)
-        for k in range(max(1, smooth // 3)): bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=0.6, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bmesh.ops.smooth_vert(bm, verts=sel, factor=0.35, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(body.data); bm.free(); body.data.update()
+    knit_hat(arm, body, hat_col)
+
+def knit_hat(arm, body, hat_col):
+    """Beanie shaped to the real skull: cut above the brow (lower at the back), eased out, slight slouch, folded cuff, bobble."""
+    hv = head_verts(body, 0.5)
+    M = arm.matrix_world.inverted() @ body.matrix_world; Mi = M.inverted()
+    pts = {i: M @ body.data.vertices[i].co for i in hv}
+    lo = Vector((min(p.x for p in pts.values()), min(p.y for p in pts.values()), min(p.z for p in pts.values())))
+    hi = Vector((max(p.x for p in pts.values()), max(p.y for p in pts.values()), max(p.z for p in pts.values())))
+    ctr, size = (lo + hi) / 2, hi - lo
+    def zcut(p): t = max(-1, min(1, (p.y - ctr.y) / (size.y / 2))); return lo.z + size.z * (0.55 - 0.13 * t)   # front (-Y) higher, back lower
+    me = body.data.copy(); ob = bpy.data.objects.new(body.name + '_hat', me); sc.collection.objects.link(ob); ob.matrix_world = body.matrix_world.copy()
+    bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
+    keep = {i for i, p in pts.items() if p.z > zcut(p)}
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index not in keep], context='VERTS')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    for v in bm.verts:                         # clean, level edge
+        if v.is_boundary: p = M @ v.co; p.z = zcut(p); v.co = Mi @ p
+    bm.normal_update()
+    for v in bm.verts:
+        p = M @ v.co; h = (p.z - zcut(p)) / max(0.01, hi.z - zcut(p))
+        n = (M.to_3x3() @ v.normal).normalized()
+        p += n * (0.011 + (0.009 if h < 0.22 else 0.0)) + Vector((0, 0.012 * h * h, 0.022 * h * h))   # cuff thicker, slouch back/up
+        v.co = Mi @ p
+    for it in range(4): bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(me); bm.free()
+    for g in list(ob.vertex_groups): ob.vertex_groups.remove(g)
     for p in me.polygons: p.use_smooth = True
+    me.materials.clear(); m = pbr(f'hat_{hat_col:x}', T_WOOL, 9, lin(hat_col), 'Object', sheen=0.15, rough_mul=1.1); me.materials.append(m)
+    s = ob.modifiers.new('sol', 'SOLIDIFY'); s.thickness = 0.006; s.offset = 1
+    sb = ob.modifiers.new('sub', 'SUBSURF'); sb.render_levels = 2
+    top = arm.matrix_world @ Vector((ctr.x, ctr.y + size.y * 0.12, hi.z + 0.035))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=size.z * 0.14, location=top); pom = bpy.context.object
+    pom.data.materials.append(m); bpy.ops.object.shade_smooth()
+    d = pom.modifiers.new('fluff', 'DISPLACE'); d.texture = bpy.data.textures.new('fluff', 'CLOUDS'); d.texture.noise_scale = 0.01; d.strength = 0.012
+    bpy.context.view_layer.update()
+    for o in (ob, pom):
+        mw = o.matrix_world.copy(); o.parent = arm; o.parent_type = 'BONE'; o.parent_bone = 'head'; bpy.context.view_layer.update(); o.matrix_world = mw
+
+# ---------- garments: loose pattern pieces fused into one seamless garment, then draped by cloth simulation ----------
+def ring_pts(c, ax, side, rx, ry, n=28):
+    up = ax.cross(side).normalized(); side = up.cross(ax).normalized()
+    return [c + side * (math.cos(a) * rx) + up * (math.sin(a) * ry) for a in (i / n * 2 * math.pi for i in range(n))]
+def loft(bm, rings):
+    vs = [[bm.verts.new(p) for p in r] for r in rings]; n = len(rings[0])
+    for a, b in zip(vs, vs[1:]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    for r, flip in ((vs[0], True), (vs[-1], False)):
+        c = bm.verts.new(sum((v.co for v in r), Vector()) / n)
+        for i in range(n):
+            f = (r[i], r[(i + 1) % n], c) if not flip else (r[(i + 1) % n], r[i], c)
+            bm.faces.new(f)
+def limb(bm, pts, radii, side):
+    rings = []
+    for k in range(len(pts) - 1):
+        a, b = pts[k], pts[k + 1]; ax = (b - a).normalized(); steps = max(2, int((b - a).length / 0.03))
+        for s in range(steps + (1 if k == len(pts) - 2 else 0)):
+            t = s / steps; r = radii[k] + (radii[k + 1] - radii[k]) * t; rings.append(ring_pts(a.lerp(b, t), ax, side, r, r))
+    loft(bm, rings)
+
+def body_A(arm, body):
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); ev = body.evaluated_get(dg); me = ev.to_mesh()
+    M = arm.matrix_world.inverted() @ body.matrix_world; names = [g.name for g in body.vertex_groups]
+    dom = [names[max(v.groups, key=lambda g: g.weight).group] if len(v.groups) else '' for v in body.data.vertices]
+    pts = [(M @ v.co, dom[i]) for i, v in enumerate(me.vertices)]; ev.to_mesh_clear(); return pts
+def slice_ellipse(pts, z, bones, band=0.025):
+    sel = [p for p, b in pts if abs(p.z - z) < band and b.startswith(bones)]
+    if len(sel) < 6: return None
+    x0, x1 = min(p.x for p in sel), max(p.x for p in sel); y0, y1 = min(p.y for p in sel), max(p.y for p in sel)
+    return Vector(((x0 + x1) / 2, (y0 + y1) / 2, z)), (x1 - x0) / 2, (y1 - y0) / 2
+def max_r(pts, bone, a, b):
+    ab = b - a; best = 0.0
+    for p, bn in pts:
+        if bn != bone: continue
+        t = max(0, min(1, (p - a).dot(ab) / ab.length_squared)); best = max(best, (p - (a + ab * t)).length)
+    return best
+
+def finish_garment(arm, name, bm, tint, tex, tscale, pin_fn, openings):
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me); sc.collection.objects.link(ob); ob.matrix_world = arm.matrix_world.copy()
+    rm = ob.modifiers.new('fuse', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = 0.014; rm.use_smooth_shade = True
+    with bpy.context.temp_override(object=ob, active_object=ob): bpy.ops.object.modifier_apply(modifier='fuse')
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if any(f(v.co) for f in openings)], context='VERTS')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(ob.data); bm.free()
+    for p in ob.data.polygons: p.use_smooth = True
     pg = ob.vertex_groups.new(name='pin')
-    for v in me.vertices: pg.add([v.index], 1.0 if pin(mw @ v.co) else 0.55, 'REPLACE')
+    for v in ob.data.vertices: pg.add([v.index], pin_fn(v.co), 'REPLACE')
     cl = ob.modifiers.new('cloth', 'CLOTH'); cs = cl.settings
-    cs.quality = 10; cs.mass = 0.25; cs.tension_stiffness = 30; cs.compression_stiffness = 30; cs.shear_stiffness = 12; cs.bending_stiffness = 4; cs.shrink_min = 0.04
-    cs.air_damping = 3.0; cs.vertex_group_mass = 'pin'; cs.pin_stiffness = 1.0
-    cl.collision_settings.distance_min = 0.006; cl.collision_settings.collision_quality = 4; cl.collision_settings.use_self_collision = False
-    cl.point_cache.frame_start = 1; cl.point_cache.frame_end = 14
-    so = ob.modifiers.new('sol', 'SOLIDIFY'); so.thickness = 0.008; so.offset = 1
+    cs.quality = 8; cs.mass = 0.3; cs.tension_stiffness = 15; cs.compression_stiffness = 15; cs.shear_stiffness = 6; cs.bending_stiffness = 1.5
+    cs.air_damping = 2.0; cs.shrink_min = 0.07; cs.vertex_group_mass = 'pin'; cs.pin_stiffness = 1.5
+    cl.collision_settings.distance_min = 0.006; cl.collision_settings.collision_quality = 4; cl.collision_settings.use_self_collision = True
+    cl.collision_settings.self_distance_min = 0.004
+    cl.point_cache.frame_start = 1; cl.point_cache.frame_end = SIMF
+    so = ob.modifiers.new('sol', 'SOLIDIFY'); so.thickness = 0.007; so.offset = 1
     sb = ob.modifiers.new('sub', 'SUBSURF'); sb.levels = 1; sb.render_levels = 2
-    ob.data.materials.append(pbr(name + '_m', tex, tex_scale, lin(tint), 'UV', sheen=0.12, rough_mul=1.15))
-    return ob
+    ob.data.materials.append(pbr(name + '_m', tex, tscale, lin(tint), 'Object', sheen=0.12, rough_mul=1.15))
+    log('garment', name, len(ob.data.vertices)); return ob
 
 def collide(body):
-    c = body.modifiers.new('col', 'COLLISION'); body.collision.thickness_outer = 0.008; body.collision.cloth_friction = 8
+    body.modifiers.new('col', 'COLLISION'); body.collision.thickness_outer = 0.006; body.collision.cloth_friction = 10
 
-TORSO = ('pelvis', 'spine', 'clavicle', 'upperarm', 'lowerarm')
-def dress(arm, body, top, legs):
-    bpy.context.view_layer.update(); mw = arm.matrix_world
-    pz = (mw @ arm.pose.bones['pelvis'].head).z; nz = (mw @ arm.pose.bones['neck_01'].head).z
-    az = (mw @ arm.pose.bones['foot_l'].head).z
-    wr = [mw @ arm.pose.bones[f'hand_{s}'].head for s in 'lr']
-    cuff = lambda p: min((p - w).length for w in wr) < 0.07
-    collide(body)
-    garment(arm, body, arm.name + '_top', lambda b, p: (b.startswith(TORSO) and p.z > pz - 0.16) or (b == 'neck_01' and p.z < nz + 0.03) or (b.startswith('thigh') and p.z > pz - 0.13),
-            top, T_WOOL, lambda p: p.z > nz - 0.1 or cuff(p) or p.z < pz - 0.06, push=0.028)
-    garment(arm, body, arm.name + '_legs', lambda b, p: (b.startswith(('thigh', 'calf')) or (b.startswith(('pelvis', 'spine_01')) and p.z < pz + 0.1)) and p.z > az + 0.05,
-            legs, T_HERR, lambda p: p.z > pz - 0.04 or p.z < az + 0.12, push=0.022, smooth=21, tex_scale=10)
+def dress(arm, body, top_col, legs_col, hem=0.2, ease=0.035):
+    collide(body); pts = body_A(arm, body); B = lambda n: arm.pose.bones[n]
+    pz = B('pelvis').head.z; nz = B('neck_01').head.z; sz = max(B('upperarm_l').head.z, B('upperarm_r').head.z) + 0.035
+    sideX = Vector((1, 0, 0))
+    # --- jumper / anorak: straight-hanging body (no waist), yoke to a neck opening, two sleeves ---
+    bm = bmesh.new(); hem_z = pz - hem; rings = []; zs = [hem_z + (sz - hem_z) * k / 16 for k in range(17)]
+    ell = [slice_ellipse(pts, z, ('pelvis', 'spine', 'thigh', 'clavicle')) for z in zs]
+    chest = max((e for e in ell if e), key=lambda e: e[1])
+    for z, e in zip(zs, ell):
+        c, rx, ry = e if e else chest
+        rx = max(rx, chest[1] * 0.96) + ease; ry = max(ry, chest[2] * 0.9) + ease
+        rings.append(ring_pts(Vector((c.x, c.y, z)), Vector((0, 0, 1)), sideX, rx, ry, 36))
+    nk = slice_ellipse(pts, nz + 0.01, ('neck',)) or (Vector((chest[0].x, chest[0].y, nz)), 0.06, 0.06)
+    for k in range(1, 5):                      # yoke over the shoulders to the neck
+        t = k / 4; c0 = rings[-1]; z = sz + (nz + 0.05 - sz) * t
+        rx = (chest[1] * 0.96 + ease) * (1 - t) + (nk[1] + 0.035) * t; ry = (chest[2] * 0.9 + ease) * (1 - t) + (nk[2] + 0.035) * t
+        rings.append(ring_pts(Vector((nk[0].x, nk[0].y, z)), Vector((0, 0, 1)), sideX, rx, ry, 36))
+    loft(bm, rings)
+    wrists = []
+    for s in 'lr':
+        a, e, w = B(f'upperarm_{s}').head.copy(), B(f'lowerarm_{s}').head.copy(), B(f'hand_{s}').head.copy()
+        ru, rl = max_r(pts, f'upperarm_{s}', a, e), max_r(pts, f'lowerarm_{s}', e, w)
+        inner = a + (a - Vector((nk[0].x, nk[0].y, a.z))).normalized() * -0.05
+        limb(bm, [inner, a, e, w], [ru + ease + 0.01, ru + ease + 0.01, rl + ease + 0.005, rl * 0.85 + 0.022], Vector((0, 0, 1)) if abs((w - a).normalized().z) < 0.8 else sideX)
+        wrists.append((w, (w - e).normalized()))
+    neck_c = Vector((nk[0].x, nk[0].y, 0))
+    op = [lambda p: p.z > nz + 0.035 and (Vector((p.x, p.y, 0)) - neck_c).length < max(nk[1], nk[2]) + 0.05,
+          lambda p: p.z < hem_z + 0.009 and abs(p.x - chest[0].x) < chest[1] + ease + 0.03]
+    op += [lambda p, w=w, d=d: (p - w).dot(d) > -0.008 and (p - w).length < 0.065 for w, d in wrists]
+    def pin_top(p):
+        if p.z > sz - 0.02 and (Vector((p.x, p.y, 0)) - neck_c).length < chest[1] * 0.8: return 1.0
+        return 0.5 if any((p - w).length < 0.05 for w, _ in wrists) else 0.0
+    finish_garment(arm, arm.name + '_top', bm, top_col, T_WOOL, 4.5, pin_top, op)
+    # --- trousers: waistband, seat, two legs to the ankle ---
+    bm = bmesh.new(); wz = pz + 0.07; cz = min(B('thigh_l').head.z, B('thigh_r').head.z) - 0.07
+    rings = []
+    for k in range(7):
+        z = wz + (cz - wz) * k / 6; e = slice_ellipse(pts, z, ('pelvis', 'spine_01', 'thigh')) or chest
+        rings.append(ring_pts(Vector((e[0].x, e[0].y, z)), Vector((0, 0, -1)), sideX, e[1] + 0.02, e[2] + 0.025, 36))
+    loft(bm, rings); ankles = []
+    for s in 'lr':
+        h, k_, f = B(f'thigh_{s}').head.copy(), B(f'calf_{s}').head.copy(), B(f'foot_{s}').head.copy()
+        rt, rc = max_r(pts, f'thigh_{s}', h, k_), max_r(pts, f'calf_{s}', k_, f)
+        ank = f + Vector((0, 0, 0.035))
+        limb(bm, [h + Vector((0, 0, 0.04)), k_, ank], [rt + 0.025, rc + 0.03, rc * 0.7 + 0.045], sideX)
+        ankles.append(ank)
+    op = [lambda p: p.z > wz - 0.006] + [lambda p, a=a: p.z < a.z + 0.006 and (Vector((p.x, p.y, 0)) - Vector((a.x, a.y, 0))).length < 0.13 for a in ankles]
+    pin_legs = lambda p: 1.0 if p.z > wz - 0.035 else (0.35 if any(p.z < a.z + 0.04 and (p - a).length < 0.12 for a in ankles) else 0.0)
+    finish_garment(arm, arm.name + '_legs', bm, legs_col, T_HERR, 7, pin_legs, op)
+
+SIMF = 24
 
 log('scatter done'); log('characters')
 father, fb = import_char('father', FAM, SITE)
 g1, b1 = import_char('girl1', (FAM[0] + 0.95, FAM[1] + 0.85), SITE)
 g2, b2 = import_char('girl2', (FAM[0] + 1.0, FAM[1] - 0.75), (SITE[0], SITE[1] - 3))
-for a, b, hc in ((father, fb, 0xb7ae9c), (g1, b1, 0xb7ae9c), (g2, b2, 0xa8452e)): faceless(a, b, hc)
+for a, b, hc in ((father, fb, 0xb7ae9c), (g1, b1, 0xb7ae9c), (g2, b2, 0xa8452e)): mannequin_head(a, b, hc)
 # poses
 arms_down(father, 'l'); aim(father, 'upperarm_r', cdir(father, -0.12, 1, 0.22)); aim(father, 'lowerarm_r', cdir(father, -0.1, 1, 0.26)); aim(father, 'hand_r', cdir(father, -0.1, 1, 0.24))
 turn(father, 'spine_02', Vector((0, 0, 1)), math.radians(-6))
@@ -335,8 +429,8 @@ aim(g2, 'neck_01', cdir(g2, 0.25, 0.4, 1)); aim(g1, 'thigh_l', cdir(g1, 0.05, 0.
 dress(father, fb, 0x4b5a46, 0x3a3630); dress(g1, b1, 0x7a4f34, 0x2f3442); dress(g2, b2, 0x5f6440, 0x3b3a44)
 
 log('dressed'); log('cloth sim')
-sc.frame_start, sc.frame_end = 1, 14
-for f in range(1, 15): sc.frame_set(f)
+sc.frame_start, sc.frame_end = 1, SIMF
+for f in range(1, SIMF + 1): sc.frame_set(f)
 
 # ---------- cameras, render ----------
 def camera(name, loc, look, lens, focus_obj_loc, fstop):
@@ -347,6 +441,8 @@ def camera(name, loc, look, lens, focus_obj_loc, fstop):
 fz = H(*FAM)
 cams = {'wide': camera('wide', (FAM[0] + 4.2, FAM[1] - 4.6, H(FAM[0] + 4.2, FAM[1] - 4.6) + 1.75), (SITE[0] + 2, SITE[1] + 2, H(*SITE) + 0.6), 32, (FAM[0], FAM[1], fz + 1.2), 5.6),
         'close': camera('close', (FAM[0] - 3.2, FAM[1] - 2.4, fz + 1.45), (FAM[0] + 0.3, FAM[1] + 0.1, fz + 1.15), 45, (FAM[0], FAM[1], fz + 1.3), 2.4)}
+hz = (father.matrix_world @ father.pose.bones['head'].head)
+cams['face'] = camera('face', (hz.x - 1.5, hz.y - 0.9, hz.z + 0.02), (hz.x, hz.y, hz.z + 0.06), 85, (hz.x, hz.y, hz.z), 2.8)
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
 cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8
 cy.use_adaptive_sampling = True; r.use_persistent_data = False; cy.debug_use_spatial_splits = False
