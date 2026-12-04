@@ -59,7 +59,7 @@ def H(x, y):
     h += 0.022 * wall ** 2 + 0.06 * wall * (noise.noise(Vector((x * 0.08, y * 0.08, 3))) + 1)
     h += 0.0035 * max(0.0, y - 35) ** 2
     return h
-bpy.ops.mesh.primitive_grid_add(x_subdivisions=360, y_subdivisions=360, size=220, location=(0, 60, 0))
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=240, y_subdivisions=240, size=220, location=(0, 60, 0))
 ter = bpy.context.object; ter.name = 'terrain'
 for v in ter.data.vertices:
     w = ter.matrix_world @ v.co; v.co.z = H(w.x, w.y)
@@ -313,7 +313,7 @@ def dress(arm, body, top, legs):
     garment(arm, body, arm.name + '_legs', lambda b, p: (b.startswith(('thigh', 'calf')) or (b == 'pelvis' and p.z < pz + 0.06)) and p.z > az + 0.05,
             legs, T_HERR, lambda p: p.z > pz - 0.02, push=0.022, smooth=9, tex_scale=10)
 
-log('characters')
+log('scatter done'); log('characters')
 father, fb = import_char('father', FAM, SITE)
 g1, b1 = import_char('girl1', (FAM[0] + 0.95, FAM[1] + 0.85), SITE)
 g2, b2 = import_char('girl2', (FAM[0] + 1.0, FAM[1] - 0.75), (SITE[0], SITE[1] - 3))
@@ -326,7 +326,7 @@ for a in (g1, g2):
 aim(g2, 'neck_01', cdir(g2, 0.25, 0.4, 1)); aim(g1, 'thigh_l', cdir(g1, 0.05, 0.22, -1)); aim(g1, 'calf_l', cdir(g1, 0.05, 0.05, -1))
 dress(father, fb, 0x4b5a46, 0x3a3630); dress(g1, b1, 0x7a4f34, 0x2f3442); dress(g2, b2, 0x5f6440, 0x3b3a44)
 
-log('cloth sim')
+log('dressed'); log('cloth sim')
 sc.frame_start, sc.frame_end = 1, 40
 for f in range(1, 41): sc.frame_set(f)
 

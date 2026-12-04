@@ -19,7 +19,8 @@ jobs:
       - name: Render (Cycles, CPU)
         run: |
           set -o pipefail
-          ./bl/blender -b -noaudio --python-exit-code 1 -P blender/cycles_scene.py -- "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/scene/chars" "$GITHUB_WORKSPACE/cache" ${{ github.event.inputs.samples }} 2>&1 | grep -vE "^(Read |Info: )" | grep -vE "Fra:.*Sample" | tail -150
+          (while true; do echo "[mem] $(free -m | awk '/Mem/{print $3"MB used of "$2}')"; sleep 20; done) &
+          ./bl/blender -b -noaudio --python-exit-code 1 -P blender/cycles_scene.py -- "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/scene/chars" "$GITHUB_WORKSPACE/cache" ${{ github.event.inputs.samples }} 2>&1 | grep -vE "^(Read |Info: )" | grep --line-buffered -vE "Fra:.*Sample"
           ls -la out
       - uses: actions/upload-artifact@v4
         with: {name: cycles, path: out}
