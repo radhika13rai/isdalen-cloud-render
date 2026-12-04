@@ -44,6 +44,14 @@ def ph_model(aid, res='2k', join=False):
     for o in meshes:
         with bpy.context.temp_override(active_object=o, selected_editable_objects=[o], selected_objects=[o]):
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    for o in meshes:
+        for m in o.data.materials:
+            if not m or not m.use_nodes: continue
+            pb = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            if not pb or pb.inputs['Alpha'].is_linked: continue
+            lk = next((l for l in m.node_tree.links if l.to_socket == pb.inputs['Base Color'] and l.from_node.type == 'TEX_IMAGE'), None)
+            if lk and lk.from_node.image and lk.from_node.image.channels == 4:
+                m.node_tree.links.new(lk.from_node.outputs['Alpha'], pb.inputs['Alpha']); log('alpha wired', m.name)
     log('model', aid, [(o.name, tuple(round(d, 2) for d in o.dimensions)) for o in meshes])
     return meshes
 
@@ -78,10 +86,9 @@ def pbr(name, t, scale=1.0, tint=None, coord='UV', sheen=0.0, rough_mul=1.0, bum
     d = tex_node(nt, t['diff'], 'sRGB', mp)
     if tint is not None:
         bw = nt.nodes.new('ShaderNodeRGBToBW'); nt.links.new(d.outputs[0], bw.inputs[0])
-        mul = nt.nodes.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs['Factor'].default_value = 1.0
-        mul.inputs[6].default_value = (*tint, 1)
-        g = nt.nodes.new('ShaderNodeMath'); g.operation = 'MULTIPLY'; g.inputs[1].default_value = 2.2; nt.links.new(bw.outputs[0], g.inputs[0])
-        nt.links.new(g.outputs[0], mul.inputs[7]); nt.links.new(mul.outputs[2], b.inputs['Base Color'])
+        g = nt.nodes.new('ShaderNodeMapRange'); g.inputs['To Min'].default_value = 0.65; g.inputs['To Max'].default_value = 1.25; nt.links.new(bw.outputs[0], g.inputs['Value'])
+        mul = nt.nodes.new('ShaderNodeVectorMath'); mul.operation = 'SCALE'; mul.inputs[0].default_value = tint
+        nt.links.new(g.outputs[0], mul.inputs['Scale']); nt.links.new(mul.outputs[0], b.inputs['Base Color'])
     else: nt.links.new(d.outputs[0], b.inputs['Base Color'])
     if 'rough' in t:
         r = tex_node(nt, t['rough'], 'Non-Color', mp)
@@ -124,12 +131,12 @@ wn.links.new(wtc.outputs['Generated'], wmp.inputs[0]); wn.links.new(wmp.outputs[
 wn.links.new(env.outputs[0], wn.nodes['Background'].inputs['Color']); wn.nodes['Background'].inputs['Strength'].default_value = 0.9
 sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 1.2; sun.angle = math.radians(25); sun.color = (0.92, 0.95, 1.0)
 so = bpy.data.objects.new('sun', sun); sc.collection.objects.link(so); so.rotation_euler = (math.radians(58), 0, math.radians(-35))
-bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 70, 14)); vol = bpy.context.object; vol.name = 'mist'; vol.scale = (200, 220, 40)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 70, 45)); vol = bpy.context.object; vol.name = 'mist'; vol.scale = (200, 220, 110)
 mv = bpy.data.materials.new('mist'); mv.use_nodes = True; vn = mv.node_tree; vn.nodes.remove(vn.nodes['Principled BSDF'])
 pv = vn.nodes.new('ShaderNodeVolumePrincipled'); pv.inputs['Color'].default_value = (0.82, 0.86, 0.9, 1); pv.inputs['Anisotropy'].default_value = 0.35
 # density thicker low in the valley
 vtc = vn.nodes.new('ShaderNodeTexCoord'); sep = vn.nodes.new('ShaderNodeSeparateXYZ'); vn.links.new(vtc.outputs['Object'], sep.inputs[0])
-dm = vn.nodes.new('ShaderNodeMapRange'); dm.inputs['From Min'].default_value = -0.5; dm.inputs['From Max'].default_value = 0.1; dm.inputs['To Min'].default_value = 0.03; dm.inputs['To Max'].default_value = 0.008
+dm = vn.nodes.new('ShaderNodeMapRange'); dm.inputs['From Min'].default_value = -0.5; dm.inputs['From Max'].default_value = -0.2; dm.inputs['To Min'].default_value = 0.03; dm.inputs['To Max'].default_value = 0.008
 vn.links.new(sep.outputs['Z'], dm.inputs['Value']); vn.links.new(dm.outputs[0], pv.inputs['Density'])
 vn.links.new(pv.outputs[0], vn.nodes['Material Output'].inputs['Volume']); vol.data.materials.append(mv)
 
@@ -138,7 +145,7 @@ FAM = (1.6, 5.4)          # family position
 SITE = (-7.5, 9.5)        # where the father points: the find among the boulders
 CAM = (3.6, -1.8)
 def far_from(x, y, pts, d): return all((x - a) ** 2 + (y - b) ** 2 > d * d for a, b in pts)
-rock_src = ph_model('rock_moss_set_01') + ph_model('rock_moss_set_02') + ph_model('namaqualand_boulder_02') + ph_model('boulder_01')
+rock_src = ph_model('rock_moss_set_01') + ph_model('rock_moss_set_02') + ph_model('boulder_01')
 tree_src = ph_model('fir_tree_01', join=True) + ph_model('pine_tree_01', join=True)
 grass_src = ph_model('grass_medium_01', join=True) + ph_model('grass_medium_02', join=True)
 moss_src = ph_model('moss_01', join=True)
@@ -164,13 +171,13 @@ for i in range(30):
     if far_from(x, y, [SITE], 5): place(random.choice(tree_src), x, y, random.uniform(5, 11), 0.02, 0.05)
 gc = bpy.data.collections.new('grass_inst'); sc.collection.children.link(gc)
 for g in grass_src + moss_src:
-    gg = g.copy(); gc.objects.link(gg); d = max(g.dimensions) or 1; s_ = (0.5 if g in grass_src else 0.8) / d
+    gg = g.copy(); gc.objects.link(gg); d = max(g.dimensions) or 1; s_ = (0.32 if g in grass_src else 0.3) / d
     zmin = min(v[2] for v in g.bound_box); gg.scale = (s_, s_, s_); gg.location = (0, 0, -zmin * s_ - 0.02); gg.rotation_euler = (0, 0, 0)
 gc.hide_render = True
 vg = ter.vertex_groups.new(name='near')
 for v in ter.data.vertices:
-    wv = ter.matrix_world @ v.co; d = math.hypot(wv.x - CAM[0], wv.y - CAM[1] - 14)
-    vg.add([v.index], max(0.0, 1 - d / 40) ** 0.8, 'REPLACE')
+    wv = ter.matrix_world @ v.co; d = math.hypot(wv.x - FAM[0] + 3, wv.y - FAM[1] - 4)
+    vg.add([v.index], max(0.0, 1 - d / 34) ** 0.8 * 0.8, 'REPLACE')
 ng = bpy.data.node_groups.new('scatter', 'GeometryNodeTree')
 ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
 N = ng.nodes; L = ng.links
@@ -267,7 +274,7 @@ def faceless(arm, body, hat_col, kind='knit'):
         m = o.matrix_world.copy(); o.parent = arm; o.parent_type = 'BONE'; o.parent_bone = 'head'; bpy.context.view_layer.update(); o.matrix_world = m
 
 # garment = the posed body's region, inflated & smoothed, then cloth-simulated over the body
-def garment(arm, body, name, keep, tint, tex, pin, push=0.035, smooth=18, tex_scale=7):
+def garment(arm, body, name, keep, tint, tex, pin, push=0.025, smooth=12, tex_scale=7):
     bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
     me = bpy.data.meshes.new_from_object(body.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
     me.materials.clear()
@@ -287,13 +294,12 @@ def garment(arm, body, name, keep, tint, tex, pin, push=0.035, smooth=18, tex_sc
     bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = True
     pg = ob.vertex_groups.new(name='pin')
-    pins = [v.index for v in me.vertices if pin(mw @ v.co)]
-    pg.add(pins, 1.0, 'REPLACE')
+    for v in me.vertices: pg.add([v.index], 1.0 if pin(mw @ v.co) else 0.55, 'REPLACE')
     cl = ob.modifiers.new('cloth', 'CLOTH'); cs = cl.settings
-    cs.quality = 10; cs.mass = 0.35; cs.tension_stiffness = 20; cs.compression_stiffness = 20; cs.shear_stiffness = 8; cs.bending_stiffness = 1.2
-    cs.air_damping = 2.0; cs.vertex_group_mass = 'pin'; cs.pin_stiffness = 2.0
+    cs.quality = 10; cs.mass = 0.25; cs.tension_stiffness = 30; cs.compression_stiffness = 30; cs.shear_stiffness = 12; cs.bending_stiffness = 4; cs.shrink_min = 0.04
+    cs.air_damping = 3.0; cs.vertex_group_mass = 'pin'; cs.pin_stiffness = 1.0
     cl.collision_settings.distance_min = 0.006; cl.collision_settings.collision_quality = 4; cl.collision_settings.use_self_collision = False
-    cl.point_cache.frame_start = 1; cl.point_cache.frame_end = 40
+    cl.point_cache.frame_start = 1; cl.point_cache.frame_end = 14
     so = ob.modifiers.new('sol', 'SOLIDIFY'); so.thickness = 0.008; so.offset = 1
     sb = ob.modifiers.new('sub', 'SUBSURF'); sb.levels = 1; sb.render_levels = 2
     ob.data.materials.append(pbr(name + '_m', tex, tex_scale, lin(tint), 'UV', sheen=0.5, rough_mul=1.15))
@@ -307,11 +313,13 @@ def dress(arm, body, top, legs):
     bpy.context.view_layer.update(); mw = arm.matrix_world
     pz = (mw @ arm.pose.bones['pelvis'].head).z; nz = (mw @ arm.pose.bones['neck_01'].head).z
     az = (mw @ arm.pose.bones['foot_l'].head).z
+    wr = [mw @ arm.pose.bones[f'hand_{s}'].head for s in 'lr']
+    cuff = lambda p: min((p - w).length for w in wr) < 0.07
     collide(body)
     garment(arm, body, arm.name + '_top', lambda b, p: b.startswith(TORSO) and p.z > pz - 0.09,
-            top, T_WOOL, lambda p: p.z > nz - 0.07, push=0.04)
+            top, T_WOOL, lambda p: p.z > nz - 0.1 or cuff(p) or p.z < pz - 0.06, push=0.028)
     garment(arm, body, arm.name + '_legs', lambda b, p: (b.startswith(('thigh', 'calf')) or (b == 'pelvis' and p.z < pz + 0.06)) and p.z > az + 0.05,
-            legs, T_HERR, lambda p: p.z > pz - 0.02, push=0.022, smooth=9, tex_scale=10)
+            legs, T_HERR, lambda p: p.z > pz - 0.04 or p.z < az + 0.12, push=0.018, smooth=9, tex_scale=10)
 
 log('scatter done'); log('characters')
 father, fb = import_char('father', FAM, SITE)
@@ -327,8 +335,8 @@ aim(g2, 'neck_01', cdir(g2, 0.25, 0.4, 1)); aim(g1, 'thigh_l', cdir(g1, 0.05, 0.
 dress(father, fb, 0x4b5a46, 0x3a3630); dress(g1, b1, 0x7a4f34, 0x2f3442); dress(g2, b2, 0x5f6440, 0x3b3a44)
 
 log('dressed'); log('cloth sim')
-sc.frame_start, sc.frame_end = 1, 40
-for f in range(1, 41): sc.frame_set(f)
+sc.frame_start, sc.frame_end = 1, 14
+for f in range(1, 15): sc.frame_set(f)
 
 # ---------- cameras, render ----------
 def camera(name, loc, look, lens, focus_obj_loc, fstop):
@@ -337,7 +345,7 @@ def camera(name, loc, look, lens, focus_obj_loc, fstop):
     co.rotation_euler = (Vector(look) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
     cd.dof.focus_distance = (Vector(focus_obj_loc) - Vector(loc)).length; return co
 fz = H(*FAM)
-cams = {'wide': camera('wide', (CAM[0], CAM[1], H(*CAM) + 1.45), (SITE[0] + 3, SITE[1] + 4, H(*SITE) + 2.2), 28, (FAM[0], FAM[1], fz + 1.2), 4.0),
+cams = {'wide': camera('wide', (FAM[0] + 4.2, FAM[1] - 4.6, H(FAM[0] + 4.2, FAM[1] - 4.6) + 1.75), (SITE[0] + 2, SITE[1] + 2, H(*SITE) + 0.6), 32, (FAM[0], FAM[1], fz + 1.2), 5.6),
         'close': camera('close', (FAM[0] - 3.2, FAM[1] - 2.4, fz + 1.45), (FAM[0] + 0.3, FAM[1] + 0.1, fz + 1.15), 45, (FAM[0], FAM[1], fz + 1.3), 2.4)}
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
 cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8
