@@ -145,7 +145,7 @@ for sx in (-1, 1):
     for i in range(10):
         bpy.ops.mesh.primitive_cylinder_add(radius=0.0003, depth=random.uniform(0.002, 0.005), location=(sx * (0.0355 + random.uniform(-0.0025, 0.0025)), -0.004 + i * 0.003, 0.0125))
         t_ = bpy.context.object; t_.rotation_euler = (random.uniform(-0.7, 0.7), math.radians(random.uniform(30, 80)) * sx, 0); t_.data.materials.append(THR)
-cams['s06'] = camera('s06', (0.06, -0.13, 0.11), (0.0, 0.01, 0.011), 100, (0.0, 0.01, 0.012), 4.0)
+cams['s06'] = camera('s06', (0.09, -0.22, 0.2), (0.0, 0.015, 0.008), 65, (0.0, 0.01, 0.012), 8.0)
 lamp('k6', (-0.35, -0.3, 0.45), (0, 0, 0.01), 30, 0.25, (1.0, 0.86, 0.68)); lamp('f6', (0.4, -0.2, 0.2), (0, 0, 0.01), 6, 0.4, (0.75, 0.82, 1.0))
 
 # ---- 8: hotel registration cards, nine names (fast run of cuts; one still per card in the film) ----

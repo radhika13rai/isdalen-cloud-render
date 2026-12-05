@@ -421,7 +421,7 @@ disc.data.materials.append(ASH)
 # ash flecks lifted by the wind (for the macro)
 FLK = mat('fleck', (0.2, 0.19, 0.18), 1.0)
 for i in range(220):
-    a_, r_ = random.uniform(0, 6.283), random.uniform(0, 1.6); x, y = SITE[0] + 1.6 + math.cos(a_) * r_, SITE[1] - 1.2 + math.sin(a_) * r_
+    a_, r_ = random.uniform(0, 6.283), random.uniform(0, 1.6); x, y = SITE[0] + 0.7 + math.cos(a_) * r_ * 0.5, SITE[1] - 0.5 + math.sin(a_) * r_ * 0.5
     bpy.ops.mesh.primitive_plane_add(size=random.uniform(0.004, 0.014), location=(x, y, H(x, y) + random.uniform(0.02, 0.35)))
     f = bpy.context.object; f.rotation_euler = [random.uniform(0, 6.283) for _ in range(3)]; f.data.materials.append(FLK)
 # a near boulder that hides most of the shape from the trail
@@ -448,7 +448,10 @@ p3 = (TRAIL[0] + bk[0] * 4.6 + 0.6, TRAIL[1] + bk[1] * 4.6); cams['s03'] = camer
 # 4  his point of view through the boulders: rock edge sharp, the shape a soft dark blur
 eye = (TRAIL[0] - bk[0] * 0.3, TRAIL[1] - bk[1] * 0.3); cams['s04'] = camera('s04', (eye[0], eye[1], fz + 0.05), (SITE[0], SITE[1], H(*SITE) + 0.15), 70, (blk.location.x, blk.location.y, blk.location.z + 0.6), 1.8)
 # 5  macro: charred ground, ash flecks lifting
-p5 = (SITE[0] + 2.3, SITE[1] - 2.0); cams['s05'] = camera('s05', (p5[0], p5[1], H(*p5) + 0.38), (SITE[0] + 1.5, SITE[1] - 1.1, H(SITE[0] + 1.5, SITE[1] - 1.1)), 60, (SITE[0] + 1.55, SITE[1] - 1.15, H(SITE[0] + 1.55, SITE[1] - 1.15) + 0.03), 2.8)
+p5 = (SITE[0] + 1.25, SITE[1] - 1.05); t5 = (SITE[0] + 0.55, SITE[1] - 0.35)
+for o in list(scat.objects):          # macro: nothing between the lens and the scorched ground
+    if o is not blk and min(math.hypot(o.location.x - p5[0], o.location.y - p5[1]), math.hypot(o.location.x - t5[0], o.location.y - t5[1])) < 1.4: bpy.data.objects.remove(o)
+cams['s05'] = camera('s05', (p5[0], p5[1], H(*p5) + 0.5), (t5[0], t5[1], H(*t5)), 50, (t5[0], t5[1], H(*t5) + 0.02), 4.0)
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
 cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8
 cy.use_adaptive_sampling = True; r.use_persistent_data = False; cy.debug_use_spatial_splits = False
