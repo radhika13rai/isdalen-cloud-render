@@ -5,7 +5,7 @@
    "elvs_disco_pencilskirt1",
    "botastaconbajo",
    "coat",
-   "skin:lightskinfemale_natural_makeup.mhmat",
+   "skin:middleage_caucasian_female.mhmat",
    "eyes:high-poly.mhclo",
    "hair:ponytail01.mhclo",
    "eyebrows:eyebrow011.mhclo",
@@ -77,8 +77,8 @@
    "woman.ponytail01",
    "woman.turtle_neck"
   ],
-  "size": 22108960,
-  "height": 1.403511881828308
+  "size": 22156280,
+  "height": 1.4068578481674194
  },
  "detective": {
   "clothes": [
@@ -86,7 +86,7 @@
    "mens_trench_coat_elv1",
    "boots_ankle_male",
    "m_trilby_hat",
-   "skin:middleage_caucasian_male.mhmat",
+   "skin:old_caucasian_male.mhmat",
    "eyes:high-poly.mhclo",
    "hair:short02.mhclo",
    "eyebrows:eyebrow001.mhclo",
@@ -158,8 +158,8 @@
    "detective.mens_trench_coat_elv1",
    "detective.short02"
   ],
-  "size": 24934872,
-  "height": 1.709733486175537
+  "size": 25572200,
+  "height": 1.7015372514724731
  },
  "father": {
   "clothes": [
@@ -239,8 +239,8 @@
    "father.short04",
    "father.sweater_fisherman"
   ],
-  "size": 30369904,
-  "height": 1.710357427597046
+  "size": 30369952,
+  "height": 1.6983953714370728
  },
  "girl1": {
   "clothes": [
