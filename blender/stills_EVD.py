@@ -130,22 +130,22 @@ desk.data.materials.append(pbr('desk', T_DESK, 2.5, lin(0x8a7a6a), 0.8))
 cams = {}; random.seed(70)
 
 # ---- 6: coat collar opened flat on the desk, inside up: the label is gone, a cleaner rectangle and snipped stitches remain ----
-WOOL = pbr('coat_wool', T_WOOL, 9, lin(0x7a5a3e), 1.0); LINING = pbr('lining', T_FELT, 14, lin(0x5b4636), 0.7)
+WOOL = pbr('coat_wool', T_WOOL, 4, lin(0x8a6a4e), 1.0); LINING = pbr('lining', T_WOOL, 4, lin(0x9a7a5c), 1.0)
 bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0.004)); col_ = bpy.context.object; col_.scale = (0.42, 0.13, 1); bpy.ops.object.transform_apply(scale=True)
 sb = col_.modifiers.new('s', 'SUBSURF'); sb.subdivision_type = 'SIMPLE'; sb.levels = sb.render_levels = 5
 ct = bpy.data.textures.new('fold', 'CLOUDS'); ct.noise_scale = 0.08; cd_ = col_.modifiers.new('d', 'DISPLACE'); cd_.texture = ct; cd_.strength = 0.006
 th = col_.modifiers.new('t', 'SOLIDIFY'); th.thickness = 0.006; th.offset = 1; col_.data.materials.append(LINING); col_.data.materials.append(WOOL); th.material_offset = 1
 # turned-over outer wool edge along the far side
 bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.007, depth=0.42, location=(0, 0.068, 0.009)); rl = bpy.context.object; rl.rotation_euler = (0, math.radians(90), 0); rl.data.materials.append(WOOL)
-GH = flat('unfaded', lin(0x6a5442), 0.9)
-bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0.01, 0.0112)); band = bpy.context.object; band.scale = (0.07, 0.03, 1); band.data.materials.append(GH)
+GH = pbr('unfaded', T_WOOL, 4, lin(0x6a4c34), 1.0)
+bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0.01, 0.0106)); band = bpy.context.object; band.scale = (0.07, 0.03, 1); band.data.materials.append(GH)
 STUB = flat('label_stub', lin(0xd8d0bc), 0.7); THR = flat('thread', lin(0x2a2420), 0.6)
 for sx in (-1, 1):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.0355, 0.01, 0.0118)); st = bpy.context.object; st.scale = (0.0028, 0.029, 0.0006); st.data.materials.append(STUB)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.0355, 0.01, 0.0118)); st = bpy.context.object; st.scale = (0.0016, 0.029, 0.0005); st.data.materials.append(STUB)
     for i in range(10):
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.0003, depth=random.uniform(0.002, 0.005), location=(sx * (0.0355 + random.uniform(-0.0025, 0.0025)), -0.004 + i * 0.003, 0.0125))
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.0003, depth=random.uniform(0.0015, 0.003), location=(sx * (0.0355 + random.uniform(-0.0025, 0.0025)), -0.004 + i * 0.003, 0.0125))
         t_ = bpy.context.object; t_.rotation_euler = (random.uniform(-0.7, 0.7), math.radians(random.uniform(30, 80)) * sx, 0); t_.data.materials.append(THR)
-cams['s06'] = camera('s06', (0.09, -0.22, 0.2), (0.0, 0.015, 0.008), 65, (0.0, 0.01, 0.012), 8.0)
+cams['s06'] = camera('s06', (0.07, -0.15, 0.13), (0.0, 0.012, 0.008), 70, (0.0, 0.01, 0.012), 6.3)
 lamp('k6', (-0.35, -0.3, 0.45), (0, 0, 0.01), 30, 0.25, (1.0, 0.86, 0.68)); lamp('f6', (0.4, -0.2, 0.2), (0, 0, 0.01), 6, 0.4, (0.75, 0.82, 1.0))
 
 # ---- 8: hotel registration cards, nine names (fast run of cuts; one still per card in the film) ----
