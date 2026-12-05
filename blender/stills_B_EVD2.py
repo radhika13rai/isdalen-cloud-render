@@ -301,10 +301,10 @@ try:
     for b_, ang in (('upperarm_l', 38), ('upperarm_r', -38)):
         pb_ = marm.pose.bones.get(b_)
         if pb_: pb_.rotation_mode = 'XYZ'; pb_.rotation_euler = (0, 0, math.radians(ang))
-    ms = 0.095 / 1.64; marm.scale = (ms, ms, ms); marm.rotation_euler = (math.radians(-90), 0, math.radians(100))
-    bpy.context.view_layer.update(); marm.location = (X15 - 0.02, 0.03, 0)
+    ms = 0.095 / 1.64; marm.scale = (ms, ms, ms); marm.rotation_mode = 'XYZ'; marm.parent = None; marm.rotation_euler = (math.radians(-90), 0, math.radians(100))
+    bpy.context.view_layer.update(); marm.location = (X15 - 0.065, 0.03, 0)
     bpy.context.view_layer.update(); mb = mbody.evaluated_get(bpy.context.evaluated_depsgraph_get())
-    zmin = min((mb.matrix_world @ v.co).z for v in mb.data.vertices); marm.location.z += zat(-0.02, 0.03) + 0.0015 - zmin
+    zmin = min((mb.matrix_world @ v.co).z for v in mb.data.vertices); marm.location.z += zat(-0.04, 0.03) + 0.0015 - zmin
 except Exception as e:
     import traceback; traceback.print_exc(); log('mannequin', e)
 # items: glowing ring on the ground, a thin pin, a label plate that faces the camera
@@ -337,22 +337,22 @@ def mini_bottle(x, y, r, h, body, cap, lie=True, rz=0.0, neck=False):
     o.rotation_euler = ((math.radians(90) if lie else 0), 0, rz); o.location = (X15 + x, y, z0 + (r if lie else h / 2) + 0.0005)
     for p_ in o.data.polygons: p_.use_smooth = True
     return o
-marker15(-0.075, 0.075, 'EMPTY BOTTLE OF SLEEPING PILLS'); mini_bottle(-0.075, 0.075, 0.0032, 0.0085, AMBER, WCAP, True, 0.4)
+marker15(-0.075, 0.075, 'EMPTY BOTTLE OF SLEEPING PILLS'); mini_bottle(-0.075, 0.075, 0.0048, 0.013, AMBER, WCAP, True, 0.4)
 marker15(0.045, 0.085, 'PACKED LUNCH', 0.014, 0.075)
-bpy.ops.mesh.primitive_cube_add(size=1); pc = bpy.context.object; pc.scale = (0.011, 0.007, 0.004); pc.rotation_euler = (0, 0, -0.3); pc.location = (X15 + 0.045, 0.085, zat(0.045, 0.085) + 0.0021); pc.data.materials.append(PARC)
+bpy.ops.mesh.primitive_cube_add(size=1); pc = bpy.context.object; pc.scale = (0.016, 0.010, 0.0055); pc.rotation_euler = (0, 0, -0.3); pc.location = (X15 + 0.045, 0.085, zat(0.045, 0.085) + 0.0029); pc.data.materials.append(PARC)
 bvp = pc.modifiers.new('b', 'BEVEL'); bvp.width = 0.0012; bvp.segments = 3
 for ax in (0, 1):
     bpy.ops.mesh.primitive_torus_add(major_radius=1, minor_radius=0.04, major_segments=48, minor_segments=6); st = bpy.context.object
-    st.scale = ((0.0058, 0.0042, 0.0022) if ax == 0 else (0.0038, 0.0062, 0.0022)); st.rotation_euler = (math.radians(90), 0, -0.3 + ax * math.radians(90))
+    st.scale = ((0.0083, 0.0058, 0.003) if ax == 0 else (0.0053, 0.0088, 0.003)); st.rotation_euler = (math.radians(90), 0, -0.3 + ax * math.radians(90))
     st.location = pc.location; st.data.materials.append(STR_)
 marker15(0.1, 0.055, 'TWO PLASTIC BOTTLES', 0.015, 0.045)
-mini_bottle(0.096, 0.052, 0.0028, 0.011, PLAS, WCAP, True, 1.2, True); mini_bottle(0.106, 0.06, 0.0028, 0.011, PLAS, WCAP, True, 0.5, True)
+mini_bottle(0.094, 0.05, 0.0042, 0.017, PLAS, WCAP, True, 1.2, True); mini_bottle(0.108, 0.062, 0.0042, 0.017, PLAS, WCAP, True, 0.5, True)
 marker15(-0.06, -0.04, 'BLUE RIBBON', 0.01, 0.065)
 cv = bpy.data.curves.new('rib15', 'CURVE'); cv.dimensions = '3D'; sp = cv.splines.new('BEZIER'); sp.bezier_points.add(3)
 z_r = zat(-0.06, -0.04) + 0.0008
-for k_, (dx, dy) in enumerate(((-0.009, -0.003), (-0.003, 0.003), (0.003, -0.002), (0.009, 0.003))):
+for k_, (dx, dy) in enumerate(((-0.014, -0.004), (-0.005, 0.004), (0.005, -0.003), (0.014, 0.004))):
     bp = sp.bezier_points[k_]; bp.co = (X15 - 0.06 + dx, -0.04 + dy, z_r); bp.handle_left_type = bp.handle_right_type = 'AUTO'
-cv.extrude = 0.0011; rb = bpy.data.objects.new('rib15', cv); sc.collection.objects.link(rb); rb.data.materials.append(RIBM)
+cv.extrude = 0.0016; rb = bpy.data.objects.new('rib15', cv); sc.collection.objects.link(rb); rb.data.materials.append(RIBM)
 marker15(-0.02, 0.03, 'BURNED BODY', 0.034, 0.09)
 lamp('k15', (X15 - 0.35, 0.25, 0.7), (X15, 0, 0.05), 9, 0.5, (0.72, 0.82, 1.0)); lamp('r15', (X15 + 0.45, -0.45, 0.25), (X15, 0, 0.05), 5, 0.4, (0.6, 0.72, 1.0))
 
