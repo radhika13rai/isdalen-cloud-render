@@ -645,7 +645,9 @@ dB = (Vector((blk.location.x, blk.location.y, 0)) - Vector((m1.x, m1.y, 0))).nor
 dS = (Vector((SITE[0], SITE[1], 0)) - Vector((m1.x, m1.y, 0))).normalized()
 m1 = Vector((m1.x, m1.y, GZ(m1.x, m1.y) + 0.06))
 sd13 = Vector((-dS.y, dS.x, 0))
-cx13, cy13 = m1.x - dS.x * 0.75 - sd13.x * 0.22, m1.y - dS.y * 0.75 - sd13.y * 0.22
+cands13 = [(m1.x - dS.x * 0.55 + sg * sd13.x * 0.65, m1.y - dS.y * 0.55 + sg * sd13.y * 0.65) for sg in (1, -1)]
+cx13, cy13 = max(cands13, key=lambda c: math.hypot(c[0] - DET[0], c[1] - DET[1]))   # stay clear of the crouching detective
+log('13b cam', round(math.hypot(cx13 - DET[0], cy13 - DET[1]), 2))
 CLR13 = [o for o in scat.objects if o is not blk and any(math.hypot(o.location.x - x, o.location.y - y) < 0.9 for x, y in ((cx13, cy13), ((cx13 + m1.x) / 2, (cy13 + m1.y) / 2)))]   # hidden only for 13b
 c13 = (cx13, cy13, GZ(cx13, cy13) + 0.3)
 lk13 = (SITE[0] + sd13.x * 0.25, SITE[1] + sd13.y * 0.25, GZ(*SITE) + 0.25)
