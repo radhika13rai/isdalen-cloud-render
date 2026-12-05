@@ -125,7 +125,30 @@ def lamp(name, loc, look, energy, size, col):
 log('assets')
 random.seed(7)
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.004, 0.005, 0.007, 1)
-suit = ph_model('vintage_suitcase', join=True)
+T_LEA = ph_tex('brown_leather')
+LEATHER = pbr('leather', T_LEA, 3.0, lin(0x8a6a4a), 0.9); BRASS = flat('brass', lin(0xb08a40), 0.3, **{'Metallic': 1.0})
+def suitcase(loc, L=0.62, W=0.42, D=0.17, rotz=0.0, lying=True):
+    """closed 1960s suitcase: rounded leather box, seam band, brass corners, two locks, handle"""
+    parts = []
+    bpy.ops.mesh.primitive_cube_add(size=1); b = bpy.context.object; b.scale = (L, W, D); bpy.ops.object.transform_apply(scale=True)
+    bv = b.modifiers.new('bv', 'BEVEL'); bv.width = 0.03; bv.segments = 6
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.cube_project(cube_size=0.5); bpy.ops.object.mode_set(mode='OBJECT')
+    b.data.materials.append(LEATHER); parts.append(b)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.012)); sm = bpy.context.object; sm.scale = (L + 0.004, W + 0.004, 0.012)
+    sbv = sm.modifiers.new('bv', 'BEVEL'); sbv.width = 0.03; sbv.segments = 6; sm.data.materials.append(flat('seam', lin(0x3a2a1c), 0.6)); parts.append(sm)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                bpy.ops.mesh.primitive_uv_sphere_add(radius=0.028, location=(sx * (L / 2 - 0.012), sy * (W / 2 - 0.012), sz * (D / 2 - 0.012))); c = bpy.context.object; c.scale = (1, 1, 0.8); c.data.materials.append(BRASS); parts.append(c)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * L * 0.3, W / 2 + 0.004, 0.02)); lk = bpy.context.object; lk.scale = (0.045, 0.01, 0.032); lk.data.materials.append(BRASS); parts.append(lk)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.06, minor_radius=0.012, location=(0, W / 2 + 0.02, 0.0)); h = bpy.context.object; h.rotation_euler = (0, math.radians(90), math.radians(90)); h.scale = (1, 1.6, 1)
+    h.data.materials.append(flat('handle', lin(0x2a1d14), 0.5)); parts.append(h)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in parts: o.select_set(True)
+    bpy.context.view_layer.objects.active = b; bpy.ops.object.convert(target='MESH'); bpy.ops.object.join()
+    if not lying: b.rotation_euler = (math.radians(90), 0, 0)
+    b.rotation_euler.z = rotz; b.location = loc; bpy.context.view_layer.update()
+    b.location.z += loc[2] - min((b.matrix_world @ Vector(c)).z for c in b.bound_box); return b
 def copy_of(src, loc, size, rot):
     o = src.copy(); sc.collection.objects.link(o); s_ = size / max(src.dimensions); o.scale = (s_,) * 3
     o.rotation_euler = rot; o.location = loc; bpy.context.view_layer.update()
@@ -144,12 +167,12 @@ for i in range(3):              # a column of locker bays
             text(str(140 + i + 3 * j), (x0 - 0.03, -0.323, z0 + 0.46), 0.04, FONT_T, flat(f'np{i}{j}', lin(0xd9d2bf), 0.4), 0).rotation_euler = (math.radians(90), 0, 0)
 # the open bay: door swung out, key in the lock
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0.0 - 0.34, -0.66, 0.3)); dr = bpy.context.object; dr.scale = (0.012, 0.7, 0.58); dr.rotation_euler = (0, 0, math.radians(-25)); dr.data.materials.append(LK)
-copy_of(suit[0], (-0.07, 0.02, 0.012), 0.5, (0, 0, math.radians(4)))
-copy_of(suit[0], (0.1, 0.06, 0.012), 0.44, (0, 0, math.radians(-8))).location.y += 0.0
+suitcase((0.0, 0.02, 0.012), 0.62, 0.42, 0.17, math.radians(3))
+suitcase((0.02, 0.0, 0.2), 0.56, 0.38, 0.15, math.radians(-6))
 FL = bpy.data.lights.new('fluor', 'AREA'); FL.shape = 'RECTANGLE'; FL.size = 1.4; FL.size_y = 0.12; FL.energy = 120; FL.color = (0.86, 0.95, 1.0)
 fo = bpy.data.objects.new('fluor', FL); sc.collection.objects.link(fo); fo.location = (0, -1.3, 1.9); fo.rotation_euler = (math.radians(35), 0, 0)
 lamp('warm7', (1.2, -1.4, 0.6), (0, 0, 0.25), 25, 0.6, (1.0, 0.8, 0.6))
-cams['s07b'] = camera('s07b', (0.55, -1.55, 0.62), (0.0, 0.05, 0.25), 45, (0.0, 0.0, 0.25), 3.5)
+cams['s07b'] = camera('s07b', (0.75, -1.9, 0.75), (0.0, 0.0, 0.22), 40, (0.0, -0.2, 0.2), 4.0)
 # ---------------- title sting: evidence floating on dark water, wireframe resolving to solid ----------------
 TX = 20.0
 bpy.ops.mesh.primitive_plane_add(size=1, location=(TX, 0, 0)); wat = bpy.context.object; wat.scale = (12, 12, 1); bpy.ops.object.transform_apply(scale=True)
@@ -165,10 +188,11 @@ def wire_half(o):
     """left half of the object stays as glowing wireframe; right half already solid"""
     w2 = o.copy(); w2.data = o.data.copy(); sc.collection.objects.link(w2); w2.data.materials.clear(); w2.data.materials.append(WIRE)
     m_ = w2.modifiers.new('w', 'WIREFRAME'); m_.thickness = 0.0025 * (1 / max(o.scale)); m_.use_replace = True
+    cxw = sum((o.matrix_world @ Vector(c)).x for c in o.bound_box) / 8
     for ob, keep_left in ((w2, True), (o, False)):
-        bm = bmesh.new(); bm.from_mesh(ob.data); Mw = ob.matrix_world; cx = Mw.translation.x
+        bm = bmesh.new(); bm.from_mesh(ob.data); Mw = ob.matrix_world; cx = cxw
         dead = [v for v in bm.verts if ((Mw @ v.co).x > cx) == keep_left]; bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(ob.data); bm.free()
-s1 = copy_of(suit[0], (TX - 0.55, 0.15, -0.06), 0.55, (0, 0, math.radians(22))); s1.data = s1.data.copy(); wire_half(s1)
+s1 = suitcase((TX - 0.5, 0.2, -0.06), 0.62, 0.42, 0.17, math.radians(22)); wire_half(s1)
 # notebook
 bpy.ops.mesh.primitive_cube_add(size=1, location=(TX + 0.25, -0.2, 0.004)); nb = bpy.context.object; nb.scale = (0.15, 0.21, 0.018); nb.rotation_euler = (0, 0, math.radians(-15))
 bpy.ops.object.transform_apply(scale=True); nb.data.materials.append(flat('cover', lin(0x2c3a2e), 0.6)); wire_half(nb)
@@ -182,9 +206,11 @@ bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(TX - 0.05, -0.42, 0.003
 bpy.ops.mesh.primitive_cube_add(size=1, location=(TX - 0.05, -0.34, 0.004)); hd = bpy.context.object; hd.scale = (0.006, 0.12, 0.002)
 bpy.ops.object.select_all(action='DESELECT'); sp.select_set(True); hd.select_set(True); bpy.context.view_layer.objects.active = sp; bpy.ops.object.join(); bpy.ops.object.transform_apply(scale=True)
 sp.rotation_euler = (0, 0, math.radians(35)); sp.data.materials.append(flat('steel', (0.7, 0.7, 0.72), 0.2, **{'Metallic': 1.0})); wire_half(sp)
-text('THE ISDAL WOMAN', (TX, 0.95, 0.35), 0.16, bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/ofl/oswald/Oswald%5Bwght%5D.ttf', f'{CACHE}/fonts/Oswald.ttf')), flat('title', (0.85, 0.85, 0.85), 0.5), 0, align='CENTER').rotation_euler = (math.radians(80), 0, 0)
+text('THE ISDAL WOMAN', (TX, 1.1, 0.42), 0.13, bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/ofl/oswald/Oswald%5Bwght%5D.ttf', f'{CACHE}/fonts/Oswald.ttf')), flat('title', (0.85, 0.85, 0.85), 0.5), 0, align='CENTER').rotation_euler = (math.radians(80), 0, 0)
 lamp('kT', (TX - 1.2, -1.0, 1.6), (TX, 0, 0), 60, 1.2, (0.8, 0.88, 1.0)); lamp('rT', (TX + 1.0, 1.4, 0.8), (TX, 0, 0), 40, 0.8, (1.0, 0.85, 0.7))
-cams['title'] = camera('title', (TX + 0.05, -2.1, 1.05), (TX, 0.15, 0.12), 40, (TX, 0.0, 0.05), 4.0)
+cams['title'] = camera('title', (TX + 0.05, -2.6, 1.15), (TX, 0.35, 0.2), 35, (TX, 0.0, 0.05), 5.6)
+for o in sc.objects:
+    if o.type == 'LIGHT': o.visible_glossy = False
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
 cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8
 cy.use_adaptive_sampling = True; r.use_persistent_data = False; cy.debug_use_spatial_splits = False
