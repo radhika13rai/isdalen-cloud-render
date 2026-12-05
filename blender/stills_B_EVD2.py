@@ -190,7 +190,7 @@ def knit_mat(name, base_hex, rib=False, scale=10.0):
     bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.9; bp.inputs['Distance'].default_value = 0.002
     nt.links.new(thg.outputs[0], bp.inputs['Height']); nt.links.new(bp.outputs[0], b.inputs['Normal'])
     b.inputs['Roughness'].default_value = 0.95; b.inputs['Sheen Weight'].default_value = 0.8; b.inputs['Sheen Roughness'].default_value = 0.55
-    b.inputs['Sheen Tint'].default_value = (*lin(0x8a7660), 1); b.inputs['Sheen Weight'].default_value = 0.5
+    b.inputs['Sheen Tint'].default_value = (*lin(0x5a4636), 1); b.inputs['Sheen Weight'].default_value = 0.12
     return m
 def planar_uv(o, s=1.0):
     uvl = o.data.uv_layers.new() if not o.data.uv_layers else o.data.uv_layers[0]
@@ -415,7 +415,7 @@ try:
     sl_ = bt.modifiers.new('t', 'SOLIDIFY'); sl_.thickness = 0.0025; sl_.offset = -1
     tops = [bt.data.vertices[i].co.copy() for i in top_idx]
     oc = sum(tops, Vector()) / len(tops); zt = max(v.z for v in tops)
-    ys = [v.y for v in bt.data.vertices]; heel_back = 1 if abs(max(ys) - oc.y) < abs(min(ys) - oc.y) else -1   # side of the shaft the heel is on
+    ys = [v.co.y for v in bt.data.vertices]; heel_back = 1 if abs(max(ys) - oc.y) < abs(min(ys) - oc.y) else -1   # side of the shaft the heel is on
     bpy.context.view_layer.update(); dgx = bpy.context.evaluated_depsgraph_get()
     src_ = Vector((oc.x, oc.y, zt - 0.04))
     hit, hp, hn, *_ = sc.ray_cast(dgx, src_, Vector((0, heel_back, 0)))
@@ -444,8 +444,8 @@ lamp('k20b', (X20b - 0.25, 0.25, 0.5), (X20b, 0, 0.05), 12, 0.25, (1.0, 0.82, 0.
 # ---- 20c: coat turned open: herringbone wool facing, satin lining, inside welt pocket; label ghost and snipped stitches above it ----
 X20c = -2.2
 WOOLC = pbr('coat_wool', T_WOOL, 6, lin(0x3a322c), 1.8)
-LIN = pbr('lining_satin', T_SATIN, 5, lin(0x4a3a2e), 0.6); lbsdf = LIN.node_tree.nodes['Principled BSDF']; lbsdf.inputs['Anisotropic'].default_value = 0.6; lbsdf.inputs['Sheen Weight'].default_value = 0.3
-LINU = pbr('lining_unfaded', T_SATIN, 5, lin(0x5c4836), 0.6)
+LIN = pbr('lining_satin', T_SATIN, 5, lin(0x4a3a2e), 1.3); lbsdf = LIN.node_tree.nodes['Principled BSDF']; lbsdf.inputs['Anisotropic'].default_value = 0.3; lbsdf.inputs['Sheen Weight'].default_value = 0.15
+LINU = pbr('lining_unfaded', T_SATIN, 5, lin(0x5c4836), 1.3)
 CP = [(-0.2, -0.22), (0.24, -0.22), (0.24, 0.2), (-0.2, 0.2)]
 cw = outline_mesh('coat_wool', [(-0.24, -0.25), (0.28, -0.25), (0.28, 0.23), (-0.24, 0.23)], X20c, 0.0, 0.006); planar_uv(cw, 1.0)
 body_relief(cw, 0.004, folds=((1.0, 0.1, 0.2, 0.02, 0.006),)); cw.data.materials.append(WOOLC)
@@ -454,7 +454,7 @@ lc = outline_mesh('coat_lining', [(-0.15, -0.25), (0.28, -0.25), (0.28, 0.23), (
 body_relief(lc, 0.005, folds=((1.0, 0.25, -0.02, 0.012, 0.007), (0.2, 1.0, 0.12, 0.015, 0.005), (1.0, -0.4, -0.18, 0.01, 0.004)))
 lc.location.z = 0.008; lc.data.materials.append(LIN); sl2 = lc.modifiers.new('t', 'SOLIDIFY'); sl2.thickness = 0.0015
 # welt pocket: two satin-piped lips with a dark slit between them
-WELT = pbr('welt_piping', T_SATIN, 8, lin(0x5e4630), 0.5)
+WELT = pbr('welt_piping', T_SATIN, 8, lin(0x3e2e22), 1.2)
 for dy_ in (0.0035, -0.0035):
     bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.0035, depth=0.13, location=(X20c + 0.04, -0.04 + dy_, 0.03)); wl = bpy.context.object
     wl.rotation_euler = (0, math.radians(90), 0); wl.data.materials.append(WELT); bpy.ops.object.transform_apply(rotation=True)
