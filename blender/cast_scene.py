@@ -227,10 +227,16 @@ def import_char(name, loc, face_to):
     tops = [o for o in objs if o.type == 'MESH' and any(k in o.name.lower() for k in ('sweater', 'lusekofta', 'jacket', 'coat'))]
     pants = [o for o in objs if o.type == 'MESH' and 'pants' in o.name.lower()]
     if tops and pants:
-        pz = arm.data.bones['pelvis'].head_local.z
+        # trim the trouser tops just above the top garment's actual hem, so they always overlap (no skin gap at the waist)
+        Ai = arm.matrix_world.inverted(); hz_ = []
+        for t in tops:
+            armg_ = {g.index for g in t.vertex_groups if re.match(r'(upperarm|lowerarm|hand)', g.name)}
+            for v in t.data.vertices:
+                if sum(g.weight for g in v.groups if g.group in armg_) < 0.3: hz_.append((Ai @ (t.matrix_world @ v.co)).z)
+        hz_.sort(); hem = hz_[max(0, int(len(hz_) * 0.03))] if hz_ else arm.data.bones['pelvis'].head_local.z
         for o in pants:
             bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
-            bmesh.ops.delete(bm, geom=[v for v in bm.verts if (arm.matrix_world.inverted() @ (M @ v.co)).z > pz + 0.02], context='VERTS'); bm.to_mesh(o.data); bm.free()
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if (Ai @ (M @ v.co)).z > hem + 0.06], context='VERTS'); bm.to_mesh(o.data); bm.free()
     arm.rotation_mode = 'XYZ'; arm.location = (loc[0], loc[1], H(*loc) - 0.01)
     dx, dy = face_to[0] - loc[0], face_to[1] - loc[1]; arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
     bpy.context.view_layer.update()
@@ -316,10 +322,16 @@ def import_cast(name, loc, face_to, blue=False):
     tops = [o for o in objs if o.type == 'MESH' and any(k in o.name.lower() for k in ('sweater', 'lusekofta', 'jacket', 'coat', 'turtle'))]
     pants = [o for o in objs if o.type == 'MESH' and ('pants' in o.name.lower() and 'jacket' not in o.name.lower())]
     if tops and pants:
-        pz = arm.data.bones['pelvis'].head_local.z
+        # trim the trouser tops just above the top garment's actual hem, so they always overlap (no skin gap at the waist)
+        Ai = arm.matrix_world.inverted(); hz_ = []
+        for t in tops:
+            armg_ = {g.index for g in t.vertex_groups if re.match(r'(upperarm|lowerarm|hand)', g.name)}
+            for v in t.data.vertices:
+                if sum(g.weight for g in v.groups if g.group in armg_) < 0.3: hz_.append((Ai @ (t.matrix_world @ v.co)).z)
+        hz_.sort(); hem = hz_[max(0, int(len(hz_) * 0.03))] if hz_ else arm.data.bones['pelvis'].head_local.z
         for o in pants:
             bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
-            bmesh.ops.delete(bm, geom=[v for v in bm.verts if (arm.matrix_world.inverted() @ (M @ v.co)).z > pz + 0.02], context='VERTS'); bm.to_mesh(o.data); bm.free()
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if (Ai @ (M @ v.co)).z > hem + 0.06], context='VERTS'); bm.to_mesh(o.data); bm.free()
     bpy.context.view_layer.update()
     meshes = [o for o in objs if o.type == 'MESH']
     hats = [o for o in meshes if any(k in o.name.lower() for k in ('hat', 'cap', 'beanie'))]
