@@ -126,7 +126,7 @@ log('assets')
 random.seed(7)
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.004, 0.005, 0.007, 1)
 T_LEA = ph_tex('brown_leather')
-LEATHER = pbr('leather', T_LEA, 3.0, lin(0x8a6a4a), 0.9); BRASS = flat('brass', lin(0xb08a40), 0.3, **{'Metallic': 1.0})
+LEATHER = pbr('leather', T_LEA, 3.0, lin(0x5a4636), 0.9); BRASS = flat('brass', lin(0xb08a40), 0.3, **{'Metallic': 1.0})
 def suitcase(loc, L=0.62, W=0.42, D=0.17, rotz=0.0, lying=True):
     """closed 1960s suitcase: rounded leather box, seam band, brass corners, two locks, handle"""
     parts = []
@@ -164,7 +164,7 @@ for i in range(3):              # a column of locker bays
             bpy.ops.mesh.primitive_cube_add(size=1, location=(x0 + ox, oy, z0 + oz)); b_ = bpy.context.object; b_.scale = (sx, sy, sz); b_.data.materials.append(LK)
         if (i, j) != (1, 0):        # closed doors with number plates
             bpy.ops.mesh.primitive_cube_add(size=1, location=(x0, -0.315, z0 + 0.3)); d_ = bpy.context.object; d_.scale = (0.7, 0.012, 0.58); d_.data.materials.append(LK)
-            text(str(140 + i + 3 * j), (x0 - 0.03, -0.323, z0 + 0.46), 0.04, FONT_T, flat(f'np{i}{j}', lin(0xd9d2bf), 0.4), 0).rotation_euler = (math.radians(90), 0, 0)
+            text(str(140 + i + 3 * j), (x0 - 0.05, -0.34, z0 + 0.46), 0.04, FONT_T, flat(f'np{i}{j}', lin(0xd9d2bf), 0.4), 0).rotation_euler = (math.radians(90), 0, 0)
 # the open bay: door swung out, key in the lock
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0.0 - 0.34, -0.66, 0.3)); dr = bpy.context.object; dr.scale = (0.012, 0.7, 0.58); dr.rotation_euler = (0, 0, math.radians(-25)); dr.data.materials.append(LK)
 suitcase((0.0, 0.02, 0.012), 0.62, 0.42, 0.17, math.radians(3))
@@ -184,31 +184,28 @@ wat.data.materials.append(WM)
 WIRE = bpy.data.materials.new('wire'); WIRE.use_nodes = True; wn_ = WIRE.node_tree; wn_.nodes.remove(wn_.nodes['Principled BSDF'])
 we = wn_.nodes.new('ShaderNodeEmission'); we.inputs['Color'].default_value = (0.78, 0.86, 0.95, 1); we.inputs['Strength'].default_value = 1.6
 wn_.links.new(we.outputs[0], wn_.nodes['Material Output'].inputs['Surface'])
-def wire_half(o):
-    """left half of the object stays as glowing wireframe; right half already solid"""
-    w2 = o.copy(); w2.data = o.data.copy(); sc.collection.objects.link(w2); w2.data.materials.clear(); w2.data.materials.append(WIRE)
-    m_ = w2.modifiers.new('w', 'WIREFRAME'); m_.thickness = 0.0025 * (1 / max(o.scale)); m_.use_replace = True
-    cxw = sum((o.matrix_world @ Vector(c)).x for c in o.bound_box) / 8
-    for ob, keep_left in ((w2, True), (o, False)):
-        bm = bmesh.new(); bm.from_mesh(ob.data); Mw = ob.matrix_world; cx = cxw
-        dead = [v for v in bm.verts if ((Mw @ v.co).x > cx) == keep_left]; bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(ob.data); bm.free()
-s1 = suitcase((TX - 0.5, 0.2, -0.06), 0.62, 0.42, 0.17, math.radians(22)); wire_half(s1)
+def as_wire(o):
+    o.data.materials.clear(); o.data.materials.append(WIRE)
+    m_ = o.modifiers.new('w', 'WIREFRAME'); m_.thickness = 0.003; m_.use_replace = True
+def wire_half(o, wire): 
+    if wire: as_wire(o)
+s1 = suitcase((TX - 0.42, 0.25, -0.03), 0.62, 0.42, 0.17, math.radians(22)); wire_half(s1, True)
 # notebook
-bpy.ops.mesh.primitive_cube_add(size=1, location=(TX + 0.25, -0.2, 0.004)); nb = bpy.context.object; nb.scale = (0.15, 0.21, 0.018); nb.rotation_euler = (0, 0, math.radians(-15))
-bpy.ops.object.transform_apply(scale=True); nb.data.materials.append(flat('cover', lin(0x2c3a2e), 0.6)); wire_half(nb)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(TX + 0.2, -0.05, 0.004)); nb = bpy.context.object; nb.scale = (0.15, 0.21, 0.018); nb.rotation_euler = (0, 0, math.radians(-15))
+bpy.ops.object.transform_apply(scale=True); nb.data.materials.append(flat('cover', lin(0x2c3a2e), 0.6)); wire_half(nb, True)
 # pill bottle
-bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.025, depth=0.075, location=(TX + 0.55, 0.15, 0.0)); pb_ = bpy.context.object; pb_.rotation_euler = (math.radians(90), 0, math.radians(30))
+bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.025, depth=0.075, location=(TX + 0.48, 0.2, 0.012)); pb_ = bpy.context.object; pb_.rotation_euler = (math.radians(90), 0, math.radians(30))
 bpy.ops.object.transform_apply(rotation=True)
 GL = bpy.data.materials.new('amber'); GL.use_nodes = True; gl = GL.node_tree.nodes['Principled BSDF']; gl.inputs['Base Color'].default_value = (*lin(0x7a4a14), 1)
-gl.inputs['Transmission Weight'].default_value = 0.9; gl.inputs['Roughness'].default_value = 0.1; pb_.data.materials.append(GL); wire_half(pb_)
+gl.inputs['Transmission Weight'].default_value = 0.9; gl.inputs['Roughness'].default_value = 0.1; pb_.data.materials.append(GL); wire_half(pb_, False)
 # teaspoon: a flattened ellipsoid bowl + thin handle
-bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(TX - 0.05, -0.42, 0.003)); sp = bpy.context.object; sp.scale = (0.018, 0.026, 0.004)
-bpy.ops.mesh.primitive_cube_add(size=1, location=(TX - 0.05, -0.34, 0.004)); hd = bpy.context.object; hd.scale = (0.006, 0.12, 0.002)
+bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(TX + 0.0, -0.3, 0.003)); sp = bpy.context.object; sp.scale = (0.018, 0.026, 0.004)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(TX + 0.0, -0.22, 0.004)); hd = bpy.context.object; hd.scale = (0.006, 0.12, 0.002)
 bpy.ops.object.select_all(action='DESELECT'); sp.select_set(True); hd.select_set(True); bpy.context.view_layer.objects.active = sp; bpy.ops.object.join(); bpy.ops.object.transform_apply(scale=True)
-sp.rotation_euler = (0, 0, math.radians(35)); sp.data.materials.append(flat('steel', (0.7, 0.7, 0.72), 0.2, **{'Metallic': 1.0})); wire_half(sp)
-text('THE ISDAL WOMAN', (TX, 1.1, 0.42), 0.13, bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/ofl/oswald/Oswald%5Bwght%5D.ttf', f'{CACHE}/fonts/Oswald.ttf')), flat('title', (0.85, 0.85, 0.85), 0.5), 0, align='CENTER').rotation_euler = (math.radians(80), 0, 0)
-lamp('kT', (TX - 1.2, -1.0, 1.6), (TX, 0, 0), 60, 1.2, (0.8, 0.88, 1.0)); lamp('rT', (TX + 1.0, 1.4, 0.8), (TX, 0, 0), 40, 0.8, (1.0, 0.85, 0.7))
-cams['title'] = camera('title', (TX + 0.05, -2.6, 1.15), (TX, 0.35, 0.2), 35, (TX, 0.0, 0.05), 5.6)
+sp.rotation_euler = (0, 0, math.radians(35)); sp.data.materials.append(flat('steel', (0.7, 0.7, 0.72), 0.2, **{'Metallic': 1.0})); wire_half(sp, False)
+text('THE ISDAL WOMAN', (TX, 0.95, 0.3), 0.11, bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/ofl/oswald/Oswald%5Bwght%5D.ttf', f'{CACHE}/fonts/Oswald.ttf')), flat('title', (0.85, 0.85, 0.85), 0.5), 0, align='CENTER').rotation_euler = (math.radians(80), 0, 0)
+lamp('kT', (TX - 1.2, -1.0, 1.6), (TX, 0, 0), 160, 1.2, (0.8, 0.88, 1.0)); lamp('rT', (TX + 1.0, 1.4, 0.8), (TX, 0, 0), 90, 0.8, (1.0, 0.85, 0.7))
+cams['title'] = camera('title', (TX + 0.05, -1.75, 0.62), (TX, 0.3, 0.12), 40, (TX, 0.0, 0.05), 5.6)
 for o in sc.objects:
     if o.type == 'LIGHT': o.visible_glossy = False
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
