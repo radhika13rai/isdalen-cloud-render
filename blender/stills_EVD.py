@@ -141,10 +141,21 @@ GH = pbr('unfaded', T_WOOL, 0.67, lin(0x8f6a4a), 1.0)
 bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0.01, 0.0106)); band = bpy.context.object; band.scale = (0.07, 0.03, 1); band.data.materials.append(GH)
 STUB = flat('label_stub', lin(0xb8ab90), 0.8); THR = flat('thread', lin(0x2a2420), 0.6)
 for sx in (-1, 1):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.0355, 0.01, 0.0118)); st = bpy.context.object; st.scale = (0.0011, 0.029, 0.0004); st.data.materials.append(STUB)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.0343, 0.01, 0.0118)); st = bpy.context.object; st.scale = (0.0064, 0.029, 0.0004); st.data.materials.append(STUB)
+    # woven-label fragment: only the edge of the first / last letters survive in the stitched strip, unreadable
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.0343, 0.01, 0.012)); clip = bpy.context.object; clip.scale = (0.0062, 0.028, 0.01); clip.hide_render = True; clip.hide_viewport = True
+    for ln_, yy, sz in (('MAISON  ·  PARIS', 0.015, 0.0105), ('100 % LAINE  VIERGE', 0.002, 0.0068)):
+        to = text(ln_, (0.0, yy, 0.01202), sz, FONT_T, flat(f'weave_ink{sx}', lin(0x6a2a24), 0.7), 0.0, align='CENTER')
+        to.data.extrude = 0.00008; bpy.context.view_layer.objects.active = to; bpy.ops.object.select_all(action='DESELECT'); to.select_set(True); bpy.ops.object.convert(target='MESH')
+        bo = to.modifiers.new('clip', 'BOOLEAN'); bo.operation = 'INTERSECT'; bo.solver = 'EXACT'; bo.object = clip
     for i in range(10):
         bpy.ops.mesh.primitive_cylinder_add(radius=0.0003, depth=random.uniform(0.0015, 0.003), location=(sx * (0.0355 + random.uniform(-0.0025, 0.0025)), -0.004 + i * 0.003, 0.0125))
         t_ = bpy.context.object; t_.rotation_euler = (random.uniform(-0.7, 0.7), math.radians(random.uniform(30, 80)) * sx, 0); t_.data.materials.append(THR)
+# police evidence tag beside the collar
+TG6 = paper('tag6', 0xe0d5b4, 0.3); card((0.04, -0.03), 0.05, 0.026, math.radians(14), TG6, 0.0108)
+text('BEVIS NR. 6', (0.0185, -0.028, 0.0113), 0.0052, FONT_T, INK, math.radians(14))
+text('kåpe - merkelapp fjernet', (0.019, -0.037, 0.0113), 0.0046, FONT_H, BLUE_INK, math.radians(14))
+bpy.ops.mesh.primitive_torus_add(major_radius=0.0018, minor_radius=0.0004, location=(0.0625, -0.0245, 0.0112)); bpy.context.object.data.materials.append(flat('eyelet', lin(0x9a8a60), 0.3, **{'Metallic': 1.0}))
 cams['s06'] = camera('s06', (0.07, -0.15, 0.13), (0.0, 0.012, 0.008), 70, (0.0, 0.01, 0.012), 6.3)
 lamp('k6', (-0.35, -0.3, 0.45), (0, 0, 0.01), 30, 0.25, (1.0, 0.86, 0.68)); lamp('f6', (0.4, -0.2, 0.2), (0, 0, 0.01), 6, 0.4, (0.75, 0.82, 1.0))
 
