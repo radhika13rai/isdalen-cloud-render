@@ -388,9 +388,16 @@ def mat(name, rgb, rough=0.9):
     b.inputs['Base Color'].default_value = (*rgb, 1); b.inputs['Roughness'].default_value = rough; return m
 # --- the find among the boulders: a blackened, half-hidden shape (never shown clearly) ---
 CHAR = mat('charred', (0.012, 0.010, 0.009), 0.95)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=1, location=(SITE[0], SITE[1], H(*SITE) + 0.08))
-shape = bpy.context.object; shape.scale = (0.85, 0.3, 0.13); shape.rotation_euler = (0, 0, 0.5)
-tx = bpy.data.textures.new('lump', 'CLOUDS'); tx.noise_scale = 0.25; dsp = shape.modifiers.new('d', 'DISPLACE'); dsp.texture = tx; dsp.strength = 0.12
+random.seed(29)
+lumps = []
+for i, (dx, dy, sx, sy, sz) in enumerate(((0, 0, 0.42, 0.2, 0.09), (0.38, 0.06, 0.3, 0.17, 0.075), (-0.35, -0.04, 0.26, 0.15, 0.06), (0.1, 0.16, 0.18, 0.1, 0.05), (-0.12, -0.17, 0.2, 0.09, 0.04))):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=1, location=(SITE[0] + dx, SITE[1] + dy, H(SITE[0] + dx, SITE[1] + dy) + sz * 0.3))
+    l_ = bpy.context.object; l_.scale = (sx, sy, sz); l_.rotation_euler = (random.uniform(-0.2, 0.2), random.uniform(-0.2, 0.2), 0.5 + random.uniform(-0.4, 0.4))
+    t_ = bpy.data.textures.new(f'lump{i}', 'VORONOI'); t_.noise_scale = 0.12; d_ = l_.modifiers.new('d', 'DISPLACE'); d_.texture = t_; d_.strength = 0.05
+    t2 = bpy.data.textures.new(f'grit{i}', 'CLOUDS'); t2.noise_scale = 0.03; d2 = l_.modifiers.new('g', 'DISPLACE'); d2.texture = t2; d2.strength = 0.015
+    lumps.append(l_)
+shape = lumps[0]
+for l_ in lumps[1:]: l_.data.materials.append(CHAR)
 shape.data.materials.append(CHAR)
 # scorched ground disc around it: black ash fading into the heather
 ASH = bpy.data.materials.new('ash'); ASH.use_nodes = True; an = ASH.node_tree; ab = an.nodes['Principled BSDF']; ab.inputs['Roughness'].default_value = 1.0
@@ -418,7 +425,7 @@ for i in range(220):
     bpy.ops.mesh.primitive_plane_add(size=random.uniform(0.004, 0.014), location=(x, y, H(x, y) + random.uniform(0.02, 0.35)))
     f = bpy.context.object; f.rotation_euler = [random.uniform(0, 6.283) for _ in range(3)]; f.data.materials.append(FLK)
 # a near boulder that hides most of the shape from the trail
-blk = place(rock_src[0], SITE[0] + 3.0, SITE[1] - 2.6, 1.7, 0.2)
+blk = place(rock_src[0], SITE[0] + 2.9, SITE[1] - 3.0, 2.3, 0.2)
 
 # --- the family on the trail: father (real skin) + two girls (blue), seen from behind ---
 TRAIL = (SITE[0] + 6.2, SITE[1] - 6.6)
