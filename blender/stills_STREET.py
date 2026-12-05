@@ -120,7 +120,7 @@ def import_char(name, loc, face_to):
         for o in pants:
             bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
             bmesh.ops.delete(bm, geom=[v for v in bm.verts if (arm.matrix_world.inverted() @ (M @ v.co)).z > pz + 0.02], context='VERTS'); bm.to_mesh(o.data); bm.free()
-    arm.location = (loc[0], loc[1], H(*loc) - 0.01)
+    arm.rotation_mode = 'XYZ'; arm.location = (loc[0], loc[1], H(*loc) - 0.01)
     dx, dy = face_to[0] - loc[0], face_to[1] - loc[1]; arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
     bpy.context.view_layer.update()
     return arm, body
@@ -256,7 +256,7 @@ def import_cast(name, loc, face_to, blue=False):
                 vg.add([v.index for v in o.data.vertices if (Mo @ v.co).z < nz], 1.0, 'REPLACE')
                 d = o.modifiers.new('tuck', 'DISPLACE'); d.direction = 'NORMAL'; d.mid_level = 0.0; d.strength = -amt; d.vertex_group = 'tuckzone'
                 log('tucked', o.name)
-    arm.location = (loc[0], loc[1], H(*loc) - 0.01)
+    arm.rotation_mode = 'XYZ'; arm.location = (loc[0], loc[1], H(*loc) - 0.01)
     dx, dy = face_to[0] - loc[0], face_to[1] - loc[1]; arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
     bpy.context.view_layer.update()
     return arm, body
@@ -288,7 +288,7 @@ src = next(l.from_socket for l in nt.links if l.to_socket == b.inputs['Base Colo
 T_PL = ph_tex('yellow_plaster_02')
 bpy.ops.mesh.primitive_cube_add(size=1, location=(3.2, 6, 4)); bld = bpy.context.object; bld.scale = (0.6, 20, 8)
 bpy.ops.object.transform_apply(scale=True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.cube_project(cube_size=3); bpy.ops.object.mode_set(mode='OBJECT')
-bld.data.materials.append(pbr('plaster', T_PL, 1.0, lin(0x9a8a70)))
+bld.data.materials.append(pbr('plaster', T_PL, 3.5, lin(0x9a8a70)))
 GLASS = bpy.data.materials.new('glass'); GLASS.use_nodes = True; gb = GLASS.node_tree.nodes['Principled BSDF']
 gb.inputs['Base Color'].default_value = (0.02, 0.02, 0.025, 1); gb.inputs['Roughness'].default_value = 0.03; gb.inputs['Metallic'].default_value = 0.0; gb.inputs['Specular IOR Level'].default_value = 1.0
 bpy.ops.mesh.primitive_plane_add(size=1, location=(2.88, 3.2, 1.35)); win = bpy.context.object; win.scale = (1, 2.4, 1.9); win.rotation_euler = (0, math.radians(90), 0); win.data.materials.append(GLASS)
@@ -348,8 +348,9 @@ if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
 cy.volume_step_rate = 1
 def shot(k):
     if k == 's12':   # her reflection in the wet shop window as she passes
-        wa.location = (1.95, 2.4, 0); wa.rotation_euler = (0, 0, math.pi); bpy.context.view_layer.update()
-        cams['s12'] = camera('s12', (1.1, 1.0, 1.55), (2.88, 3.6, 1.45), 50, (2.88, 3.4, 1.45), 2.2)
+        # she walks along the shop front just out of frame; the glass catches her profile
+        wa.location = (2.0, 3.8, 0); wa.rotation_euler = (0, 0, math.pi); bpy.context.view_layer.update()
+        cams['s12'] = camera('s12', (1.4, 1.0, 1.55), (2.88, 3.0, 1.45), 60, (2.88, 2.8, 1.5), 2.8)
     return cams[k]
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s11a', 's11b', 's12']
 for k in ONLY:

@@ -231,7 +231,7 @@ def import_char(name, loc, face_to):
         for o in pants:
             bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
             bmesh.ops.delete(bm, geom=[v for v in bm.verts if (arm.matrix_world.inverted() @ (M @ v.co)).z > pz + 0.02], context='VERTS'); bm.to_mesh(o.data); bm.free()
-    arm.location = (loc[0], loc[1], H(*loc) - 0.01)
+    arm.rotation_mode = 'XYZ'; arm.location = (loc[0], loc[1], H(*loc) - 0.01)
     dx, dy = face_to[0] - loc[0], face_to[1] - loc[1]; arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
     bpy.context.view_layer.update()
     return arm, body
@@ -367,7 +367,7 @@ def import_cast(name, loc, face_to, blue=False):
                 vg.add([v.index for v in o.data.vertices if (Mo @ v.co).z < nz], 1.0, 'REPLACE')
                 d = o.modifiers.new('tuck', 'DISPLACE'); d.direction = 'NORMAL'; d.mid_level = 0.0; d.strength = -amt; d.vertex_group = 'tuckzone'
                 log('tucked', o.name)
-    arm.location = (loc[0], loc[1], H(*loc) - 0.01)
+    arm.rotation_mode = 'XYZ'; arm.location = (loc[0], loc[1], H(*loc) - 0.01)
     dx, dy = face_to[0] - loc[0], face_to[1] - loc[1]; arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
     bpy.context.view_layer.update()
     return arm, body

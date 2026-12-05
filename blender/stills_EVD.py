@@ -129,24 +129,24 @@ bpy.ops.mesh.primitive_plane_add(size=1, location=(3, 0, 0)); desk = bpy.context
 desk.data.materials.append(pbr('desk', T_DESK, 2.5, lin(0x8a7a6a), 0.8))
 cams = {}; random.seed(70)
 
-# ---- 6: coat collar, label cut away (scissor-sharp stub, cut threads) ----
-WOOL = pbr('coat_wool', T_WOOL, 9, lin(0x7a5a3e), 1.0); LINING = pbr('lining', T_FELT, 14, lin(0x4b3b30), 0.7)
-bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0.0)); col_ = bpy.context.object; col_.scale = (0.46, 0.16, 1); bpy.ops.object.transform_apply(scale=True)
+# ---- 6: coat collar opened flat on the desk, inside up: the label is gone, a cleaner rectangle and snipped stitches remain ----
+WOOL = pbr('coat_wool', T_WOOL, 9, lin(0x7a5a3e), 1.0); LINING = pbr('lining', T_FELT, 14, lin(0x5b4636), 0.7)
+bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0.004)); col_ = bpy.context.object; col_.scale = (0.42, 0.13, 1); bpy.ops.object.transform_apply(scale=True)
 sb = col_.modifiers.new('s', 'SUBSURF'); sb.subdivision_type = 'SIMPLE'; sb.levels = sb.render_levels = 5
-bd = col_.modifiers.new('roll', 'SIMPLE_DEFORM'); bd.deform_method = 'BEND'; bd.angle = math.radians(150); bd.deform_axis = 'X'
-th = col_.modifiers.new('t', 'SOLIDIFY'); th.thickness = 0.006; col_.data.materials.append(WOOL); col_.data.materials.append(LINING); th.material_offset = 1
-col_.rotation_euler = (math.radians(-90), 0, 0); col_.location = (0, 0, 0.045)
-# the inner neck band where the maker's label was: a cleaner, unfaded rectangle + two short stubs of label edge + cut thread ends
-band = card((0, -0.002), 0.07, 0.028, 0, flat('unfaded', lin(0x5a4536), 0.9), 0.0)
-band.rotation_euler = (math.radians(90), 0, 0); band.location = (0, 0.0045, 0.065)
-STUB = flat('label_stub', lin(0xd8d0bc), 0.7)
+ct = bpy.data.textures.new('fold', 'CLOUDS'); ct.noise_scale = 0.08; cd_ = col_.modifiers.new('d', 'DISPLACE'); cd_.texture = ct; cd_.strength = 0.006
+th = col_.modifiers.new('t', 'SOLIDIFY'); th.thickness = 0.006; th.offset = 1; col_.data.materials.append(LINING); col_.data.materials.append(WOOL); th.material_offset = 1
+# turned-over outer wool edge along the far side
+bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.007, depth=0.42, location=(0, 0.068, 0.009)); rl = bpy.context.object; rl.rotation_euler = (0, math.radians(90), 0); rl.data.materials.append(WOOL)
+GH = flat('unfaded', lin(0x6a5442), 0.9)
+bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0.01, 0.0112)); band = bpy.context.object; band.scale = (0.07, 0.03, 1); band.data.materials.append(GH)
+STUB = flat('label_stub', lin(0xd8d0bc), 0.7); THR = flat('thread', lin(0x2a2420), 0.6)
 for sx in (-1, 1):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.0345, 0.0052, 0.065)); st = bpy.context.object; st.scale = (0.0035, 0.0006, 0.026); st.data.materials.append(STUB)
-    for i in range(9):   # snipped stitch ends
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.00028, depth=random.uniform(0.002, 0.005), location=(sx * (0.0345 + random.uniform(-0.003, 0.003)), 0.0058, 0.054 + i * 0.0026))
-        t_ = bpy.context.object; t_.rotation_euler = (math.radians(90 + random.uniform(-40, 40)), random.uniform(-0.6, 0.6), 0); t_.data.materials.append(flat('thread', lin(0x2a2420), 0.6))
-cams['s06'] = camera('s06', (0.07, -0.16, 0.12), (0.0, 0.004, 0.064), 100, (0.0, 0.005, 0.064), 3.5)
-lamp('k6', (-0.35, -0.3, 0.45), (0, 0, 0.06), 30, 0.25, (1.0, 0.86, 0.68)); lamp('f6', (0.4, -0.2, 0.2), (0, 0, 0.06), 6, 0.4, (0.75, 0.82, 1.0))
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.0355, 0.01, 0.0118)); st = bpy.context.object; st.scale = (0.0028, 0.029, 0.0006); st.data.materials.append(STUB)
+    for i in range(10):
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.0003, depth=random.uniform(0.002, 0.005), location=(sx * (0.0355 + random.uniform(-0.0025, 0.0025)), -0.004 + i * 0.003, 0.0125))
+        t_ = bpy.context.object; t_.rotation_euler = (random.uniform(-0.7, 0.7), math.radians(random.uniform(30, 80)) * sx, 0); t_.data.materials.append(THR)
+cams['s06'] = camera('s06', (0.06, -0.13, 0.11), (0.0, 0.01, 0.011), 100, (0.0, 0.01, 0.012), 4.0)
+lamp('k6', (-0.35, -0.3, 0.45), (0, 0, 0.01), 30, 0.25, (1.0, 0.86, 0.68)); lamp('f6', (0.4, -0.2, 0.2), (0, 0, 0.01), 6, 0.4, (0.75, 0.82, 1.0))
 
 # ---- 8: hotel registration cards, nine names (fast run of cuts; one still per card in the film) ----
 ALIASES = [('Genevieve Lancier', 'Hotel Bristol, Oslo'), ('Claudia Tielt', 'Hotel Neptun, Bergen'), ('Vera Schlosseneck', 'Hotel Rosenkrantz, Bergen'),
@@ -180,8 +180,16 @@ for o in objs:
         o.data.materials.clear(); o.data.materials.append(FOAM); keep.append(o)
     elif 'ponytail' in nm_ or 'bob' in nm_:
         for m in o.data.materials:
-            b_ = m.node_tree.nodes.get('Principled BSDF') if m and m.use_nodes else None
-            if b_ and not b_.inputs['Base Color'].is_linked: b_.inputs['Base Color'].default_value = (*lin(0x2a1e17), 1)
+            b_ = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None) if m and m.use_nodes else None
+            if not b_: continue
+            mx = m.node_tree.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1
+            mx.inputs[7].default_value = (*lin(0x3a2a20), 1)
+            lk = next((l for l in m.node_tree.links if l.to_socket == b_.inputs['Base Color']), None)
+            if lk:
+                hs_ = m.node_tree.nodes.new('ShaderNodeHueSaturation'); hs_.inputs['Saturation'].default_value = 0.2
+                m.node_tree.links.new(lk.from_socket, hs_.inputs['Color']); m.node_tree.links.new(hs_.outputs[0], mx.inputs[6])
+            else: mx.inputs[6].default_value = b_.inputs['Base Color'].default_value
+            m.node_tree.links.new(mx.outputs[2], b_.inputs['Base Color'])
         keep.append(o)
 for o in objs:
     if o not in keep and o.type == 'MESH': bpy.data.objects.remove(o)
@@ -196,13 +204,13 @@ for i, (val, cur, colr) in enumerate(NOTES):
     c = card((x + math.cos(a + 1.57) * 0.03, y + math.sin(a + 1.57) * 0.03), 0.15, 0.075, a, nm2, 0.0008 + i * 0.0006)
     ox = lambda dx, dy: (x + math.cos(a + 1.57) * 0.03 + math.cos(a) * dx - math.sin(a) * dy, y + math.sin(a + 1.57) * 0.03 + math.sin(a) * dx + math.cos(a) * dy, 0.0012 + i * 0.0006)
     text(val, ox(0.045, 0.012), 0.016, FONT_T, flat(f'nv{i}', [c * 0.35 for c in lin(colr)], 0.6), a); text(cur, ox(-0.065, -0.028), 0.006, FONT_T, flat(f'nc{i}', [c * 0.35 for c in lin(colr)], 0.6), a)
-cams['s09'] = camera('s09', (WX + 0.38, -0.55, 0.3), (WX + 0.08, 0.0, 0.12), 50, (WX + 0.12, -0.05, 0.08), 3.2)
+cams['s09'] = camera('s09', (WX + 0.62, -0.8, 0.42), (WX + 0.12, -0.04, 0.17), 50, (WX + 0.05, 0.0, 0.25), 4.0)
 lamp('k9', (WX - 0.5, -0.45, 0.7), (WX, 0, 0.15), 70, 0.35, (1.0, 0.86, 0.68)); lamp('r9', (WX + 0.2, 0.6, 0.5), (WX, 0, 0.2), 30, 0.3, (0.7, 0.8, 1.0))
 
 # ---- 10: the coded diary: letter/number travel code, shallow focus ----
 NX = 6.0; PG = paper('page', 0xe6dcc2, 0.5); CV = flat('notebook_cover', lin(0x2c3a2e), 0.6)
 for sx in (-1, 1):
-    card((NX + sx * 0.052, 0), 0.1, 0.15, 0, PG, 0.004, math.radians(-8 * sx)).rotation_euler = (0, math.radians(3 * sx), 0)
+    card((NX + sx * 0.052, 0), 0.1, 0.15, 0, PG, 0.0036)
 bpy.ops.mesh.primitive_cube_add(size=1, location=(NX, 0, 0.0015)); cv = bpy.context.object; cv.scale = (0.214, 0.156, 0.003); cv.data.materials.append(CV)
 random.seed(1970); L_ = 'OPLNKMB'
 lines = []
@@ -210,10 +218,10 @@ for i in range(9):
     d = random.randint(1, 28); mo = random.choice([3, 4, 6, 7, 9, 10, 11])
     lines.append(f'{random.choice(L_)}{d}-{mo} {random.choice(L_)}  {d+1}-{mo} {random.choice(L_)}{random.choice(["", " O", " P"])}')
 for i, ln in enumerate(lines):
-    text(ln, (NX - 0.096, 0.058 - i * 0.0145, 0.0062), 0.0105, FONT_H, BLUE_INK, random.uniform(-0.02, 0.02))
+    text(ln, (NX - 0.096, 0.058 - i * 0.0145, 0.0041), 0.0105, FONT_H, BLUE_INK, random.uniform(-0.02, 0.02))
 for i in range(6):
-    text(random.choice(lines), (NX + 0.008, 0.058 - i * 0.0145, 0.0062), 0.0105, FONT_H, BLUE_INK, random.uniform(-0.02, 0.02))
-cams['s10'] = camera('s10', (NX - 0.02, -0.17, 0.11), (NX - 0.05, 0.02, 0.004), 90, (NX - 0.06, 0.03, 0.006), 2.2)
+    text(random.choice(lines), (NX + 0.008, 0.058 - i * 0.0145, 0.0041), 0.0105, FONT_H, BLUE_INK, random.uniform(-0.02, 0.02))
+cams['s10'] = camera('s10', (NX - 0.02, -0.16, 0.15), (NX - 0.045, 0.02, 0.004), 80, (NX - 0.05, 0.025, 0.004), 5.6)
 lamp('k10', (NX - 0.35, -0.2, 0.4), (NX, 0, 0), 25, 0.2, (1.0, 0.86, 0.68)); lamp('f10', (NX + 0.4, 0.3, 0.3), (NX, 0, 0), 4, 0.5, (0.75, 0.82, 1.0))
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
 cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8
