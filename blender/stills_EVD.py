@@ -176,7 +176,18 @@ for o in objs:
     nm_ = o.name.lower()
     if nm_.endswith('body'):
         bm = bmesh.new(); bm.from_mesh(o.data); Mw = o.matrix_world
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if (Mw @ v.co).z < hz - 0.09], context='VERTS'); bm.to_mesh(o.data); bm.free()
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if (Mw @ v.co).z < hz - 0.09], context='VERTS')
+        Mi = Mw.inverted(); ws = [Mw @ v.co for v in bm.verts if (Mw @ v.co).z > hz + 0.02]
+        lo_ = Vector([min(w[k] for w in ws) for k in range(3)]); hi_ = Vector([max(w[k] for w in ws) for k in range(3)])
+        cen = (lo_ + hi_) / 2; cen.z = hz + 0.1; ax = Vector(((hi_.x - lo_.x) * 0.46, (hi_.y - lo_.y) * 0.46, 0.115))
+        for v in bm.verts:            # faceless: every head vertex pushed onto an egg-shaped ellipsoid, the neck tapered smooth
+            w = Mw @ v.co; d = w - cen
+            if w.z > hz + 0.005:
+                dn = d.normalized(); r = 1 / math.sqrt((dn.x / ax.x) ** 2 + (dn.y / ax.y) ** 2 + (dn.z / ax.z) ** 2); v.co = Mi @ (cen + dn * r)
+            else:
+                rr = math.hypot(d.x, d.y) or 1; v.co = Mi @ Vector((cen.x + d.x / rr * 0.048, cen.y + d.y / rr * 0.048, w.z))
+        bm.to_mesh(o.data); bm.free(); o.data.shade_smooth()
+        sm_ = o.modifiers.new('sm', 'SMOOTH'); sm_.iterations = 12; sm_.factor = 0.6
         o.data.materials.clear(); o.data.materials.append(FOAM); keep.append(o)
     elif 'ponytail' in nm_ or 'bob' in nm_:
         for m in o.data.materials:
@@ -199,12 +210,28 @@ for o in keep: o.location.x += WX; o.location.z += -hz + 0.2
 bpy.ops.mesh.primitive_cylinder_add(radius=0.03, depth=0.12, location=(WX, 0.0, 0.06)); bpy.context.object.data.materials.append(FOAM)
 NOTES = [('100', 'DEUTSCHE MARK', 0x6a7f5c), ('50', 'FRANCS', 0x8a6a8a), ('100', 'KRONER', 0x8a7a50), ('10', 'POUNDS', 0x7a5040), ('100', 'FRANKEN', 0x5a6f80), ('500', 'LIRE', 0x7a7050)]
 for i, (val, cur, colr) in enumerate(NOTES):
-    a = math.radians(-35 + i * 13); x, y = WX + 0.2, -0.1
+    a = math.radians(-35 + i * 13); x, y = WX + 0.17, -0.27
     nm2 = paper(f'note{i}', colr, 0.2)
     c = card((x + math.cos(a + 1.57) * 0.03, y + math.sin(a + 1.57) * 0.03), 0.15, 0.075, a, nm2, 0.0008 + i * 0.0006)
     ox = lambda dx, dy: (x + math.cos(a + 1.57) * 0.03 + math.cos(a) * dx - math.sin(a) * dy, y + math.sin(a + 1.57) * 0.03 + math.sin(a) * dx + math.cos(a) * dy, 0.0012 + i * 0.0006)
     text(val, ox(0.045, 0.012), 0.016, FONT_T, flat(f'nv{i}', [c * 0.35 for c in lin(colr)], 0.6), a); text(cur, ox(-0.065, -0.028), 0.006, FONT_T, flat(f'nc{i}', [c * 0.35 for c in lin(colr)], 0.6), a)
-cams['s09'] = camera('s09', (WX + 0.62, -0.8, 0.42), (WX + 0.12, -0.04, 0.17), 50, (WX + 0.05, 0.0, 0.25), 4.0)
+# police evidence table: manila case folder, typed evidence tag on a string, rubber stamp, magnifier, pencil
+MAN = paper('manila', 0xc9a86a, 0.4); card((WX - 0.2, -0.22), 0.3, 0.23, math.radians(8), MAN, 0.0006)
+text('SAK 1970 / ISDALEN', (WX - 0.32, -0.15, 0.0013), 0.014, FONT_T, INK, math.radians(8))
+text('BERGEN POLITIKAMMER', (WX - 0.32, -0.18, 0.0013), 0.009, FONT_T, RED, math.radians(8))
+TG = paper('tag', 0xe0d5b4, 0.3); card((WX + 0.11, -0.06), 0.07, 0.035, math.radians(-18), TG, 0.0009)
+text('BEVIS NR. 9', (WX + 0.083, -0.056, 0.0016), 0.0075, FONT_T, INK, math.radians(-18)); text('parykk', (WX + 0.088, -0.068, 0.0016), 0.007, FONT_H, BLUE_INK, math.radians(-18))
+bpy.ops.mesh.primitive_cylinder_add(radius=0.0006, depth=0.12, location=(WX + 0.05, -0.04, 0.003)); st_ = bpy.context.object; st_.rotation_euler = (0, math.radians(90), math.radians(-30)); st_.data.materials.append(flat('string', lin(0xcdbf9a), 0.9))
+WD = flat('stamp_wood', lin(0x5a3c22), 0.5)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(WX - 0.3, 0.12, 0.012)); sb_ = bpy.context.object; sb_.scale = (0.07, 0.035, 0.022); sb_.data.materials.append(WD)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.014, depth=0.06, location=(WX - 0.3, 0.12, 0.05)); bpy.context.object.data.materials.append(WD)
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.02, location=(WX - 0.3, 0.12, 0.085)); bpy.context.object.data.materials.append(WD)
+bpy.ops.mesh.primitive_torus_add(major_radius=0.045, minor_radius=0.004, location=(WX + 0.33, -0.05, 0.004)); bpy.context.object.data.materials.append(flat('mag_rim', lin(0x1a1a1a), 0.3, **{'Metallic': 1.0}))
+bpy.ops.mesh.primitive_cylinder_add(radius=0.044, depth=0.003, location=(WX + 0.33, -0.05, 0.004)); gls = bpy.context.object
+gm = bpy.data.materials.new('mag_glass'); gm.use_nodes = True; gb = gm.node_tree.nodes['Principled BSDF']; gb.inputs['Transmission Weight'].default_value = 1; gb.inputs['Roughness'].default_value = 0.02; gls.data.materials.append(gm)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.006, depth=0.1, location=(WX + 0.42, -0.02, 0.006)); hd_ = bpy.context.object; hd_.rotation_euler = (0, math.radians(90), math.radians(20)); hd_.data.materials.append(WD)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.0035, depth=0.17, vertices=6, location=(WX - 0.08, -0.36, 0.0035)); pc_ = bpy.context.object; pc_.rotation_euler = (0, math.radians(90), math.radians(-12)); pc_.data.materials.append(flat('pencil', lin(0xc8a020), 0.5))
+cams['s09'] = camera('s09', (WX + 0.58, -0.95, 0.45), (WX + 0.06, -0.12, 0.12), 42, (WX + 0.05, -0.1, 0.18), 5.6)
 lamp('k9', (WX - 0.5, -0.45, 0.7), (WX, 0, 0.15), 70, 0.35, (1.0, 0.86, 0.68)); lamp('r9', (WX + 0.2, 0.6, 0.5), (WX, 0, 0.2), 30, 0.3, (0.7, 0.8, 1.0))
 
 # ---- 10: the coded diary: letter/number travel code, shallow focus ----

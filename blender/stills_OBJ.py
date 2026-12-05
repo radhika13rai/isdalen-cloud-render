@@ -154,6 +154,13 @@ def copy_of(src, loc, size, rot):
     o.rotation_euler = rot; o.location = loc; bpy.context.view_layer.update()
     o.location.z += loc[2] - min((o.matrix_world @ Vector(c)).z for c in o.bound_box); return o
 cams = {}
+def keyhole(x, y, z):
+    """brass lock plate with a dark keyhole (round top + slot)"""
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.024, depth=0.006, location=(x, y, z)); p_ = bpy.context.object; p_.rotation_euler = (math.radians(90), 0, 0); p_.data.materials.append(BRASS)
+    bv_ = p_.modifiers.new('bv', 'BEVEL'); bv_.width = 0.002; bv_.segments = 3
+    HOLE = flat('keyhole', (0.004, 0.004, 0.004), 0.9)
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.0055, depth=0.004, location=(x, y - 0.002, z + 0.004)); h_ = bpy.context.object; h_.rotation_euler = (math.radians(90), 0, 0); h_.data.materials.append(HOLE)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y - 0.002, z - 0.004)); s_ = bpy.context.object; s_.scale = (0.0045, 0.004, 0.012); s_.data.materials.append(HOLE)
 # ---------------- 7b: two locked suitcases in a station luggage locker ----------------
 T_MET = ph_tex('green_metal_rust')
 LK = pbr('locker', T_MET, 2.0, lin(0x6f7a6c), 1.0)
@@ -164,11 +171,12 @@ for i in range(3):              # a column of locker bays
             bpy.ops.mesh.primitive_cube_add(size=1, location=(x0 + ox, oy, z0 + oz)); b_ = bpy.context.object; b_.scale = (sx, sy, sz); b_.data.materials.append(LK)
         if (i, j) != (1, 0):        # closed doors with number plates
             bpy.ops.mesh.primitive_cube_add(size=1, location=(x0, -0.315, z0 + 0.3)); d_ = bpy.context.object; d_.scale = (0.7, 0.012, 0.58); d_.data.materials.append(LK)
-            text(str(140 + i + 3 * j), (x0 - 0.05, -0.34, z0 + 0.46), 0.04, FONT_T, flat(f'np{i}{j}', lin(0xd9d2bf), 0.4), 0).rotation_euler = (math.radians(90), 0, 0)
+            text(str(140 + i + 3 * j), (x0 - 0.09, -0.34, z0 + 0.46), 0.04, FONT_T, flat(f'np{i}{j}', lin(0xd9d2bf), 0.4), 0).rotation_euler = (math.radians(90), 0, 0)
+            keyhole(x0 - 0.25, -0.322, z0 + 0.3)
 # the open bay: door swung out, key in the lock
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0.0 - 0.34, -0.66, 0.3)); dr = bpy.context.object; dr.scale = (0.012, 0.7, 0.58); dr.rotation_euler = (0, 0, math.radians(-25)); dr.data.materials.append(LK)
-suitcase((0.0, 0.02, 0.012), 0.62, 0.42, 0.17, math.radians(3))
-suitcase((0.02, 0.0, 0.2), 0.56, 0.38, 0.15, math.radians(-6))
+suitcase((0.0, 0.02, 0.012), 0.62, 0.42, 0.17, math.radians(183))
+suitcase((0.02, 0.0, 0.2), 0.56, 0.38, 0.15, math.radians(174))
 FL = bpy.data.lights.new('fluor', 'AREA'); FL.shape = 'RECTANGLE'; FL.size = 1.4; FL.size_y = 0.12; FL.energy = 120; FL.color = (0.86, 0.95, 1.0)
 fo = bpy.data.objects.new('fluor', FL); sc.collection.objects.link(fo); fo.location = (0, -1.3, 1.9); fo.rotation_euler = (math.radians(35), 0, 0)
 lamp('warm7', (1.2, -1.4, 0.6), (0, 0, 0.25), 25, 0.6, (1.0, 0.8, 0.6))
