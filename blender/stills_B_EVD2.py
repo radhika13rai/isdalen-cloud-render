@@ -236,9 +236,9 @@ X15 = 6.0
 FONT_S = bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf', f'{CACHE}/fonts/Inter.ttf'))
 # ground: moss, dry grass and dark earth mixed by noise (no contour lines: they read as water)
 TERR = bpy.data.materials.new('terrain_moss'); TERR.use_nodes = True; tn = TERR.node_tree; tb = tn.nodes['Principled BSDF']; tb.inputs['Roughness'].default_value = 0.95
-tnz = tn.nodes.new('ShaderNodeTexNoise'); tnz.inputs['Scale'].default_value = 60; tnz.inputs['Detail'].default_value = 8
+tnz = tn.nodes.new('ShaderNodeTexNoise'); tnz.inputs['Scale'].default_value = 240; tnz.inputs['Detail'].default_value = 4; tnz.inputs['Roughness'].default_value = 0.7; tnz.inputs['Distortion'].default_value = 0.0
 tcr = tn.nodes.new('ShaderNodeValToRGB'); tn.links.new(tnz.outputs['Fac'], tcr.inputs['Fac']); el = tcr.color_ramp.elements
-el[0].position = 0.35; el[0].color = (*lin(0x221f16), 1); el[1].position = 0.62; el[1].color = (*lin(0x5e5236), 1)
+el[0].position = 0.4; el[0].color = (*lin(0x221f16), 1); el[1].position = 0.6; el[1].color = (*lin(0x5e5236), 1)
 e3 = el.new(0.48); e3.color = (*lin(0x333d20), 1)
 tn.links.new(tcr.outputs['Color'], tb.inputs['Base Color'])
 tbm = tn.nodes.new('ShaderNodeBump'); tbm.inputs['Strength'].default_value = 0.4; tn.links.new(tnz.outputs['Fac'], tbm.inputs['Height']); tn.links.new(tbm.outputs['Normal'], tb.inputs['Normal'])
@@ -320,7 +320,11 @@ try:
     ms = 0.095 / 1.64; marm.scale = (ms, ms, ms); marm.rotation_mode = 'XYZ'; marm.parent = None; marm.rotation_euler = (math.radians(-90), 0, math.radians(100))
     bpy.context.view_layer.update(); marm.location = (X15 - 0.065, 0.03, 0)
     bpy.context.view_layer.update(); mb = mbody.evaluated_get(bpy.context.evaluated_depsgraph_get())
-    zmin = min((mb.matrix_world @ v.co).z for v in mb.data.vertices); marm.location.z += zat(-0.04, 0.03) + 0.0015 - zmin
+    wv = [mb.matrix_world @ v.co for v in mb.data.vertices]
+    cxm = (min(p.x for p in wv) + max(p.x for p in wv)) / 2; cym = (min(p.y for p in wv) + max(p.y for p in wv)) / 2
+    marm.location.x += (X15 - 0.02) - cxm; marm.location.y += 0.03 - cym; bpy.context.view_layer.update()
+    mb = mbody.evaluated_get(bpy.context.evaluated_depsgraph_get()); zmin = min((mb.matrix_world @ v.co).z for v in mb.data.vertices)
+    marm.location.z += zat(-0.02, 0.03) + 0.0015 - zmin; log('mannequin centre', cxm, cym)
 except Exception as e:
     import traceback; traceback.print_exc(); log('mannequin', e)
 # items: glowing ring on the ground, a thin pin, a label plate that faces the camera
