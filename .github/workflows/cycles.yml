@@ -4,9 +4,11 @@ on:
     inputs:
       samples: {default: '128'}
       script: {default: 'cycles_scene.py'}
+      shots: {default: ''}
 jobs:
   render:
     runs-on: ubuntu-latest
+    name: render ${{ github.event.inputs.script }} ${{ github.event.inputs.shots }}
     timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
@@ -20,10 +22,11 @@ jobs:
           V=$(curl -s https://download.blender.org/release/Blender4.5/ | grep -oE 'blender-4\.5\.[0-9]+-linux-x64\.tar\.xz' | sort -V | tail -1)
           curl -sL https://download.blender.org/release/Blender4.5/$V | tar xJ; mv blender-4.5.*-linux-x64 bl
       - name: Render (Cycles, CPU)
+        env: {SHOTS: '${{ github.event.inputs.shots }}'}
         run: |
           set -o pipefail
           (while true; do echo "[mem] $(free -m | awk '/Mem/{m=$3"/"$2} /Swap/{w=$3"/"$2} END{print "ram "m" swap "w}')"; sleep 20; done) &
           ./bl/blender -b -noaudio --python-exit-code 1 -P blender/${{ github.event.inputs.script }} -- "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/scene/chars" "$GITHUB_WORKSPACE/cache" ${{ github.event.inputs.samples }} 2>&1 | grep -vE "^(Read |Info: )" | grep --line-buffered -vE "Fra:.*(Sample|Synchroniz|Updating|Loading|Building|Initializ)"
           ls -la out
       - uses: actions/upload-artifact@v4
-        with: {name: cycles, path: out}
+        with: {name: 'cycles-${{ github.event.inputs.shots }}', path: out}

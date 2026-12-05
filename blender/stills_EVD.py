@@ -1,0 +1,240 @@
+# Isdalen Cycles test still — Blender 4.5, run headless:  blender -b -P scene.py -- OUT CHARS CACHE
+import bpy, bmesh, math, random, sys, os, re, json, urllib.request
+from mathutils import Vector, Matrix, Quaternion, noise
+
+argv = sys.argv[sys.argv.index('--') + 1:]
+OUT, CHARS, CACHE = argv[0], argv[1], argv[2]
+SAMPLES = int(argv[3]) if len(argv) > 3 else 256
+os.makedirs(OUT, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
+random.seed(1970)
+UA = {'User-Agent': 'isdalen-render/1.0'}
+def log(*a): print('[isd]', *a, flush=True)
+
+# ---------- Poly Haven (CC0) ----------
+def get(url, dst):
+    if not os.path.exists(dst):
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180) as r, open(dst, 'wb') as f: f.write(r.read())
+    return dst
+def ph(aid): return json.loads(urllib.request.urlopen(urllib.request.Request(f'https://api.polyhaven.com/files/{aid}', headers=UA), timeout=60).read())
+def ph_hdri(aid, res='4k'): return get(ph(aid)['hdri'][res]['exr']['url'], f'{CACHE}/{aid}_{res}.exr')
+def ph_tex(aid, res='2k'):
+    f, out = ph(aid), {}
+    for key, names in {'diff': ['Diffuse', 'diff'], 'nor': ['nor_gl'], 'rough': ['Rough', 'rough'], 'disp': ['Displacement', 'disp']}.items():
+        for n in names:
+            if n in f and res in f[n]:
+                fmt = 'jpg' if 'jpg' in f[n][res] else list(f[n][res])[0]
+                out[key] = get(f[n][res][fmt]['url'], f'{CACHE}/{aid}/{aid}_{key}_{res}.{fmt}'); break
+    return out
+def ph_model(aid, res='2k', join=False):
+    g = ph(aid)['gltf'][res]['gltf']; d = f'{CACHE}/m_{aid}'
+    path = get(g['url'], f'{d}/{os.path.basename(g["url"])}')
+    for rel, inc in g.get('include', {}).items(): get(inc['url'], f'{d}/{rel}')
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
+    objs = [o for o in bpy.data.objects if o not in before]
+    col = bpy.data.collections.new('src_' + aid); bpy.context.scene.collection.children.link(col)
+    for o in objs:
+        for c in o.users_collection: c.objects.unlink(o)
+        col.objects.link(o)
+    col.hide_render = True; col.hide_viewport = True
+    meshes = [o for o in objs if o.type == 'MESH']
+    for o in meshes:  # bake parent transforms so each mesh is standalone
+        mw = o.matrix_world.copy(); o.parent = None; o.matrix_world = mw
+    meshes = [o for o in meshes if not re.search(r'LOD[1-9]', o.name)]   # each variant separately, full detail only
+    for o in meshes:
+        with bpy.context.temp_override(active_object=o, selected_editable_objects=[o], selected_objects=[o]):
+            bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    for o in meshes:
+        for m in o.data.materials:
+            if not m or not m.use_nodes: continue
+            pb = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            if not pb or pb.inputs['Alpha'].is_linked: continue
+            lk = next((l for l in m.node_tree.links if l.to_socket == pb.inputs['Base Color'] and l.from_node.type == 'TEX_IMAGE'), None)
+            if lk and lk.from_node.image and lk.from_node.image.channels == 4:
+                m.node_tree.links.new(lk.from_node.outputs['Alpha'], pb.inputs['Alpha']); log('alpha wired', m.name)
+    log('model', aid, [(o.name, tuple(round(d, 2) for d in o.dimensions)) for o in meshes])
+    return meshes
+
+
+# ======================= ISDAL v2 — evidence tabletop stills (shots 6, 8, 9, 10) =======================
+bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
+def lin(h): return tuple(((h >> s & 255) / 255) ** 2.2 for s in (16, 8, 0))
+def tex_node(nt, path, cs='sRGB', mapping=None):
+    n = nt.nodes.new('ShaderNodeTexImage'); n.image = bpy.data.images.load(path); n.image.colorspace_settings.name = cs
+    if mapping: nt.links.new(mapping.outputs[0], n.inputs[0])
+    return n
+def pbr(name, t, scale=1.0, tint=None, rough_mul=1.0):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (scale,) * 3; nt.links.new(tc.outputs['UV'], mp.inputs[0])
+    d = tex_node(nt, t['diff'], 'sRGB', mp)
+    if tint:
+        mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1
+        nt.links.new(d.outputs[0], mx.inputs[6]); mx.inputs[7].default_value = (*tint, 1); nt.links.new(mx.outputs[2], b.inputs['Base Color'])
+    else: nt.links.new(d.outputs[0], b.inputs['Base Color'])
+    if 'rough' in t:
+        r_ = tex_node(nt, t['rough'], 'Non-Color', mp); mm = nt.nodes.new('ShaderNodeMath'); mm.operation = 'MULTIPLY'; mm.inputs[1].default_value = rough_mul
+        nt.links.new(r_.outputs[0], mm.inputs[0]); nt.links.new(mm.outputs[0], b.inputs['Roughness'])
+    if 'nor' in t:
+        n = tex_node(nt, t['nor'], 'Non-Color', mp); nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(n.outputs[0], nm.inputs['Color']); nt.links.new(nm.outputs[0], b.inputs['Normal'])
+    return m
+def flat(name, rgb, rough=0.8, **kw):
+    m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*rgb, 1); b.inputs['Roughness'].default_value = rough
+    for k, v in kw.items(): b.inputs[k].default_value = v
+    return m
+def paper(name, base=0xd9cfb4, age=0.55):
+    """aged paper: fibre noise + foxing blotches + darker edges"""
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = 0.85
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    n1 = nt.nodes.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 140; n1.inputs['Detail'].default_value = 4
+    n2 = nt.nodes.new('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 6; n2.inputs['Detail'].default_value = 8
+    for n in (n1, n2): nt.links.new(tc.outputs['Object'], n.inputs[0])
+    cr = nt.nodes.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].position = 0.35; cr.color_ramp.elements[0].color = (*lin(base), 1)
+    cr.color_ramp.elements[1].position = 0.75; cr.color_ramp.elements[1].color = (*[c * (1 - 0.45 * age) for c in lin(0xb89a62)], 1)
+    nt.links.new(n2.outputs[0], cr.inputs[0])
+    mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 0.12
+    nt.links.new(cr.outputs[0], mx.inputs[6]); nt.links.new(n1.outputs[0], mx.inputs[7]); nt.links.new(mx.outputs[2], b.inputs['Base Color'])
+    bm_ = nt.nodes.new('ShaderNodeBump'); bm_.inputs['Strength'].default_value = 0.08; nt.links.new(n1.outputs[0], bm_.inputs['Height']); nt.links.new(bm_.outputs[0], b.inputs['Normal'])
+    return m
+FONT_T = bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/apache/specialelite/SpecialElite-Regular.ttf', f'{CACHE}/fonts/SpecialElite.ttf'))
+FONT_H = bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/ofl/caveat/Caveat%5Bwght%5D.ttf', f'{CACHE}/fonts/Caveat.ttf'))
+INK = flat('ink', lin(0x1c1a1e), 0.6); BLUE_INK = flat('blue_ink', lin(0x1d2a5a), 0.5); RED = flat('red', lin(0x8a1c18), 0.5)
+def text(body, loc, size, font, m, rot=0.0, parent=None, align='LEFT'):
+    cu = bpy.data.curves.new('t', 'FONT'); cu.body = body; cu.font = font; cu.size = size; cu.align_x = align; cu.extrude = 0.00002
+    o = bpy.data.objects.new('t', cu); sc.collection.objects.link(o); o.location = loc; o.rotation_euler = (0, 0, rot); o.data.materials.append(m)
+    if parent: o.parent = parent; o.matrix_parent_inverse = parent.matrix_world.inverted()
+    return o
+def card(loc, w, h, rot, m, z=0.0, curl=0.0):
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(loc[0], loc[1], z)); o = bpy.context.object; o.scale = (w, h, 1); o.rotation_euler = (0, 0, rot)
+    bpy.ops.object.transform_apply(scale=True)
+    s = o.modifiers.new('sub', 'SUBSURF'); s.subdivision_type = 'SIMPLE'; s.levels = s.render_levels = 4
+    if curl:
+        d = o.modifiers.new('curl', 'SIMPLE_DEFORM'); d.deform_method = 'BEND'; d.angle = curl; d.deform_axis = 'Y'
+    so = o.modifiers.new('th', 'SOLIDIFY'); so.thickness = 0.0003; o.data.materials.append(m); return o
+def camera(name, loc, look, lens, focus_loc, fstop):
+    cd = bpy.data.cameras.new(name); cd.lens = lens; cd.dof.use_dof = True; cd.dof.aperture_fstop = fstop
+    co = bpy.data.objects.new(name, cd); sc.collection.objects.link(co); co.location = loc
+    co.rotation_euler = (Vector(look) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+    cd.dof.focus_distance = (Vector(focus_loc) - Vector(loc)).length; return co
+def lamp(name, loc, look, energy, size, col):
+    L = bpy.data.lights.new(name, 'AREA'); L.energy = energy; L.size = size; L.color = col
+    o = bpy.data.objects.new(name, L); sc.collection.objects.link(o); o.location = loc
+    o.rotation_euler = (Vector(look) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); return o
+
+log('assets')
+T_DESK = ph_tex('dark_wooden_planks'); T_WOOL = ph_tex('poly_wool_herringbone'); T_FELT = ph_tex('knitted_fleece')
+w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.012, 0.013, 0.016, 1)
+# police evidence desk: dark planks with a grey felt blotter
+bpy.ops.mesh.primitive_plane_add(size=1, location=(3, 0, 0)); desk = bpy.context.object; desk.scale = (12, 3, 1); bpy.ops.object.transform_apply(scale=True)
+desk.data.materials.append(pbr('desk', T_DESK, 2.5, lin(0x8a7a6a), 0.8))
+cams = {}; random.seed(70)
+
+# ---- 6: coat collar, label cut away (scissor-sharp stub, cut threads) ----
+WOOL = pbr('coat_wool', T_WOOL, 9, lin(0x7a5a3e), 1.0); LINING = pbr('lining', T_FELT, 14, lin(0x4b3b30), 0.7)
+bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, 0.0)); col_ = bpy.context.object; col_.scale = (0.46, 0.16, 1); bpy.ops.object.transform_apply(scale=True)
+sb = col_.modifiers.new('s', 'SUBSURF'); sb.subdivision_type = 'SIMPLE'; sb.levels = sb.render_levels = 5
+bd = col_.modifiers.new('roll', 'SIMPLE_DEFORM'); bd.deform_method = 'BEND'; bd.angle = math.radians(150); bd.deform_axis = 'X'
+th = col_.modifiers.new('t', 'SOLIDIFY'); th.thickness = 0.006; col_.data.materials.append(WOOL); col_.data.materials.append(LINING); th.material_offset = 1
+col_.rotation_euler = (math.radians(-90), 0, 0); col_.location = (0, 0, 0.045)
+# the inner neck band where the maker's label was: a cleaner, unfaded rectangle + two short stubs of label edge + cut thread ends
+band = card((0, -0.002), 0.07, 0.028, 0, flat('unfaded', lin(0x5a4536), 0.9), 0.0)
+band.rotation_euler = (math.radians(90), 0, 0); band.location = (0, 0.0045, 0.065)
+STUB = flat('label_stub', lin(0xd8d0bc), 0.7)
+for sx in (-1, 1):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.0345, 0.0052, 0.065)); st = bpy.context.object; st.scale = (0.0035, 0.0006, 0.026); st.data.materials.append(STUB)
+    for i in range(9):   # snipped stitch ends
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.00028, depth=random.uniform(0.002, 0.005), location=(sx * (0.0345 + random.uniform(-0.003, 0.003)), 0.0058, 0.054 + i * 0.0026))
+        t_ = bpy.context.object; t_.rotation_euler = (math.radians(90 + random.uniform(-40, 40)), random.uniform(-0.6, 0.6), 0); t_.data.materials.append(flat('thread', lin(0x2a2420), 0.6))
+cams['s06'] = camera('s06', (0.07, -0.16, 0.12), (0.0, 0.004, 0.064), 100, (0.0, 0.005, 0.064), 3.5)
+lamp('k6', (-0.35, -0.3, 0.45), (0, 0, 0.06), 30, 0.25, (1.0, 0.86, 0.68)); lamp('f6', (0.4, -0.2, 0.2), (0, 0, 0.06), 6, 0.4, (0.75, 0.82, 1.0))
+
+# ---- 8: hotel registration cards, nine names (fast run of cuts; one still per card in the film) ----
+ALIASES = [('Genevieve Lancier', 'Hotel Bristol, Oslo'), ('Claudia Tielt', 'Hotel Neptun, Bergen'), ('Vera Schlosseneck', 'Hotel Rosenkrantz, Bergen'),
+           ('Claudia Nielsen', 'Hotel Hordaheimen, Bergen'), ('Alexia Zarna-Merchez', 'Hotel Viking, Oslo'), ('Elisabeth Leenhouwfr', 'Hotel Bristol, Bergen'),
+           ('Finella Lorck', 'Hotel Scandinavie, Trondheim'), ('Alexia Zerner-Merches', 'Hotel Hordaheimen, Bergen'), ('Jenevive Lancier', 'Hotel Rosenkrantz, Bergen')]
+CX = 2.0
+for i, (nm, ht) in enumerate(ALIASES[:6]):
+    a = math.radians(-14 + i * 6); x, y = CX - 0.09 + i * 0.035, -0.02 + i * 0.012
+    c = card((x, y), 0.148, 0.105, a, paper(f'card{i}', 0xe2d8bf, 0.4 + 0.08 * i), 0.0006 + i * 0.0005)
+    ox = lambda dx, dy: (x + math.cos(a) * dx - math.sin(a) * dy, y + math.sin(a) * dx + math.cos(a) * dy, 0.0009 + i * 0.0005)
+    text(ht.upper(), ox(-0.066, 0.036), 0.0072, FONT_T, INK, a)
+    text('Navn / Name:', ox(-0.066, 0.012), 0.0058, FONT_T, INK, a); text(nm, ox(-0.02, 0.012), 0.0078, FONT_T, BLUE_INK if i % 2 else INK, a)
+    text('Nasjonalitet:', ox(-0.066, -0.006), 0.0058, FONT_T, INK, a); text(random.choice(['Belgisk', 'Fransk', 'Sør-Afrikansk', 'Tysk']), ox(-0.012, -0.006), 0.0072, FONT_T, INK, a)
+    text('Ankomst:  ' + f'{random.randint(1,28)}.{random.randint(3,11)}.70', ox(-0.066, -0.024), 0.0058, FONT_T, INK, a)
+    text('Rom ' + str(random.randint(201, 512)), ox(0.03, -0.036), 0.0062, FONT_T, RED if i == 5 else INK, a)
+top = ox(0, 0)
+cams['s08'] = camera('s08', (top[0] + 0.05, top[1] - 0.22, 0.2), (top[0] - 0.005, top[1] + 0.005, 0.0), 75, (top[0] - 0.02, top[1] + 0.012, 0.003), 2.8)
+lamp('k8', (CX - 0.4, -0.35, 0.55), (CX, 0, 0), 40, 0.3, (1.0, 0.86, 0.68)); lamp('f8', (CX + 0.5, 0.2, 0.3), (CX, 0, 0), 6, 0.5, (0.75, 0.82, 1.0))
+
+# ---- 9: dark wig on a foam head + fanned European banknotes ----
+WX = 4.0
+before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/woman.glb'); objs = [o for o in bpy.data.objects if o not in before]
+arm = next(o for o in objs if o.type == 'ARMATURE'); hz = (arm.matrix_world @ arm.data.bones['head'].head_local).z
+FOAM = flat('foam', lin(0xe8e4dc), 0.95); keep = []
+for o in objs:
+    if o.type != 'MESH': continue
+    nm_ = o.name.lower()
+    if nm_.endswith('body'):
+        bm = bmesh.new(); bm.from_mesh(o.data); Mw = o.matrix_world
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if (Mw @ v.co).z < hz - 0.09], context='VERTS'); bm.to_mesh(o.data); bm.free()
+        o.data.materials.clear(); o.data.materials.append(FOAM); keep.append(o)
+    elif 'ponytail' in nm_ or 'bob' in nm_:
+        for m in o.data.materials:
+            b_ = m.node_tree.nodes.get('Principled BSDF') if m and m.use_nodes else None
+            if b_ and not b_.inputs['Base Color'].is_linked: b_.inputs['Base Color'].default_value = (*lin(0x2a1e17), 1)
+        keep.append(o)
+for o in objs:
+    if o not in keep and o.type == 'MESH': bpy.data.objects.remove(o)
+for o in keep: o.parent = None
+arm.location = (0, 0, 0)
+for o in keep: o.location.x += WX; o.location.z += -hz + 0.2
+bpy.ops.mesh.primitive_cylinder_add(radius=0.03, depth=0.12, location=(WX, 0.0, 0.06)); bpy.context.object.data.materials.append(FOAM)
+NOTES = [('100', 'DEUTSCHE MARK', 0x6a7f5c), ('50', 'FRANCS', 0x8a6a8a), ('100', 'KRONER', 0x8a7a50), ('10', 'POUNDS', 0x7a5040), ('100', 'FRANKEN', 0x5a6f80), ('500', 'LIRE', 0x7a7050)]
+for i, (val, cur, colr) in enumerate(NOTES):
+    a = math.radians(-35 + i * 13); x, y = WX + 0.2, -0.1
+    nm2 = paper(f'note{i}', colr, 0.2)
+    c = card((x + math.cos(a + 1.57) * 0.03, y + math.sin(a + 1.57) * 0.03), 0.15, 0.075, a, nm2, 0.0008 + i * 0.0006)
+    ox = lambda dx, dy: (x + math.cos(a + 1.57) * 0.03 + math.cos(a) * dx - math.sin(a) * dy, y + math.sin(a + 1.57) * 0.03 + math.sin(a) * dx + math.cos(a) * dy, 0.0012 + i * 0.0006)
+    text(val, ox(0.045, 0.012), 0.016, FONT_T, flat(f'nv{i}', [c * 0.35 for c in lin(colr)], 0.6), a); text(cur, ox(-0.065, -0.028), 0.006, FONT_T, flat(f'nc{i}', [c * 0.35 for c in lin(colr)], 0.6), a)
+cams['s09'] = camera('s09', (WX + 0.38, -0.55, 0.3), (WX + 0.08, 0.0, 0.12), 50, (WX + 0.12, -0.05, 0.08), 3.2)
+lamp('k9', (WX - 0.5, -0.45, 0.7), (WX, 0, 0.15), 70, 0.35, (1.0, 0.86, 0.68)); lamp('r9', (WX + 0.2, 0.6, 0.5), (WX, 0, 0.2), 30, 0.3, (0.7, 0.8, 1.0))
+
+# ---- 10: the coded diary: letter/number travel code, shallow focus ----
+NX = 6.0; PG = paper('page', 0xe6dcc2, 0.5); CV = flat('notebook_cover', lin(0x2c3a2e), 0.6)
+for sx in (-1, 1):
+    card((NX + sx * 0.052, 0), 0.1, 0.15, 0, PG, 0.004, math.radians(-8 * sx)).rotation_euler = (0, math.radians(3 * sx), 0)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(NX, 0, 0.0015)); cv = bpy.context.object; cv.scale = (0.214, 0.156, 0.003); cv.data.materials.append(CV)
+random.seed(1970); L_ = 'OPLNKMB'
+lines = []
+for i in range(9):
+    d = random.randint(1, 28); mo = random.choice([3, 4, 6, 7, 9, 10, 11])
+    lines.append(f'{random.choice(L_)}{d}-{mo} {random.choice(L_)}  {d+1}-{mo} {random.choice(L_)}{random.choice(["", " O", " P"])}')
+for i, ln in enumerate(lines):
+    text(ln, (NX - 0.096, 0.058 - i * 0.0145, 0.0062), 0.0105, FONT_H, BLUE_INK, random.uniform(-0.02, 0.02))
+for i in range(6):
+    text(random.choice(lines), (NX + 0.008, 0.058 - i * 0.0145, 0.0062), 0.0105, FONT_H, BLUE_INK, random.uniform(-0.02, 0.02))
+cams['s10'] = camera('s10', (NX - 0.02, -0.17, 0.11), (NX - 0.05, 0.02, 0.004), 90, (NX - 0.06, 0.03, 0.006), 2.2)
+lamp('k10', (NX - 0.35, -0.2, 0.4), (NX, 0, 0), 25, 0.2, (1.0, 0.86, 0.68)); lamp('f10', (NX + 0.4, 0.3, 0.3), (NX, 0, 0), 4, 0.5, (0.75, 0.82, 1.0))
+r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
+cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8
+cy.use_adaptive_sampling = True; r.use_persistent_data = False; cy.debug_use_spatial_splits = False
+prefs = bpy.context.preferences.addons['cycles'].preferences; dev = None
+for t in ('OPTIX', 'CUDA'):
+    try:
+        prefs.compute_device_type = t; prefs.get_devices()
+        if any(d.type == t for d in prefs.devices): dev = t; break
+    except Exception as e: log('no', t, e)
+for d in prefs.devices: d.use = d.type != 'CPU'
+cy.device = 'GPU' if dev else 'CPU'; log('device', dev, [d.name for d in prefs.devices if d.use])
+cy.denoiser = 'OPENIMAGEDENOISE'
+sc.view_settings.view_transform = 'AgX'
+try: sc.view_settings.look = 'AgX - Medium Low Contrast'
+except Exception as e: log('look', e)
+sc.view_settings.exposure = 0.15
+
+
+sc.view_settings.exposure = 0.0
+if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
+ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else list(cams)
+for k in ONLY:
+    sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
