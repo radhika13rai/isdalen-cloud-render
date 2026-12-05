@@ -137,11 +137,11 @@ ct = bpy.data.textures.new('fold', 'CLOUDS'); ct.noise_scale = 0.08; cd_ = col_.
 th = col_.modifiers.new('t', 'SOLIDIFY'); th.thickness = 0.006; th.offset = 1; col_.data.materials.append(LINING); col_.data.materials.append(WOOL); th.material_offset = 1
 # turned-over outer wool edge along the far side
 bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.007, depth=0.42, location=(0, 0.068, 0.009)); rl = bpy.context.object; rl.rotation_euler = (0, math.radians(90), 0); rl.data.materials.append(WOOL)
-GH = pbr('unfaded', T_WOOL, 4, lin(0x6a4c34), 1.0)
+GH = pbr('unfaded', T_WOOL, 0.67, lin(0x8f6a4a), 1.0)
 bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0.01, 0.0106)); band = bpy.context.object; band.scale = (0.07, 0.03, 1); band.data.materials.append(GH)
-STUB = flat('label_stub', lin(0xd8d0bc), 0.7); THR = flat('thread', lin(0x2a2420), 0.6)
+STUB = flat('label_stub', lin(0xb8ab90), 0.8); THR = flat('thread', lin(0x2a2420), 0.6)
 for sx in (-1, 1):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.0355, 0.01, 0.0118)); st = bpy.context.object; st.scale = (0.0016, 0.029, 0.0005); st.data.materials.append(STUB)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(sx * 0.0355, 0.01, 0.0118)); st = bpy.context.object; st.scale = (0.0011, 0.029, 0.0004); st.data.materials.append(STUB)
     for i in range(10):
         bpy.ops.mesh.primitive_cylinder_add(radius=0.0003, depth=random.uniform(0.0015, 0.003), location=(sx * (0.0355 + random.uniform(-0.0025, 0.0025)), -0.004 + i * 0.003, 0.0125))
         t_ = bpy.context.object; t_.rotation_euler = (random.uniform(-0.7, 0.7), math.radians(random.uniform(30, 80)) * sx, 0); t_.data.materials.append(THR)
