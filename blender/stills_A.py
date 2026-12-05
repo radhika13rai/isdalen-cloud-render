@@ -375,6 +375,11 @@ def import_cast(name, loc, face_to, blue=False):
 
 # ======================= ISDAL v2 — SECTION A valley stills (shots 1-5) =======================
 log('section A')
+def camera(name, loc, look, lens, focus_loc, fstop):
+    cd = bpy.data.cameras.new(name); cd.lens = lens; cd.dof.use_dof = True; cd.dof.aperture_fstop = fstop
+    co = bpy.data.objects.new(name, cd); sc.collection.objects.link(co); co.location = loc
+    co.rotation_euler = (Vector(look) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+    cd.dof.focus_distance = (Vector(focus_loc) - Vector(loc)).length; return co
 def look_from(a, b): return math.atan2(b[0] - a[0], -(b[1] - a[1]))
 def char(nm, loc, face, blue):
     a, b = import_cast(nm, loc, face, blue); arms_down(a, 'l', 0.1, 0.13, 0.3); arms_down(a, 'r', 0.1, 0.13, 0.3); return a
