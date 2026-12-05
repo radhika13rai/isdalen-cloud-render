@@ -17,7 +17,16 @@ def get(url, dst):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180) as r, open(dst, 'wb') as f: f.write(r.read())
     return dst
-def ph(aid): return json.loads(urllib.request.urlopen(urllib.request.Request(f'https://api.polyhaven.com/files/{aid}', headers=UA), timeout=60).read())
+def ph(aid):
+    cf = f'{CACHE}/ph_json/{aid}.json'
+    if os.path.exists(cf): return json.load(open(cf))
+    for i in range(6):
+        try:
+            d = json.loads(urllib.request.urlopen(urllib.request.Request(f'https://api.polyhaven.com/files/{aid}', headers=UA), timeout=60).read()); break
+        except Exception as e:
+            if i == 5: raise
+            import time; time.sleep(10)
+    os.makedirs(os.path.dirname(cf), exist_ok=True); json.dump(d, open(cf, 'w')); return d
 def ph_hdri(aid, res='4k'): return get(ph(aid)['hdri'][res]['exr']['url'], f'{CACHE}/{aid}_{res}.exr')
 def ph_tex(aid, res='2k'):
     f, out = ph(aid), {}
@@ -221,63 +230,132 @@ def outline_mesh(name, poly, cx, cy, step=0.004, holes=()):
     for f_ in me_.polygons: f_.use_smooth = True
     return o_
 
-# ---- 15: schematic diorama — dark terrain model with faint contour lines, grey rocks, white markers, items pulsing red ----
+# ---- 15: reconstruction model (Immersive Past look): dark blue terrain, scanned rocks and firs in matte grey,
+#      a white mannequin where she lay, each item marked by a glowing ring, a pin and a label ----
 X15 = 6.0
+FONT_S = bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf', f'{CACHE}/fonts/Inter.ttf'))
 TERR = bpy.data.materials.new('terrain_schem'); TERR.use_nodes = True; tn = TERR.node_tree; tb = tn.nodes['Principled BSDF']
-tb.inputs['Base Color'].default_value = (*lin(0x23272e), 1); tb.inputs['Roughness'].default_value = 0.8
+tb.inputs['Base Color'].default_value = (*lin(0x1b2636), 1); tb.inputs['Roughness'].default_value = 0.85
 tg = tn.nodes.new('ShaderNodeNewGeometry'); tsp = tn.nodes.new('ShaderNodeSeparateXYZ'); tn.links.new(tg.outputs['Position'], tsp.inputs[0])
-tm1 = tn.nodes.new('ShaderNodeMath'); tm1.operation = 'MULTIPLY'; tm1.inputs[1].default_value = 260; tn.links.new(tsp.outputs['Z'], tm1.inputs[0])
+tm1 = tn.nodes.new('ShaderNodeMath'); tm1.operation = 'MULTIPLY'; tm1.inputs[1].default_value = 220; tn.links.new(tsp.outputs['Z'], tm1.inputs[0])
 tfr = tn.nodes.new('ShaderNodeMath'); tfr.operation = 'FRACT'; tn.links.new(tm1.outputs[0], tfr.inputs[0])
-tlt = tn.nodes.new('ShaderNodeMath'); tlt.operation = 'LESS_THAN'; tlt.inputs[1].default_value = 0.07; tn.links.new(tfr.outputs[0], tlt.inputs[0])
-tb.inputs['Emission Color'].default_value = (0.55, 0.66, 0.8, 1); tem = tn.nodes.new('ShaderNodeMath'); tem.operation = 'MULTIPLY'; tem.inputs[1].default_value = 1.2
+tlt = tn.nodes.new('ShaderNodeMath'); tlt.operation = 'LESS_THAN'; tlt.inputs[1].default_value = 0.05; tn.links.new(tfr.outputs[0], tlt.inputs[0])
+tb.inputs['Emission Color'].default_value = (0.45, 0.62, 0.85, 1); tem = tn.nodes.new('ShaderNodeMath'); tem.operation = 'MULTIPLY'; tem.inputs[1].default_value = 0.6
 tn.links.new(tlt.outputs[0], tem.inputs[0]); tn.links.new(tem.outputs[0], tb.inputs['Emission Strength'])
-PLIN = flat('plinth', lin(0x0c0c0e), 0.5); ROCKM = flat('rock_schem', lin(0x5a5d62), 0.85); WHITE = flat('schem_white', lin(0xd8dadc), 0.6)
-REDGLOW = flat('red_glow', lin(0x8a1810), 0.5, **{'Emission Color': (1.0, 0.07, 0.03, 1), 'Emission Strength': 9.0})
-RING = flat('red_ring', (0, 0, 0), 0.5, **{'Emission Color': (1.0, 0.1, 0.05, 1), 'Emission Strength': 4.0})
+PLIN = flat('plinth', lin(0x0a0d12), 0.5); ROCKM = flat('rock_schem', lin(0x6c7a8c), 0.8); TREEM = flat('tree_schem', lin(0x34404f), 0.85)
+MANN = flat('mannequin', lin(0xe8e8e6), 0.55, **{'Subsurface Weight': 0.05})
+REDGLOW = flat('red_glow', lin(0x8a1810), 0.5, **{'Emission Color': (1.0, 0.08, 0.04, 1), 'Emission Strength': 7.0})
+RING = flat('red_ring', (0, 0, 0), 0.5, **{'Emission Color': (1.0, 0.12, 0.06, 1), 'Emission Strength': 5.0})
+PINM = flat('pin', (0, 0, 0), 0.5, **{'Emission Color': (0.9, 0.92, 0.95, 1), 'Emission Strength': 1.5})
+LBLP = flat('label_plate', lin(0x0b0f16), 0.6); LBLT = flat('label_text', (0, 0, 0), 0.5, **{'Emission Color': (0.95, 0.96, 0.98, 1), 'Emission Strength': 3.0})
 bpy.ops.mesh.primitive_cube_add(size=1, location=(X15, 0, 0.02)); pl = bpy.context.object; pl.scale = (0.72, 0.52, 0.04); pl.data.materials.append(PLIN)
 bv_ = pl.modifiers.new('b', 'BEVEL'); bv_.width = 0.003; bv_.segments = 3
-bpy.ops.mesh.primitive_grid_add(x_subdivisions=200, y_subdivisions=150, size=1, location=(X15, 0, 0.041)); tr = bpy.context.object; tr.scale = (0.68, 0.48, 1)
-bpy.ops.object.transform_apply(scale=True)
-for v in tr.data.vertices:
-    x, y = v.co.x, v.co.y; edge = min(0.34 - abs(x), 0.24 - abs(y))
-    h = 0.03 * (noise.fractal(Vector((x * 6, y * 6, 0.4)), 1.0, 2.0, 5) * 0.5 + 0.5) + 0.12 * max(0, -y - 0.02) ** 1.2 + 0.05 * max(0, x - 0.12)
-    v.co.z = h * min(1.0, max(0.0, edge / 0.02))
+NXT, NYT = 240, 170; tverts, tfaces = [], []
+for j in range(NYT + 1):
+    for i in range(NXT + 1):
+        x = -0.34 + 0.68 * i / NXT; y = -0.24 + 0.48 * j / NYT; edge = min(0.34 - abs(x), 0.24 - abs(y))
+        h = 0.025 * (noise.fractal(Vector((x * 6, y * 6, 0.4)), 1.0, 2.0, 5) * 0.5 + 0.5) + 0.16 * max(0, -y - 0.04) ** 1.15 + 0.07 * max(0, x - 0.14) + 0.006 * noise.noise(Vector((x * 60, y * 60, 2)))
+        tverts.append((x, y, h * min(1.0, max(0.0, edge / 0.02))))
+for j in range(NYT):
+    for i in range(NXT):
+        k = j * (NXT + 1) + i; tfaces.append((k, k + 1, k + NXT + 2, k + NXT + 1))
+tme = bpy.data.meshes.new('terrain15'); tme.from_pydata(tverts, [], tfaces); tr = bpy.data.objects.new('terrain15', tme); sc.collection.objects.link(tr); tr.location = (X15, 0, 0.041)
 tr.data.update(); sol = tr.modifiers.new('t', 'SOLIDIFY'); sol.thickness = 0.008; tr.data.materials.append(TERR)
-for p in tr.data.polygons: p.use_smooth = True
+for p_ in tr.data.polygons: p_.use_smooth = True
 def zat(x, y):
     hit = tr.ray_cast(Vector((x, y, 1.0)), Vector((0, 0, -1)))
     return (tr.matrix_world @ hit[1]).z if hit[0] else 0.06
 bpy.context.view_layer.update()
-# boulders: displaced, faceted, matte grey
-for (bx, by, br, sq) in ((0.07, -0.04, 0.03, 0.75), (-0.16, 0.1, 0.018, 0.7), (0.2, 0.12, 0.022, 0.65), (-0.22, -0.08, 0.025, 0.7), (0.15, -0.15, 0.02, 0.7), (-0.05, 0.16, 0.014, 0.7)):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=br, location=(X15 + bx, by, zat(bx, by) + br * 0.35)); bo = bpy.context.object
-    bo.scale = (1.0, random.uniform(1.1, 1.5), sq); bo.rotation_euler = (0, 0, random.uniform(0, 3)); disp(bo, br * 0.8, br * 0.45, 'VORONOI', 'bo'); bo.data.materials.append(ROCKM)
-# schematic lying figure: smooth white low-poly form, no detail
-for dx, dy, sx, sy, sz in ((0.0, 0.0, 0.03, 0.013, 0.007), (0.031, 0.003, 0.012, 0.011, 0.008), (-0.035, -0.002, 0.025, 0.009, 0.006)):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=1, location=(X15 - 0.02 + dx, 0.03 + dy, zat(-0.02 + dx, 0.03 + dy) + sz * 0.45))
-    f_ = bpy.context.object; f_.scale = (sx, sy, sz); f_.rotation_euler = (0, 0, 0.35); f_.data.materials.append(WHITE)
-# each item: a small red-lit object with a thin glowing ring on the ground
-def item(prim, loc, scale, rot=(0, 0, 0), ring=0.014):
-    z0 = zat(loc[0], loc[1])
-    getattr(bpy.ops.mesh, prim)(location=(X15 + loc[0], loc[1], z0 + loc[2])); o = bpy.context.object; o.scale = scale; o.rotation_euler = rot; o.data.materials.append(REDGLOW)
-    bpy.ops.mesh.primitive_torus_add(major_radius=ring, minor_radius=0.0006, major_segments=64, minor_segments=6, location=(X15 + loc[0], loc[1], z0 + 0.001)); bpy.context.object.data.materials.append(RING)
+# scanned rocks (Poly Haven) shrunk to model scale, matte grey-blue
+rock_src = ph_model('rock_moss_set_01') + ph_model('boulder_01')
+def place_model(src, x, y, size, m_, rz_=None, sink=0.25):
+    o_ = src.copy(); sc.collection.objects.link(o_); o_.hide_render = False; o_.hide_viewport = False
+    d_ = max(src.dimensions) or 1; o_.scale = (size / d_,) * 3; o_.rotation_euler = (0, 0, random.uniform(0, 6.28) if rz_ is None else rz_)
+    o_.data = src.data.copy(); o_.data.materials.clear(); o_.data.materials.append(m_); o_.parent = None; o_.location = (0, 0, 0)
+    bpy.context.view_layer.update(); zmin = min((o_.matrix_world @ Vector(c)).z for c in o_.bound_box) - o_.location.z
+    o_.location = (X15 + x, y, zat(x, y) - zmin - size * sink * 0.3); return o_
+place_model(rock_src[-1], 0.075, -0.035, 0.07, ROCKM, 0.4)                      # the boulder she lay beside
+for i in range(26):
+    rx, ry = random.uniform(-0.3, 0.3), random.uniform(-0.2, 0.2)
+    if math.hypot(rx, ry) < 0.1: continue
+    place_model(random.choice(rock_src), rx, ry, random.uniform(0.012, 0.04), ROCKM)
+# firs (Poly Haven fir_tree_01) along the slope at the back and the right edge
+try:
+    fir = ph_model('fir_tree_01', join=True)[0]
+    for i in range(30):
+        tx, ty = random.uniform(-0.32, 0.32), random.uniform(-0.22, -0.11)
+        if random.random() < 0.4: tx, ty = random.uniform(0.2, 0.32), random.uniform(-0.2, 0.2)
+        t_ = fir.copy(); sc.collection.objects.link(t_); t_.hide_render = False; t_.data = fir.data
+        if i == 0: fir.data.materials.clear(); fir.data.materials.append(TREEM)
+        hgt = random.uniform(0.05, 0.085); t_.scale = (hgt / fir.dimensions.z,) * 3; t_.rotation_euler = (0, 0, random.uniform(0, 6.28))
+        t_.location = (X15 + tx, ty, zat(tx, ty) - 0.001)
+except Exception as e: log('fir', e)
+# white mannequin lying on her back beside the boulder (woman rig, clothes removed)
+try:
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/woman.glb'); new_ = [o for o in bpy.data.objects if o not in before]
+    marm = next(o for o in new_ if o.type == 'ARMATURE')
+    for o in new_:
+        if o.type == 'MESH' and not o.name.endswith('.body'): bpy.data.objects.remove(o)
+        elif o.type == 'MESH': o.data.materials.clear(); o.data.materials.append(MANN); mbody = o
+        elif o.type != 'ARMATURE': o.hide_render = True
+    for b_, ang in (('upperarm_l', 38), ('upperarm_r', -38)):
+        pb_ = marm.pose.bones.get(b_)
+        if pb_: pb_.rotation_mode = 'XYZ'; pb_.rotation_euler = (0, 0, math.radians(ang))
+    ms = 0.095 / 1.64; marm.scale = (ms, ms, ms); marm.rotation_euler = (math.radians(-90), 0, math.radians(100))
+    bpy.context.view_layer.update(); marm.location = (X15 - 0.02, 0.03, 0)
+    bpy.context.view_layer.update(); mb = mbody.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    zmin = min((mb.matrix_world @ v.co).z for v in mb.data.vertices); marm.location.z += zat(-0.02, 0.03) + 0.0015 - zmin
+except Exception as e:
+    import traceback; traceback.print_exc(); log('mannequin', e)
+# items: glowing ring on the ground, a thin pin, a label plate that faces the camera
+cams['s15'] = camera('s15', (X15 + 0.02, 0.44, 0.38), (X15 + 0.0, -0.01, 0.06), 40, (X15, 0.03, 0.06), 8)
+crot = cams['s15'].rotation_euler.to_quaternion()
+def marker15(x, y, label, r_=0.012, h_=0.055, obj=None):
+    z0 = zat(x, y)
+    bpy.ops.mesh.primitive_torus_add(major_radius=r_, minor_radius=0.0007, major_segments=72, minor_segments=6, location=(X15 + x, y, z0 + 0.0015)); bpy.context.object.data.materials.append(RING)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.00035, depth=h_, location=(X15 + x, y, z0 + h_ / 2)); bpy.context.object.data.materials.append(PINM)
+    top = Vector((X15 + x, y, z0 + h_))
+    cu_ = bpy.data.curves.new('lbl', 'FONT'); cu_.body = label; cu_.font = FONT_S; cu_.size = 0.011; cu_.align_x = 'LEFT'; cu_.align_y = 'CENTER'
+    t_ = bpy.data.objects.new('lbl', cu_); sc.collection.objects.link(t_); t_.data.materials.append(LBLT)
+    t_.rotation_mode = 'QUATERNION'; t_.rotation_quaternion = crot; t_.location = top + crot @ Vector((0.004, 0.0, 0.001))
+    bpy.context.view_layer.update(); wdt = t_.dimensions.x
+    bpy.ops.mesh.primitive_plane_add(size=1); pp = bpy.context.object; pp.scale = (wdt + 0.007, 0.016, 1); pp.data.materials.append(LBLP)
+    pp.rotation_mode = 'QUATERNION'; pp.rotation_quaternion = crot; pp.location = top + crot @ Vector((0.004 + wdt / 2 - 0.0005, 0, 0))
+    if obj: obj.location = (X15 + x, y, z0 + obj.dimensions.z / 2 + 0.001)
+AMBER = flat('mini_amber', lin(0x9a5a1c), 0.25, **{'Transmission Weight': 0.4, 'Emission Color': (1.0, 0.6, 0.25, 1), 'Emission Strength': 0.4})
+WCAP = flat('mini_cap', lin(0xe8e4dc), 0.5); PARC = flat('mini_parcel', lin(0xcfc2a2), 0.8); STR_ = flat('mini_string', lin(0x8a7a60), 0.9)
+PLAS = flat('mini_plastic', lin(0xd8dde0), 0.3, **{'Transmission Weight': 0.3}); RIBM = flat('mini_ribbon', lin(0x1c3576), 0.4, **{'Emission Color': (0.2, 0.35, 0.9, 1), 'Emission Strength': 0.6})
+def mini_bottle(x, y, r, h, body, cap, lie=True, rz=0.0, neck=False):
+    z0 = zat(x, y); parts = []
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r, depth=h); parts.append(bpy.context.object); parts[-1].data.materials.append(body)
+    if neck:
+        bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=r, radius2=r * 0.4, depth=h * 0.25, location=(0, 0, h * 0.62)); parts.append(bpy.context.object); parts[-1].data.materials.append(body)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r * (0.45 if neck else 1.08), depth=h * 0.22, location=(0, 0, h * (0.82 if neck else 0.6))); parts.append(bpy.context.object); parts[-1].data.materials.append(cap)
+    for o in parts: o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); o = bpy.context.object
+    o.rotation_euler = ((math.radians(90) if lie else 0), 0, rz); o.location = (X15 + x, y, z0 + (r if lie else h / 2) + 0.0005)
+    for p_ in o.data.polygons: p_.use_smooth = True
     return o
-item('primitive_cylinder_add', (-0.06, 0.07, 0.003), (0.004, 0.004, 0.009), (math.radians(90), 0, 0.4))
-item('primitive_cube_add', (0.05, 0.08, 0.004), (0.016, 0.011, 0.005), (0, 0, -0.3), 0.02)
-item('primitive_cylinder_add', (0.085, 0.06, 0.004), (0.005, 0.005, 0.016), (math.radians(90), 0, 1.2))
-item('primitive_cylinder_add', (0.1, 0.09, 0.004), (0.005, 0.005, 0.016), (math.radians(90), 0, -0.4))
-item('primitive_cube_add', (-0.075, -0.02, 0.002), (0.012, 0.0015, 0.0008), (0, 0, 0.7))
-for i, (mx, my) in enumerate(((-0.05, 0.0), (0.02, 0.07), (0.03, -0.03), (-0.09, 0.05), (0.11, 0.02))):
-    bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.005, depth=0.007, location=(X15 + mx, my, zat(mx, my) + 0.0035)); bpy.context.object.data.materials.append(WHITE)
-# schematic trees: thin dark spires at the back
-TREE = flat('tree_schem', lin(0x3a4048), 0.8)
-for i in range(22):
-    tx, ty = random.uniform(-0.32, 0.32), random.uniform(-0.22, -0.1)
-    if random.random() < 0.5: tx, ty = random.uniform(0.18, 0.32), random.uniform(-0.2, 0.2)
-    hgt = random.uniform(0.035, 0.06)
-    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.008, depth=hgt, location=(X15 + tx, ty, zat(tx, ty) + hgt / 2)); bpy.context.object.data.materials.append(TREE)
-cams['s15'] = camera('s15', (X15 - 0.1, 0.5, 0.62), (X15 + 0.0, 0.0, 0.05), 45, (X15, 0.03, 0.06), 9)
-lamp('k15', (X15 - 0.4, 0.1, 0.9), (X15, 0, 0.05), 7, 0.6, (0.8, 0.88, 1.0)); lamp('r15', (X15 + 0.5, -0.5, 0.3), (X15, 0, 0.05), 6, 0.4, (0.7, 0.8, 1.0))
+marker15(-0.075, 0.075, 'EMPTY BOTTLE OF SLEEPING PILLS'); mini_bottle(-0.075, 0.075, 0.0032, 0.0085, AMBER, WCAP, True, 0.4)
+marker15(0.045, 0.085, 'PACKED LUNCH', 0.014, 0.075)
+bpy.ops.mesh.primitive_cube_add(size=1); pc = bpy.context.object; pc.scale = (0.011, 0.007, 0.004); pc.rotation_euler = (0, 0, -0.3); pc.location = (X15 + 0.045, 0.085, zat(0.045, 0.085) + 0.0021); pc.data.materials.append(PARC)
+bvp = pc.modifiers.new('b', 'BEVEL'); bvp.width = 0.0012; bvp.segments = 3
+for ax in (0, 1):
+    bpy.ops.mesh.primitive_torus_add(major_radius=1, minor_radius=0.04, major_segments=48, minor_segments=6); st = bpy.context.object
+    st.scale = ((0.0058, 0.0042, 0.0022) if ax == 0 else (0.0038, 0.0062, 0.0022)); st.rotation_euler = (math.radians(90), 0, -0.3 + ax * math.radians(90))
+    st.location = pc.location; st.data.materials.append(STR_)
+marker15(0.1, 0.055, 'TWO PLASTIC BOTTLES', 0.015, 0.045)
+mini_bottle(0.096, 0.052, 0.0028, 0.011, PLAS, WCAP, True, 1.2, True); mini_bottle(0.106, 0.06, 0.0028, 0.011, PLAS, WCAP, True, 0.5, True)
+marker15(-0.06, -0.04, 'BLUE RIBBON', 0.01, 0.065)
+cv = bpy.data.curves.new('rib15', 'CURVE'); cv.dimensions = '3D'; sp = cv.splines.new('BEZIER'); sp.bezier_points.add(3)
+z_r = zat(-0.06, -0.04) + 0.0008
+for k_, (dx, dy) in enumerate(((-0.009, -0.003), (-0.003, 0.003), (0.003, -0.002), (0.009, 0.003))):
+    bp = sp.bezier_points[k_]; bp.co = (X15 - 0.06 + dx, -0.04 + dy, z_r); bp.handle_left_type = bp.handle_right_type = 'AUTO'
+cv.extrude = 0.0011; rb = bpy.data.objects.new('rib15', cv); sc.collection.objects.link(rb); rb.data.materials.append(RIBM)
+marker15(-0.02, 0.03, 'BURNED BODY', 0.034, 0.09)
+lamp('k15', (X15 - 0.35, 0.25, 0.7), (X15, 0, 0.05), 9, 0.5, (0.72, 0.82, 1.0)); lamp('r15', (X15 + 0.45, -0.45, 0.25), (X15, 0, 0.05), 5, 0.4, (0.6, 0.72, 1.0))
+
 # ---- 19: police ten-print card, every box only a blank grey smudge; ink slab, roller, magnifier ----
 X19 = 3.0
 CARD = paper('tenprint', 0xe4dcc6, 0.35); card((X19, 0), 0.21, 0.13, math.radians(-6), CARD, 0.0006)
@@ -345,49 +423,68 @@ def body_relief(o, amp, folds=()):
         v.co.z = z * min(1.0, (dist / 0.025) ** 0.6)
     me_.update()
 
-# ---- 20a: brown chunky-knit sweater, flat-lay; through the neck opening, the back neck where the label was cut away ----
+def garment(glb, part, cx, cy, rz, sat=0.35, tint=None, lining=None, flat_=0.05, name='garm'):
+    """take a real MakeHuman garment off a character, lay it flat on the slate (front up), soft folds; returns (obj, back-neck point)"""
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/{glb}.glb'); new_ = [o for o in bpy.data.objects if o not in before]
+    src = next(o for o in new_ if o.type == 'MESH' and part in o.name)
+    dg = bpy.context.evaluated_depsgraph_get(); me_ = bpy.data.meshes.new_from_object(src.evaluated_get(dg)); me_.transform(src.matrix_world)
+    mats = list(src.data.materials)
+    for o in new_: bpy.data.objects.remove(o)
+    o_ = bpy.data.objects.new(name, me_); sc.collection.objects.link(o_)
+    vs = me_.vertices; c = Vector([(min(v.co[i] for v in vs) + max(v.co[i] for v in vs)) / 2 for i in range(3)])
+    me_.transform(Matrix.Translation(-c))
+    zt = max(v.co.z for v in vs); neck = [v.co.copy() for v in vs if abs(v.co.x) < 0.03 and v.co.y > 0 and v.co.z > zt - 0.08]
+    nk = max(neck, key=lambda q: q.z) if neck else Vector((0, 0.05, zt))
+    M = Matrix.Rotation(rz, 4, 'Z') @ Matrix.Rotation(math.radians(-90), 4, 'X') @ Matrix.Scale(flat_, 4, (0, 1, 0))
+    me_.transform(M); nk = M @ nk
+    zmin = min(v.co.z for v in vs); me_.transform(Matrix.Translation(Vector((cx, cy, -zmin + 0.002)))); nk = nk + Vector((cx, cy, -zmin + 0.002))
+    for f_ in me_.polygons: f_.use_smooth = True
+    ss = o_.modifiers.new('s', 'SUBSURF'); ss.levels = ss.render_levels = 2
+    t1 = bpy.data.textures.new(name + 'f', 'CLOUDS'); t1.noise_scale = 0.09; d1 = o_.modifiers.new('folds', 'DISPLACE'); d1.texture = t1; d1.strength = 0.012; d1.direction = 'Z'
+    t2 = bpy.data.textures.new(name + 'w', 'CLOUDS'); t2.noise_scale = 0.025; d2 = o_.modifiers.new('wrinkles', 'DISPLACE'); d2.texture = t2; d2.strength = 0.003; d2.direction = 'Z'
+    so = o_.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.003
+    for m in mats:
+        if not m: continue
+        nt = m.node_tree; b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+        lk = next((l for l in nt.links if l.to_socket == b.inputs['Base Color']), None)
+        if lk:
+            hs = nt.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = sat
+            nt.links.new(lk.from_socket, hs.inputs['Color']); last = hs.outputs['Color']
+            if tint:
+                mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1
+                nt.links.new(last, mx.inputs[6]); mx.inputs[7].default_value = (*lin(tint), 1); last = mx.outputs[2]
+            nt.links.new(last, b.inputs['Base Color'])
+        b.inputs['Roughness'].default_value = 0.92
+        if lining:
+            out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'); lb = nt.nodes.new('ShaderNodeBsdfPrincipled')
+            lb.inputs['Base Color'].default_value = (*lin(lining), 1); lb.inputs['Roughness'].default_value = 0.45; lb.inputs['Sheen Weight'].default_value = 0.3
+            geo = nt.nodes.new('ShaderNodeNewGeometry'); mxs = nt.nodes.new('ShaderNodeMixShader')
+            nt.links.new(geo.outputs['Backfacing'], mxs.inputs[0]); nt.links.new(b.outputs[0], mxs.inputs[1]); nt.links.new(lb.outputs[0], mxs.inputs[2]); nt.links.new(mxs.outputs[0], out.inputs['Surface'])
+        o_.data.materials.append(m)
+    return o_, nk
+def label_ghost(nk, w, h, m_, down=0.03, name='ghost'):
+    """paler rectangle + snipped threads just below the back neckline, seated on the garment surface"""
+    bpy.context.view_layer.update(); dg_ = bpy.context.evaluated_depsgraph_get()
+    p_ = Vector((nk.x, nk.y - down, 0.3)); hit, hp, hn, *_ = sc.ray_cast(dg_, p_, Vector((0, 0, -1)))
+    z = hp.z if hit else nk.z
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(nk.x, nk.y - down, z + 0.0012)); g_ = bpy.context.object; g_.scale = (w, h, 1); g_.data.materials.append(m_)
+    for sx_ in (-w / 2, w / 2):
+        for k in range(6):
+            bpy.ops.mesh.primitive_cylinder_add(radius=0.00028, depth=random.uniform(0.002, 0.005), location=(nk.x + sx_ + random.uniform(-0.0012, 0.0012), nk.y - down + random.uniform(-h / 2, h / 2), z + 0.0018))
+            t_ = bpy.context.object; t_.rotation_euler = (random.uniform(-1.2, 1.2), math.radians(random.uniform(40, 85)), random.uniform(0, 3)); t_.data.materials.append(THR)
+    return Vector((nk.x, nk.y - down, z))
+
+# ---- 20a: the fisherman's sweater (real knit garment), laid flat, recoloured dark brown; label cut from the back neck ----
 X20 = 1.0
-KNIT = knit_mat('knit_brown', 0x35241a, scale=20.0); RIBK = knit_mat('rib_brown', 0x30201a, rib=True, scale=1.6)
-KNITIN = knit_mat('knit_inside', 0x2a1c14, scale=20.0)
-SW_POLY = [(-0.25, -0.42), (-0.25, 0.02), (-0.47, -0.2), (-0.53, -0.14), (-0.27, 0.19), (-0.21, 0.235), (-0.085, 0.255),
-           (0.085, 0.255), (0.21, 0.235), (0.27, 0.19), (0.53, -0.14), (0.47, -0.2), (0.25, 0.02), (0.25, -0.42)]
-NECK = (0.0, 0.19, 0.082, 0.062)
-# back layer (seen through the neck opening), slightly lower
-bk = outline_mesh('sweater_back', SW_POLY, X20, 0.0, 0.006); bk.location.z = 0.004; planar_uv(bk, 1.0); bk.data.materials.append(KNITIN)
-# front layer with the neck hole
-sw = outline_mesh('sweater_front', SW_POLY, X20, 0.0, 0.004, holes=[NECK]); planar_uv(sw, 1.0)
-body_relief(sw, 0.006, folds=((1.0, -0.6, 0.12, 0.018, 0.009), (0.3, 1.0, 0.25, 0.02, 0.006), (-1.0, -0.2, 0.33, 0.015, 0.007)))
-sw.location.z = 0.012; so_ = sw.modifiers.new('t', 'SOLIDIFY'); so_.thickness = 0.008; so_.offset = -1
-cs_ = sw.modifiers.new('cs', 'SUBSURF'); cs_.levels = cs_.render_levels = 1; sw.data.materials.append(KNIT)
-# ribbed crew-neck band around the opening (front half sits on the front, back half on the back layer)
-bmc = bmesh.new(); uvl_ = bmc.loops.layers.uv.new(); ring_in, ring_out = [], []
-for i in range(96):
-    t = 2 * math.pi * i / 96; back = math.sin(t) > 0
-    zb = 0.013 if back else 0.021
-    ring_in.append(bmc.verts.new((X20 + NECK[0] + (NECK[2] - 0.004) * math.cos(t), NECK[1] + (NECK[3] - 0.004) * math.sin(t), zb)))
-    ring_out.append(bmc.verts.new((X20 + NECK[0] + (NECK[2] + 0.022) * math.cos(t), NECK[1] + (NECK[3] + 0.022) * math.sin(t), zb + 0.001)))
-for i in range(96):
-    j = (i + 1) % 96; f_ = bmc.faces.new((ring_in[i], ring_in[j], ring_out[j], ring_out[i]))
-    for lp, (uu, vv) in zip(f_.loops, ((i / 96 * 9, 0), ((i + 1) / 96 * 9, 0), ((i + 1) / 96 * 9, 0.26), (i / 96 * 9, 0.26))): lp[uvl_].uv = (uu, vv)
-mec = bpy.data.meshes.new('collar'); bmc.to_mesh(mec); bmc.free(); rib = bpy.data.objects.new('collar', mec); sc.collection.objects.link(rib)
-for f_ in rib.data.polygons: f_.use_smooth = True
-so2 = rib.modifiers.new('t', 'SOLIDIFY'); so2.thickness = 0.006; so2.offset = 1; bvr = rib.modifiers.new('bv', 'BEVEL'); bvr.width = 0.002; bvr.segments = 2
-rib.data.materials.append(RIBK)
-# where the label was: a less-faded rectangle on the inside back, a needle-hole line, and snipped thread ends
-GHK = knit_mat('knit_unfaded', 0x5a4030, scale=20.0)
-gy = NECK[1] + NECK[3] - 0.03
-bpy.ops.mesh.primitive_plane_add(size=1, location=(X20, gy, 0.03)); g_ = bpy.context.object; g_.scale = (0.05, 0.02, 1); bpy.ops.object.transform_apply(scale=True)
-planar_uv(g_, 1.0); g_.location.x += 0; g_.data.materials.append(GHK); wrap(g_, bk, 0.0007)
 THR.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*lin(0xcfc4ae), 1)
-for sx_ in (-0.025, 0.025):
-    for k in range(6):
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.00028, depth=random.uniform(0.002, 0.005), location=(X20 + sx_ + random.uniform(-0.0015, 0.0015), gy + random.uniform(-0.009, 0.009), 0.0062))
-        t_ = bpy.context.object; t_.rotation_euler = (random.uniform(-1.2, 1.2), math.radians(random.uniform(40, 85)), random.uniform(0, 3)); t_.data.materials.append(THR)
+sw, nk20 = garment('father', 'sweater', X20, 0.0, 0.0, sat=0.12, tint=0x3b2a1f, name='sweater')
+GH20 = flat('knit_unfaded', lin(0x2a1c14), 0.95, **{'Sheen Weight': 0.15})
+gp20 = label_ghost(nk20, 0.045, 0.02, GH20, 0.028)
 grit(X20, 0.0, 0.45, 0.4, 500, 'grit20a')
-evtag(X20 + 0.2, -0.22, 0.022, math.radians(-12), 'BEVIS NR. 20', 'genser - merke fjernet')
-cams['s20a'] = camera('s20a', (X20 + 0.05, NECK[1] - 0.2, 0.3), (X20, NECK[1] + 0.01, 0.006), 55, (X20, gy, 0.008), 6.3)
-lamp('k20a', (X20 - 0.3, NECK[1] + 0.25, 0.45), (X20, NECK[1], 0.0), 14, 0.25, (1.0, 0.82, 0.6)); lamp('f20a', (X20 + 0.4, -0.2, 0.25), (X20, NECK[1], 0), 2.5, 0.6, (0.7, 0.8, 1.0))
-lamp('in20a', (X20, NECK[1] - 0.05, 0.22), (X20, gy, 0.005), 4, 0.08, (1.0, 0.85, 0.65))
+evtag(X20 + 0.24, -0.2, 0.004, math.radians(-12), 'BEVIS NR. 20', 'genser - merke fjernet')
+cams['s20a'] = camera('s20a', (X20 + 0.06, gp20.y - 0.3, 0.36), (X20, gp20.y - 0.04, 0.0), 45, tuple(gp20), 7.1)
+lamp('k20a', (X20 - 0.35, gp20.y + 0.25, 0.5), (X20, gp20.y, 0.0), 14, 0.3, (1.0, 0.82, 0.6)); lamp('f20a', (X20 + 0.45, -0.25, 0.25), (X20, 0, 0), 2.5, 0.6, (0.7, 0.8, 1.0))
+lamp('in20a', (X20, gp20.y - 0.08, 0.25), tuple(gp20), 0.8, 0.08, (1.0, 0.85, 0.65))
 
 # ---- 20b: her boot lying on its side; looking into the shaft: a paler patch where the maker's label was cut out ----
 X20b = -0.6
@@ -413,6 +510,9 @@ try:
     if not bt.data.uv_layers:
         bt.data.uv_layers.new()
     sl_ = bt.modifiers.new('t', 'SOLIDIFY'); sl_.thickness = 0.0025; sl_.offset = -1
+    bt2 = bt.copy(); bt2.data = bt.data.copy(); sc.collection.objects.link(bt2)
+    bt2.data.transform(Matrix.Translation(Vector((X20b - 0.135, 0.02, 0))) @ Matrix.Rotation(math.radians(8), 4, 'Z') @ Matrix.Scale(-1, 4, (1, 0, 0)) @ Matrix.Translation(Vector((-X20b, 0, 0))))
+    bmf = bmesh.new(); bmf.from_mesh(bt2.data); bmesh.ops.reverse_faces(bmf, faces=bmf.faces[:]); bmf.to_mesh(bt2.data); bmf.free(); bt2.data.update()
     tops = [bt.data.vertices[i].co.copy() for i in top_idx]
     oc = sum(tops, Vector()) / len(tops); zt = max(v.z for v in tops)
     ys = [v.co.y for v in bt.data.vertices]; heel_back = 1 if abs(max(ys) - oc.y) < abs(min(ys) - oc.y) else -1   # side of the shaft the heel is on
@@ -430,7 +530,7 @@ try:
             off = (ps.matrix_world.to_3x3() @ Vector(((-0.014 if k < 5 else 0.014), random.uniform(-0.008, 0.008), 0)))
             bpy.ops.mesh.primitive_cylinder_add(radius=0.00025, depth=random.uniform(0.0015, 0.004), location=hp + off + nrm * 0.004)
             t_ = bpy.context.object; t_.rotation_euler = (random.uniform(-1, 1), random.uniform(-1, 1), random.uniform(0, 3)); t_.data.materials.append(THR)
-        cams['s20b'] = camera('s20b', tuple(cam_loc), (oc.x, oc.y, zt * 0.6), 40, tuple(hp), 9)
+        cams['s20b'] = camera('s20b', tuple(cam_loc + Vector((0.02, -0.08, 0.04))), (oc.x - 0.065, oc.y, zt * 0.55), 35, tuple(hp), 9)
         lamp('in20b', (oc.x, oc.y - heel_back * 0.06, zt + 0.1), tuple(hp), 3, 0.04, (1.0, 0.86, 0.66))
     else:
         cams['s20b'] = camera('s20b', tuple(cam_loc), (oc.x, oc.y, zt * 0.6), 40, tuple(oc), 9)
@@ -441,38 +541,15 @@ grit(X20b, 0, 0.35, 0.25, 300, 'grit20b')
 evtag(X20b + 0.02, -0.13, 0.0008, math.radians(6), 'BEVIS NR. 21', 'sko - merke fjernet')
 lamp('k20b', (X20b - 0.25, 0.25, 0.5), (X20b, 0, 0.05), 12, 0.25, (1.0, 0.82, 0.6)); lamp('f20b', (X20b + 0.5, -0.3, 0.25), (X20b, 0, 0.05), 2.5, 0.5, (0.7, 0.8, 1.0))
 
-# ---- 20c: coat turned open: herringbone wool facing, satin lining, inside welt pocket; label ghost and snipped stitches above it ----
+# ---- 20c: her coat (real garment), laid flat, satin lining inside; the label cut from the inside back neck ----
 X20c = -2.2
-WOOLC = pbr('coat_wool', T_WOOL, 6, lin(0x3a322c), 1.8)
-LIN = pbr('lining_satin', T_SATIN, 5, lin(0x4a3a2e), 1.3); lbsdf = LIN.node_tree.nodes['Principled BSDF']; lbsdf.inputs['Anisotropic'].default_value = 0.3; lbsdf.inputs['Sheen Weight'].default_value = 0.15
-LINU = pbr('lining_unfaded', T_SATIN, 5, lin(0x5c4836), 1.3)
-CP = [(-0.2, -0.22), (0.24, -0.22), (0.24, 0.2), (-0.2, 0.2)]
-cw = outline_mesh('coat_wool', [(-0.24, -0.25), (0.28, -0.25), (0.28, 0.23), (-0.24, 0.23)], X20c, 0.0, 0.006); planar_uv(cw, 1.0)
-body_relief(cw, 0.004, folds=((1.0, 0.1, 0.2, 0.02, 0.006),)); cw.data.materials.append(WOOLC)
-sw_ = cw.modifiers.new('t', 'SOLIDIFY'); sw_.thickness = 0.006
-lc = outline_mesh('coat_lining', [(-0.15, -0.25), (0.28, -0.25), (0.28, 0.23), (-0.15, 0.23)], X20c, 0.0, 0.004); planar_uv(lc, 1.0)
-body_relief(lc, 0.005, folds=((1.0, 0.25, -0.02, 0.012, 0.007), (0.2, 1.0, 0.12, 0.015, 0.005), (1.0, -0.4, -0.18, 0.01, 0.004)))
-lc.location.z = 0.008; lc.data.materials.append(LIN); sl2 = lc.modifiers.new('t', 'SOLIDIFY'); sl2.thickness = 0.0015
-# welt pocket: two satin-piped lips with a dark slit between them
-WELT = pbr('welt_piping', T_SATIN, 8, lin(0x3e2e22), 1.2)
-for dy_ in (0.0035, -0.0035):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.0035, depth=0.13, location=(X20c + 0.04, -0.04 + dy_, 0.03)); wl = bpy.context.object
-    wl.rotation_euler = (0, math.radians(90), 0); wl.data.materials.append(WELT); bpy.ops.object.transform_apply(rotation=True)
-    sk = wl.modifiers.new('sw', 'SHRINKWRAP'); sk.target = lc; sk.wrap_method = 'PROJECT'; sk.use_project_z = True; sk.use_negative_direction = True; sk.offset = 0.0035
-bpy.ops.mesh.primitive_plane_add(size=1, location=(X20c + 0.04, -0.04, 0.03)); sl_ = bpy.context.object; sl_.scale = (0.128, 0.0016, 1); bpy.ops.object.transform_apply(scale=True)
-sl_.data.materials.append(flat('slit', (0.004, 0.003, 0.003), 0.9)); wrap(sl_, lc, 0.0045, 4)
-# label ghost + needle holes + snipped threads
-bpy.ops.mesh.primitive_plane_add(size=1, location=(X20c + 0.04, 0.02, 0.04)); gc = bpy.context.object; gc.scale = (0.055, 0.024, 1); bpy.ops.object.transform_apply(scale=True)
-planar_uv(gc, 1.0); gc.data.materials.append(LINU); wrap(gc, lc, 0.0004)
-for sx_ in (-0.0275, 0.0275):
-    for k in range(7):
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.00028, depth=random.uniform(0.002, 0.005), location=(X20c + 0.04 + sx_ + random.uniform(-0.001, 0.001), 0.02 + random.uniform(-0.011, 0.011), 0.0)); t_ = bpy.context.object
-        t_.rotation_euler = (random.uniform(-1.2, 1.2), math.radians(random.uniform(40, 85)), random.uniform(0, 3)); t_.data.materials.append(THR)
-        t_.location.z = 0.008 + 0.0065
-grit(X20c, 0, 0.35, 0.3, 300, 'grit20c')
-evtag(X20c + 0.17, -0.17, 0.016, math.radians(-8), 'BEVIS NR. 22', 'kåpe - merke fjernet')
-cams['s20c'] = camera('s20c', (X20c + 0.1, -0.27, 0.3), (X20c + 0.03, -0.01, 0.01), 50, (X20c + 0.04, 0.0, 0.012), 8)
-lamp('k20c', (X20c - 0.3, 0.25, 0.45), (X20c, 0, 0.01), 11, 0.22, (1.0, 0.82, 0.6)); lamp('f20c', (X20c + 0.4, -0.25, 0.2), (X20c, 0, 0.01), 2.5, 0.6, (0.7, 0.8, 1.0))
+cw, nk20c = garment('woman', 'coat', X20c, 0.0, 0.0, sat=0.3, tint=0x3d3833, lining=0x5a4434, name='coat')
+GH20c = flat('coat_unfaded', lin(0x221e1b), 0.9, **{'Sheen Weight': 0.2})
+gp20c = label_ghost(nk20c, 0.05, 0.022, GH20c, 0.03)
+grit(X20c, 0, 0.4, 0.35, 300, 'grit20c')
+evtag(X20c + 0.25, -0.22, 0.004, math.radians(-8), 'BEVIS NR. 22', 'kåpe - merke fjernet')
+cams['s20c'] = camera('s20c', (X20c + 0.07, gp20c.y - 0.3, 0.36), (X20c, gp20c.y - 0.05, 0.0), 45, tuple(gp20c), 7.1)
+lamp('k20c', (X20c - 0.35, gp20c.y + 0.25, 0.5), (X20c, gp20c.y, 0.0), 13, 0.3, (1.0, 0.82, 0.6)); lamp('f20c', (X20c + 0.45, -0.25, 0.2), (X20c, 0, 0.01), 2.5, 0.6, (0.7, 0.8, 1.0))
 
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
 cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8

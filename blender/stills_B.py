@@ -476,18 +476,34 @@ def crouch(arm, depth=1.0):
     gx, gy = arm.location.x, arm.location.y
     arm.location.z -= (low - H(gx, gy)) - 0.08; bpy.context.view_layer.update()
 CHILD.update({'foot_l': 'ball_l', 'foot_r': 'ball_r'})
+def kneel(arm, down='r', hat=False):
+    """genuflect: one knee on the ground, the other foot planted in front taking the weight, forearm on the raised knee"""
+    up = 'l' if down == 'r' else 'r'; su = 1 if up == 'l' else -1; sd_ = -su
+    aim(arm, f'thigh_{up}', cdir(arm, su * 0.18, 1.0, -0.05))          # front thigh roughly level
+    aim(arm, f'calf_{up}', cdir(arm, su * 0.02, 0.08, -1.0))            # front shin vertical, foot flat
+    aim(arm, f'foot_{up}', cdir(arm, su * 0.05, 1.0, -0.12))
+    aim(arm, f'thigh_{down}', cdir(arm, sd_ * 0.1, 0.18, -1.0))         # back thigh straight down to the knee
+    aim(arm, f'calf_{down}', cdir(arm, sd_ * 0.03, -1.0, -0.08))        # back shin along the ground
+    aim(arm, f'foot_{down}', cdir(arm, 0, -0.35, -1.0))                 # toes tucked under
+    aim(arm, 'spine_01', cdir(arm, 0, 0.22, 1.0)); aim(arm, 'spine_03', cdir(arm, 0, 0.32, 1.0)); aim(arm, 'neck_01', cdir(arm, 0, 0.75, 0.6))
+    # forearm resting across the raised knee, hand hanging over it
+    aim(arm, f'upperarm_{up}', cdir(arm, su * 0.1, 0.45, -0.88)); aim(arm, f'lowerarm_{up}', cdir(arm, -su * 0.35, 0.93, -0.05)); aim(arm, f'hand_{up}', cdir(arm, -su * 0.1, 0.45, -1.0))
+    # other arm: hand resting on the back thigh (or holding the hat low)
+    aim(arm, f'upperarm_{down}', cdir(arm, sd_ * 0.12, 0.12, -1.0)); aim(arm, f'lowerarm_{down}', cdir(arm, -sd_ * 0.05, 0.75, -0.65)); aim(arm, f'hand_{down}', cdir(arm, 0, 0.3, -1.0))
+    bpy.context.view_layer.update()
+    mw = arm.matrix_world; pb_ = arm.pose.bones
+    low = min((mw @ pb_[f'calf_{down}'].head).z, (mw @ pb_[f'foot_{up}'].head).z - 0.06, (mw @ pb_[f'ball_{down}'].head).z)
+    arm.location.z -= (low - GZ(arm.location.x, arm.location.y)) - 0.05; bpy.context.view_layer.update()
 
 # ---- police at the scene ----
 fa_objs = []
 DET = (SITE[0] + 1.15, SITE[1] - 1.05)            # crouched at the edge of the burn
 ground_clear([SITE, DET, (SITE[0] + 3.5, SITE[1] - 2.2), (SITE[0] - 2.6, SITE[1] + 1.4)], 1.6)
 det, _ = import_cast('detective', DET, SITE, False)
-crouch(det)
-for s_, sx in (('l', 1), ('r', -1)):
-    aim(det, f'upperarm_{s_}', cdir(det, sx * 0.12, 0.45, -0.88)); aim(det, f'lowerarm_{s_}', cdir(det, -sx * 0.18, 0.97, -0.12)); aim(det, f'hand_{s_}', cdir(det, -sx * 0.05, 0.35, -1.0))
+kneel(det, 'r')
 copa, _ = import_cast('cop_a', (SITE[0] + 3.5, SITE[1] - 2.2), SITE, True); arms_down(copa, 'l', 0.1, 0.13, 0.3); arms_down(copa, 'r', 0.1, 0.13, 0.3)
 copb, _ = import_cast('cop_b', (SITE[0] - 2.6, SITE[1] + 1.4), (SITE[0] + 0.5, SITE[1] - 0.6), True)
-crouch(copb, 0.7)                                  # placing a marker
+kneel(copb, 'l')                                   # kneeling to place a marker
 turn(copa, 'neck_01', Vector((0, 0, 1)), math.radians(12))
 
 # ---- numbered evidence tent markers (white card, black numerals) ----
@@ -677,10 +693,14 @@ c21 = (blk.location.x - 2.6, blk.location.y - 3.6, H(blk.location.x - 2.6, blk.l
 cams['s21a'] = camera('s21a', c21, (blk.location.x, blk.location.y, blk.location.z + 0.5), 28, (blk.location.x, blk.location.y, blk.location.z + 0.5), 5.6)
 # 21b wide: the valley in fog, high and pulled back
 cams['s21b'] = camera('s21b', (SITE[0] + 6, SITE[1] - 10, sz + 3.2), (SITE[0] - 1, SITE[1] + 4, sz + 1.0), 24, (SITE[0], SITE[1], sz), 11)
+# pose check cameras (not part of the film): side and front of the kneeling detective
+sdx = Vector((-fw.y, fw.x, 0))
+cams['chk_det_side'] = camera('chk_det_side', (DET[0] + sdx.x * 3.6, DET[1] + sdx.y * 3.6, GZ(*DET) + 0.8), (DET[0], DET[1], GZ(*DET) + 0.6), 35, (DET[0], DET[1], GZ(*DET) + 0.5), 8)
+cams['chk_det_front'] = camera('chk_det_front', (DET[0] + fw.x * 3.6, DET[1] + fw.y * 3.6, GZ(*DET) + 0.8), (DET[0], DET[1], GZ(*DET) + 0.6), 35, (DET[0], DET[1], GZ(*DET) + 0.5), 8)
 # per-shot visibility: people only in 13a-14b; markers only in 13a/13b/14a; items/ribbon everywhere (small)
 PEOPLE = [o for o in bpy.data.objects if o.parent in (det, copa, copb)] + [det, copa, copb]
 MARKOBJ = [o for o in bpy.data.objects if o.name.startswith(('mk', 'nt'))] + [o for o in bpy.data.objects if o.parent in mks]
-VIS = {'s13a': (True, True), 's13b': (True, True), 's14a': (True, True), 's14b': (True, True),
+VIS = {'chk_det_side': (True, False), 'chk_det_front': (True, False), 's13a': (True, True), 's13b': (True, True), 's14a': (True, True), 's14b': (True, True),
        's16a': (False, False), 's16b': (False, False), 's17': (False, False), 's18': (False, True), 's21a': (False, False), 's21b': (False, False)}
 
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
@@ -704,7 +724,7 @@ sc.view_settings.exposure = 0.15
 
 sc.view_settings.exposure = 0.0
 if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
-ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else list(cams)
+ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else [k for k in cams if not k.startswith('chk_')]
 for k in ONLY:
     ppl, mkv = VIS.get(k, (True, True))
     for o in PEOPLE: o.hide_render = not ppl
