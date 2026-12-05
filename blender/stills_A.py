@@ -181,7 +181,8 @@ gc.hide_render = True
 vg = ter.vertex_groups.new(name='near')
 for v in ter.data.vertices:
     wv = ter.matrix_world @ v.co; d = math.hypot(wv.x - FAM[0] + 3, wv.y - FAM[1] - 4)
-    vg.add([v.index], max(0.0, 1 - d / 34) ** 0.8 * 0.8, 'REPLACE')
+    burn = math.hypot(wv.x - SITE[0], wv.y - SITE[1]) < 2.1
+    vg.add([v.index], 0.0 if burn else max(0.0, 1 - d / 34) ** 0.8 * 0.8, 'REPLACE')
 ng = bpy.data.node_groups.new('scatter', 'GeometryNodeTree')
 ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
 N = ng.nodes; L = ng.links
@@ -420,7 +421,7 @@ an.links.new(atc.outputs['Object'], agr.inputs[0]); an.links.new(atc.outputs['Ob
 an.links.new(anz.outputs[0], amx.inputs[0]); an.links.new(agr.outputs[0], amx.inputs[2])
 ar = an.nodes.new('ShaderNodeValToRGB'); ar.color_ramp.elements[0].position = 0.45; ar.color_ramp.elements[0].color = (0, 0, 0, 0)
 ar.color_ramp.elements[1].position = 0.75; ar.color_ramp.elements[1].color = (1, 1, 1, 1); an.links.new(amx.outputs[0], ar.inputs[0])
-acol = an.nodes.new('ShaderNodeValToRGB'); acol.color_ramp.elements[0].color = (0.01, 0.009, 0.008, 1); acol.color_ramp.elements[1].color = (0.16, 0.155, 0.15, 1)
+acol = an.nodes.new('ShaderNodeValToRGB'); acol.color_ramp.elements[0].color = (0.006, 0.005, 0.005, 1); acol.color_ramp.elements[1].color = (0.07, 0.068, 0.065, 1); acol.color_ramp.elements[1].position = 0.85
 an.links.new(anz.outputs[0], acol.inputs[0]); an.links.new(acol.outputs[0], ab.inputs['Base Color'])
 tr = an.nodes.new('ShaderNodeBsdfTransparent'); msh = an.nodes.new('ShaderNodeMixShader')
 an.links.new(ar.outputs[0], msh.inputs[0]); an.links.new(tr.outputs[0], msh.inputs[1]); an.links.new(ab.outputs[0], msh.inputs[2])
@@ -431,11 +432,13 @@ for v in disc.data.vertices:
     w_ = disc.matrix_world @ v.co; v.co.z = H(w_.x, w_.y) + 0.012
 disc.data.materials.append(ASH)
 # ash flecks lifted by the wind (for the macro)
-FLK = mat('fleck', (0.2, 0.19, 0.18), 1.0)
-for i in range(220):
-    a_, r_ = random.uniform(0, 6.283), random.uniform(0, 1.6); x, y = SITE[0] + 0.7 + math.cos(a_) * r_ * 0.5, SITE[1] - 0.5 + math.sin(a_) * r_ * 0.5
-    bpy.ops.mesh.primitive_plane_add(size=random.uniform(0.004, 0.014), location=(x, y, H(x, y) + random.uniform(0.02, 0.35)))
-    f = bpy.context.object; f.rotation_euler = [random.uniform(0, 6.283) for _ in range(3)]; f.data.materials.append(FLK)
+FLK = mat('fleck', (0.11, 0.105, 0.1), 1.0)
+for i in range(160):
+    a_, r_ = random.uniform(0, 6.283), random.uniform(0, 0.8); x, y = SITE[0] + 0.7 + math.cos(a_) * r_, SITE[1] - 0.5 + math.sin(a_) * r_
+    up = random.random() < 0.18
+    bpy.ops.mesh.primitive_circle_add(vertices=random.randint(3, 5), radius=random.uniform(0.0015, 0.005), fill_type='NGON', location=(x, y, H(x, y) + (random.uniform(0.03, 0.25) if up else random.uniform(0.004, 0.012))))
+    f = bpy.context.object; f.rotation_euler = [random.uniform(0, 6.283) for _ in range(3)] if up else (random.uniform(-0.3, 0.3), random.uniform(-0.3, 0.3), random.uniform(0, 6.283))
+    f.data.materials.append(FLK)
 # a near boulder that hides most of the shape from the trail
 blk = place(rock_src[0], SITE[0] + 2.9, SITE[1] - 3.0, 2.3, 0.2)
 
