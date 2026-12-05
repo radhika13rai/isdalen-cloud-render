@@ -234,18 +234,18 @@ def outline_mesh(name, poly, cx, cy, step=0.004, holes=()):
 #      a white mannequin where she lay, each item marked by a glowing ring, a pin and a label ----
 X15 = 6.0
 FONT_S = bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf', f'{CACHE}/fonts/Inter.ttf'))
-TERR = bpy.data.materials.new('terrain_schem'); TERR.use_nodes = True; tn = TERR.node_tree; tb = tn.nodes['Principled BSDF']
-tb.inputs['Base Color'].default_value = (*lin(0x1b2636), 1); tb.inputs['Roughness'].default_value = 0.85
-tg = tn.nodes.new('ShaderNodeNewGeometry'); tsp = tn.nodes.new('ShaderNodeSeparateXYZ'); tn.links.new(tg.outputs['Position'], tsp.inputs[0])
-tm1 = tn.nodes.new('ShaderNodeMath'); tm1.operation = 'MULTIPLY'; tm1.inputs[1].default_value = 220; tn.links.new(tsp.outputs['Z'], tm1.inputs[0])
-tfr = tn.nodes.new('ShaderNodeMath'); tfr.operation = 'FRACT'; tn.links.new(tm1.outputs[0], tfr.inputs[0])
-tlt = tn.nodes.new('ShaderNodeMath'); tlt.operation = 'LESS_THAN'; tlt.inputs[1].default_value = 0.05; tn.links.new(tfr.outputs[0], tlt.inputs[0])
-tb.inputs['Emission Color'].default_value = (0.45, 0.62, 0.85, 1); tem = tn.nodes.new('ShaderNodeMath'); tem.operation = 'MULTIPLY'; tem.inputs[1].default_value = 0.6
-tn.links.new(tlt.outputs[0], tem.inputs[0]); tn.links.new(tem.outputs[0], tb.inputs['Emission Strength'])
+# ground: moss, dry grass and dark earth mixed by noise (no contour lines: they read as water)
+TERR = bpy.data.materials.new('terrain_moss'); TERR.use_nodes = True; tn = TERR.node_tree; tb = tn.nodes['Principled BSDF']; tb.inputs['Roughness'].default_value = 0.95
+tnz = tn.nodes.new('ShaderNodeTexNoise'); tnz.inputs['Scale'].default_value = 60; tnz.inputs['Detail'].default_value = 8
+tcr = tn.nodes.new('ShaderNodeValToRGB'); tn.links.new(tnz.outputs['Fac'], tcr.inputs['Fac']); el = tcr.color_ramp.elements
+el[0].position = 0.35; el[0].color = (*lin(0x221f16), 1); el[1].position = 0.62; el[1].color = (*lin(0x5e5236), 1)
+e3 = el.new(0.48); e3.color = (*lin(0x333d20), 1)
+tn.links.new(tcr.outputs['Color'], tb.inputs['Base Color'])
+tbm = tn.nodes.new('ShaderNodeBump'); tbm.inputs['Strength'].default_value = 0.4; tn.links.new(tnz.outputs['Fac'], tbm.inputs['Height']); tn.links.new(tbm.outputs['Normal'], tb.inputs['Normal'])
 PLIN = flat('plinth', lin(0x0a0d12), 0.5); ROCKM = flat('rock_schem', lin(0x6c7a8c), 0.8); TREEM = flat('tree_schem', lin(0x34404f), 0.85)
 MANN = flat('mannequin', lin(0xe8e8e6), 0.55, **{'Subsurface Weight': 0.05})
 REDGLOW = flat('red_glow', lin(0x8a1810), 0.5, **{'Emission Color': (1.0, 0.08, 0.04, 1), 'Emission Strength': 7.0})
-RING = flat('red_ring', (0, 0, 0), 0.5, **{'Emission Color': (1.0, 0.12, 0.06, 1), 'Emission Strength': 5.0})
+RING = flat('red_ring', (0, 0, 0), 0.5, **{'Emission Color': (1.0, 0.12, 0.06, 1), 'Emission Strength': 10.0})
 PINM = flat('pin', (0, 0, 0), 0.5, **{'Emission Color': (0.9, 0.92, 0.95, 1), 'Emission Strength': 1.5})
 LBLP = flat('label_plate', lin(0x0b0f16), 0.6); LBLT = flat('label_text', (0, 0, 0), 0.5, **{'Emission Color': (0.95, 0.96, 0.98, 1), 'Emission Strength': 3.0})
 bpy.ops.mesh.primitive_cube_add(size=1, location=(X15, 0, 0.02)); pl = bpy.context.object; pl.scale = (0.72, 0.52, 0.04); pl.data.materials.append(PLIN)
@@ -254,7 +254,7 @@ NXT, NYT = 240, 170; tverts, tfaces = [], []
 for j in range(NYT + 1):
     for i in range(NXT + 1):
         x = -0.34 + 0.68 * i / NXT; y = -0.24 + 0.48 * j / NYT; edge = min(0.34 - abs(x), 0.24 - abs(y))
-        h = 0.025 * (noise.fractal(Vector((x * 6, y * 6, 0.4)), 1.0, 2.0, 5) * 0.5 + 0.5) + 0.16 * max(0, -y - 0.04) ** 1.15 + 0.07 * max(0, x - 0.14) + 0.006 * noise.noise(Vector((x * 60, y * 60, 2)))
+        h = 0.025 * (noise.fractal(Vector((x * 6, y * 6, 0.4)), 1.0, 2.0, 5) * 0.5 + 0.5) + 0.5 * max(0, -y - 0.04) ** 1.3 + 0.18 * max(0, x - 0.14) ** 1.1 + 0.006 * noise.noise(Vector((x * 60, y * 60, 2)))
         tverts.append((x, y, h * min(1.0, max(0.0, edge / 0.02))))
 for j in range(NYT):
     for i in range(NXT):
@@ -271,25 +271,41 @@ rock_src = ph_model('rock_moss_set_01') + ph_model('boulder_01')
 def place_model(src, x, y, size, m_, rz_=None, sink=0.25):
     o_ = src.copy(); sc.collection.objects.link(o_); o_.hide_render = False; o_.hide_viewport = False
     d_ = max(src.dimensions) or 1; o_.scale = (size / d_,) * 3; o_.rotation_euler = (0, 0, random.uniform(0, 6.28) if rz_ is None else rz_)
-    o_.data = src.data.copy(); o_.data.materials.clear(); o_.data.materials.append(m_); o_.parent = None; o_.location = (0, 0, 0)
+    o_.data = src.data.copy(); o_.parent = None
+    if m_: o_.data.materials.clear(); o_.data.materials.append(m_); o_.location = (0, 0, 0)
     bpy.context.view_layer.update(); zmin = min((o_.matrix_world @ Vector(c)).z for c in o_.bound_box) - o_.location.z
     o_.location = (X15 + x, y, zat(x, y) - zmin - size * sink * 0.3); return o_
-place_model(rock_src[-1], 0.075, -0.035, 0.07, ROCKM, 0.4)                      # the boulder she lay beside
+place_model(rock_src[-1], 0.075, -0.035, 0.07, None, 0.4)                      # the boulder she lay beside
 for i in range(26):
     rx, ry = random.uniform(-0.3, 0.3), random.uniform(-0.2, 0.2)
     if math.hypot(rx, ry) < 0.1: continue
-    place_model(random.choice(rock_src), rx, ry, random.uniform(0.012, 0.04), ROCKM)
+    place_model(random.choice(rock_src), rx, ry, random.uniform(0.012, 0.04), None)
 # firs (Poly Haven fir_tree_01) along the slope at the back and the right edge
 try:
     fir = ph_model('fir_tree_01', join=True)[0]
-    for i in range(30):
-        tx, ty = random.uniform(-0.32, 0.32), random.uniform(-0.22, -0.11)
-        if random.random() < 0.4: tx, ty = random.uniform(0.2, 0.32), random.uniform(-0.2, 0.2)
-        t_ = fir.copy(); sc.collection.objects.link(t_); t_.hide_render = False; t_.data = fir.data
-        if i == 0: fir.data.materials.clear(); fir.data.materials.append(TREEM)
-        hgt = random.uniform(0.05, 0.085); t_.scale = (hgt / fir.dimensions.z,) * 3; t_.rotation_euler = (0, 0, random.uniform(0, 6.28))
-        t_.location = (X15 + tx, ty, zat(tx, ty) - 0.001)
+    n_ = 0
+    while n_ < 260:
+        tx, ty = random.uniform(-0.33, 0.33), random.uniform(-0.23, 0.2)
+        dcl = math.hypot(tx + 0.005, (ty - 0.03) * 1.25)
+        if dcl < 0.15 or random.random() > min(1.0, (dcl - 0.15) / 0.06) * (1.0 if ty < 0.1 else 0.55): continue
+        if abs(tx) > 0.33 or abs(ty) > 0.23: continue
+        if ty > 0.1 and abs(tx) < 0.26: continue
+        t_ = fir.copy(); sc.collection.objects.link(t_); t_.hide_render = False; t_.data = fir.data; t_.parent = None
+        hgt = random.uniform(0.05, 0.11) * (1.15 if ty < -0.08 else 1.0); t_.scale = (hgt / fir.dimensions.z,) * 3; t_.rotation_euler = (random.uniform(-0.05, 0.05), random.uniform(-0.05, 0.05), random.uniform(0, 6.28))
+        t_.location = (X15 + tx, ty, zat(tx, ty) - 0.001); n_ += 1
 except Exception as e: log('fir', e)
+try:
+    raise RuntimeError('grass hair disabled')
+    psm = tr.modifiers.new('grass', 'PARTICLE_SYSTEM'); pss = psm.particle_system.settings
+    pss.type = 'HAIR'; pss.count = 60000; pss.hair_length = 0.0045; pss.use_advanced_hair = True; pss.child_type = 'NONE'
+    pss.factor_random = 0.6; pss.brownian_factor = 0.0005; pss.root_radius = 0.00025; pss.tip_radius = 0.0; pss.radius_scale = 1.0
+    GRASS = flat('grass15', lin(0x5a5a30), 0.9); tr.data.materials.append(GRASS); pss.material = len(tr.data.materials)
+    tr.modifiers.move(len(tr.modifiers) - 1, 0)
+except Exception as e: log('grass', e)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(X15, 0, 0.15)); fog = bpy.context.object; fog.scale = (0.7, 0.5, 0.28); fog.display_type = 'BOUNDS'
+FOGM = bpy.data.materials.new('mist15'); FOGM.use_nodes = True; fnt = FOGM.node_tree; fnt.nodes.remove(fnt.nodes['Principled BSDF'])
+pv = fnt.nodes.new('ShaderNodeVolumePrincipled'); pv.inputs['Density'].default_value = 1.6; pv.inputs['Color'].default_value = (0.85, 0.9, 0.95, 1)
+fog.hide_render = True
 # white mannequin lying on her back beside the boulder (woman rig, clothes removed)
 try:
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/woman.glb'); new_ = [o for o in bpy.data.objects if o not in before]
@@ -337,15 +353,15 @@ def mini_bottle(x, y, r, h, body, cap, lie=True, rz=0.0, neck=False):
     o.rotation_euler = ((math.radians(90) if lie else 0), 0, rz); o.location = (X15 + x, y, z0 + (r if lie else h / 2) + 0.0005)
     for p_ in o.data.polygons: p_.use_smooth = True
     return o
-marker15(-0.075, 0.075, 'EMPTY BOTTLE OF SLEEPING PILLS'); mini_bottle(-0.075, 0.075, 0.0048, 0.013, AMBER, WCAP, True, 0.4)
-marker15(0.045, 0.085, 'PACKED LUNCH', 0.014, 0.075)
+marker15(-0.075, 0.075, 'PILL BOTTLE (EMPTY)'); mini_bottle(-0.075, 0.075, 0.0048, 0.013, AMBER, WCAP, True, 0.4)
+marker15(0.045, 0.085, 'PACKED LUNCH', 0.014, 0.1)
 bpy.ops.mesh.primitive_cube_add(size=1); pc = bpy.context.object; pc.scale = (0.016, 0.010, 0.0055); pc.rotation_euler = (0, 0, -0.3); pc.location = (X15 + 0.045, 0.085, zat(0.045, 0.085) + 0.0029); pc.data.materials.append(PARC)
 bvp = pc.modifiers.new('b', 'BEVEL'); bvp.width = 0.0012; bvp.segments = 3
 for ax in (0, 1):
     bpy.ops.mesh.primitive_torus_add(major_radius=1, minor_radius=0.04, major_segments=48, minor_segments=6); st = bpy.context.object
     st.scale = ((0.0083, 0.0058, 0.003) if ax == 0 else (0.0053, 0.0088, 0.003)); st.rotation_euler = (math.radians(90), 0, -0.3 + ax * math.radians(90))
     st.location = pc.location; st.data.materials.append(STR_)
-marker15(0.1, 0.055, 'TWO PLASTIC BOTTLES', 0.015, 0.045)
+marker15(0.1, 0.055, 'TWO PLASTIC BOTTLES', 0.015, 0.03)
 mini_bottle(0.094, 0.05, 0.0042, 0.017, PLAS, WCAP, True, 1.2, True); mini_bottle(0.108, 0.062, 0.0042, 0.017, PLAS, WCAP, True, 0.5, True)
 marker15(-0.06, -0.04, 'BLUE RIBBON', 0.01, 0.065)
 cv = bpy.data.curves.new('rib15', 'CURVE'); cv.dimensions = '3D'; sp = cv.splines.new('BEZIER'); sp.bezier_points.add(3)
@@ -354,7 +370,7 @@ for k_, (dx, dy) in enumerate(((-0.014, -0.004), (-0.005, 0.004), (0.005, -0.003
     bp = sp.bezier_points[k_]; bp.co = (X15 - 0.06 + dx, -0.04 + dy, z_r); bp.handle_left_type = bp.handle_right_type = 'AUTO'
 cv.extrude = 0.0016; rb = bpy.data.objects.new('rib15', cv); sc.collection.objects.link(rb); rb.data.materials.append(RIBM)
 marker15(-0.02, 0.03, 'BURNED BODY', 0.034, 0.09)
-lamp('k15', (X15 - 0.35, 0.25, 0.7), (X15, 0, 0.05), 9, 0.5, (0.72, 0.82, 1.0)); lamp('r15', (X15 + 0.45, -0.45, 0.25), (X15, 0, 0.05), 5, 0.4, (0.6, 0.72, 1.0))
+lamp('k15', (X15 - 0.35, 0.25, 0.7), (X15, 0, 0.05), 22, 0.9, (0.92, 0.95, 1.0)); lamp('r15', (X15 + 0.45, -0.45, 0.3), (X15, 0, 0.05), 8, 0.6, (1.0, 0.92, 0.8))
 
 # ---- 19: police ten-print card, every box only a blank grey smudge; ink slab, roller, magnifier ----
 X19 = 3.0
