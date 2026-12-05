@@ -483,6 +483,8 @@ DET = (SITE[0] + 1.15, SITE[1] - 1.05)            # crouched at the edge of the 
 ground_clear([SITE, DET, (SITE[0] + 3.5, SITE[1] - 2.2), (SITE[0] - 2.6, SITE[1] + 1.4)], 1.6)
 det, _ = import_cast('detective', DET, SITE, False)
 crouch(det)
+for s_, sx in (('l', 1), ('r', -1)):
+    aim(det, f'upperarm_{s_}', cdir(det, sx * 0.12, 0.45, -0.88)); aim(det, f'lowerarm_{s_}', cdir(det, -sx * 0.18, 0.97, -0.12)); aim(det, f'hand_{s_}', cdir(det, -sx * 0.05, 0.35, -1.0))
 copa, _ = import_cast('cop_a', (SITE[0] + 3.5, SITE[1] - 2.2), SITE, True); arms_down(copa, 'l', 0.1, 0.13, 0.3); arms_down(copa, 'r', 0.1, 0.13, 0.3)
 copb, _ = import_cast('cop_b', (SITE[0] - 2.6, SITE[1] + 1.4), (SITE[0] + 0.5, SITE[1] - 0.6), True)
 crouch(copb, 0.7)                                  # placing a marker
@@ -521,60 +523,100 @@ bpy.context.view_layer.update(); dg_ = bpy.context.evaluated_depsgraph_get()
 def surf(x, y):
     hit, loc_, *_ = sc.ray_cast(dg_, Vector((x, y, 50)), Vector((0, 0, -1)))
     return max(loc_.z if hit else GZ(x, y), GZ(x, y)) + 0.004
-cu = bpy.data.curves.new('rib', 'CURVE'); cu.dimensions = '3D'; sp = cu.splines.new('POLY')
-path_ = [(-0.075 + i * 0.02, 0.018 * math.sin(i * 0.7) - 0.003 * i) for i in range(14)]
-sp.points.add(len(path_) - 1)
-for pt_, (x, y) in zip(sp.points, path_): pt_.co = (RB[0] + x, RB[1] + y, surf(RB[0] + x, RB[1] + y), 1)
+RBLUE = bpy.data.materials.new('ribbon_satin'); RBLUE.use_nodes = True; rbn = RBLUE.node_tree.nodes['Principled BSDF']
+rbn.inputs['Base Color'].default_value = (*lin(0x1c3576), 1); rbn.inputs['Roughness'].default_value = 0.22
+rbn.inputs['Anisotropic'].default_value = 0.85; rbn.inputs['Sheen Weight'].default_value = 0.35; rbn.inputs['Coat Weight'].default_value = 0.0
+RCHAR = mat('ribbon_char', (0.01, 0.008, 0.007), 0.95); RBRN = mat('ribbon_scorch', lin(0x3e2a1c), 0.85)
+# path: across the rock top, then over the near edge and down into the heather; tilt adds twists
+pts_, tilts_ = [], []
+for i in range(40):
+    t = i / 39.0
+    x = -0.10 + 0.24 * t + 0.02 * math.sin(t * 9.0)
+    y = 0.03 * math.sin(t * 5.5 + 0.6) - 0.10 * max(0.0, t - 0.55) ** 1.3
+    pts_.append((RB[0] + x, RB[1] + y)); tilts_.append(1.4 * math.sin(t * 7.0) + (2.6 if 0.3 < t < 0.42 else 0))
+cu = bpy.data.curves.new('rib', 'CURVE'); cu.dimensions = '3D'; sp = cu.splines.new('NURBS'); sp.points.add(len(pts_) - 1); sp.use_endpoint_u = True; sp.order_u = 4
+for i, (pt_, (x, y)) in enumerate(zip(sp.points, pts_)):
+    lift = 0.006 + (0.012 if 0.3 < i / 39 < 0.42 else 0)          # a soft loop where it twists
+    pt_.co = (x, y, surf(x, y) + lift, 1); pt_.tilt = tilts_[i]
 rz = surf(RB[0], RB[1])
 prof = bpy.data.curves.new('rib_prof', 'CURVE'); ps_ = prof.splines.new('POLY'); ps_.points.add(1)
-ps_.points[0].co = (-0.0065, 0, 0, 1); ps_.points[1].co = (0.0065, 0, 0, 1)
+ps_.points[0].co = (-0.0055, 0, 0, 1); ps_.points[1].co = (0.0055, 0, 0, 1)
 profo = bpy.data.objects.new('rib_prof', prof); sc.collection.objects.link(profo); profo.hide_render = True
-cu.bevel_mode = 'OBJECT'; cu.bevel_object = profo; cu.use_fill_caps = False; cu.twist_mode = 'Z_UP'   # flat ribbon lying on the surface
-rob = bpy.data.objects.new('ribbon', cu); sc.collection.objects.link(rob); rob.data.materials.append(RIB)
+cu.bevel_mode = 'OBJECT'; cu.bevel_object = profo; cu.use_fill_caps = False; cu.twist_mode = 'MINIMUM'; cu.resolution_u = 6
+rob = bpy.data.objects.new('ribbon', cu); sc.collection.objects.link(rob)
 bpy.context.view_layer.objects.active = rob; bpy.ops.object.select_all(action='DESELECT'); rob.select_set(True); bpy.ops.object.convert(target='MESH')
-sol = rob.modifiers.new('s', 'SOLIDIFY'); sol.thickness = 0.0008
-# singed end coloured on the geometry: charred tip, brown scorch, then the blue ribbon
-RBLUE = mat('ribbon_blue', lin(0x23407a), 0.32); RBLUE.node_tree.nodes['Principled BSDF'].inputs['Sheen Weight'].default_value = 0.6
-RCHAR = mat('ribbon_char', (0.012, 0.01, 0.009), 0.9); RBRN = mat('ribbon_scorch', lin(0x4a3424), 0.8)
-rob.data.materials.clear()
 for m_ in (RBLUE, RBRN, RCHAR): rob.data.materials.append(m_)
-x0_ = RB[0] - 0.075
+# burnt start: charred, brown scorch line, and a ragged, shrunken tip
+x0_ = pts_[0][0]; y0_ = pts_[0][1]
+for v in rob.data.vertices:
+    w_ = rob.matrix_world @ v.co; d_ = math.hypot(w_.x - x0_, w_.y - y0_)
+    if d_ < 0.02: v.co.z -= 0.0015 * (1 - d_ / 0.02); v.co.x += 0.0015 * math.sin(v.index * 3.1) * (1 - d_ / 0.02)
 for f_ in rob.data.polygons:
-    cxw = (rob.matrix_world @ f_.center).x - x0_ + 0.004 * math.sin(f_.center.y * 900)
-    f_.material_index = 2 if cxw < 0.022 else (1 if cxw < 0.034 else 0)
-ws = rob.modifiers.new('w', 'SUBSURF'); ws.levels = ws.render_levels = 2
-rob.location.z += 0.0
+    w_ = rob.matrix_world @ f_.center; d_ = math.hypot(w_.x - x0_, w_.y - y0_) + 0.004 * math.sin(f_.center.y * 1500 + f_.center.x * 700)
+    f_.material_index = 2 if d_ < 0.022 else (1 if d_ < 0.034 else 0)
+    f_.use_smooth = True
+sol = rob.modifiers.new('s', 'SOLIDIFY'); sol.thickness = 0.0005
+ws = rob.modifiers.new('w', 'SUBSURF'); ws.levels = ws.render_levels = 1
 
 # ---- 18: items in the heather, each with an evidence tag ----
 IT = (SITE[0] + 2.4, SITE[1] + 1.6); ground_clear([IT], 1.2)
 GLS = bpy.data.materials.new('amber_glass'); GLS.use_nodes = True; gl = GLS.node_tree.nodes['Principled BSDF']
-gl.inputs['Base Color'].default_value = (*lin(0x5a3010), 1); gl.inputs['Transmission Weight'].default_value = 1.0; gl.inputs['Roughness'].default_value = 0.08; gl.inputs['IOR'].default_value = 1.5
+gl.inputs['Base Color'].default_value = (*lin(0xc07a28), 1); gl.inputs['Transmission Weight'].default_value = 1.0; gl.inputs['Roughness'].default_value = 0.08; gl.inputs['IOR'].default_value = 1.5
 CAP = mat('cap', (0.75, 0.74, 0.7), 0.4); PLS = mat('plastic_milky', (0.72, 0.72, 0.68), 0.35); PAP = mat('greaseproof', (0.7, 0.62, 0.48), 0.8)
 TAG = mat('tag_card', (0.72, 0.66, 0.52), 0.85); STR = mat('string', (0.55, 0.48, 0.38), 0.9)
 def on_ground(o, x, y, lift): o.location = (x, y, GZ(x, y) + lift)
 def tag(n, x, y, rot):
-    bpy.ops.mesh.primitive_plane_add(size=1); t_ = bpy.context.object; t_.scale = (0.06, 0.03, 1); on_ground(t_, x, y, 0.012); t_.rotation_euler = (0.06, -0.04, rot)
+    bpy.ops.mesh.primitive_plane_add(size=1); t_ = bpy.context.object; t_.scale = (0.085, 0.042, 1); on_ground(t_, x, y, 0.006); t_.rotation_euler = (0.06, -0.04, rot)
     t_.data.materials.append(TAG)
-    cu_ = bpy.data.curves.new(f'tg{n}', 'FONT'); cu_.body = f'BEVIS {n}'; cu_.size = 0.011; cu_.align_x = 'CENTER'; cu_.align_y = 'CENTER'
+    cu_ = bpy.data.curves.new(f'tg{n}', 'FONT'); cu_.body = f'BEVIS {n}'; cu_.size = 0.016; cu_.align_x = 'CENTER'; cu_.align_y = 'CENTER'
     tt = bpy.data.objects.new(f'tgt{n}', cu_); sc.collection.objects.link(tt); tt.data.materials.append(MKI); tt.parent = t_; tt.location = (0, 0, 0.0008)
     return t_
-# pill bottle on its side, empty
-bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.017, depth=0.06); pb_ = bpy.context.object; pb_.rotation_euler = (math.radians(90), 0, 0.5); on_ground(pb_, IT[0] - 0.25, IT[1], 0.017); pb_.data.materials.append(GLS)
-bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.0185, depth=0.014); cp_ = bpy.context.object; cp_.rotation_euler = (math.radians(90), 0, 0.5)
-cp_.location = pb_.location + Vector((math.sin(0.5) * 0.037, -math.cos(0.5) * 0.037, 0)); cp_.data.materials.append(CAP)
-# packed lunch: greaseproof-paper parcel tied with string
-bpy.ops.mesh.primitive_cube_add(size=1); lu = bpy.context.object; lu.scale = (0.13, 0.09, 0.04); on_ground(lu, IT[0] + 0.05, IT[1] + 0.12, 0.02); lu.rotation_euler = (0.03, 0.02, -0.3)
-bv = lu.modifiers.new('b', 'BEVEL'); bv.width = 0.01; bv.segments = 3; lt = bpy.data.textures.new('crinkle', 'CLOUDS'); lt.noise_scale = 0.02
-sbs = lu.modifiers.new('s', 'SUBSURF'); sbs.subdivision_type = 'SIMPLE'; sbs.levels = sbs.render_levels = 4; ld = lu.modifiers.new('d', 'DISPLACE'); ld.texture = lt; ld.strength = 0.004
-lu.data.materials.append(PAP)
-bpy.ops.mesh.primitive_torus_add(major_radius=0.07, minor_radius=0.0012, location=lu.location); tw = bpy.context.object; tw.rotation_euler = (math.radians(90), 0, -0.3); tw.scale = (1.0, 0.33, 1.0); tw.data.materials.append(STR)
-# two plastic bottles, one lying, one half sunk in the heather
-for i, (dx, dy, rz_) in enumerate(((0.32, -0.08, 1.2), (0.42, 0.18, -0.4))):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.03, depth=0.16); b_ = bpy.context.object; b_.rotation_euler = (math.radians(88), 0, rz_)
-    on_ground(b_, IT[0] + dx, IT[1] + dy, 0.026); b_.data.materials.append(PLS)
-    bb = b_.modifiers.new('b', 'BEVEL'); bb.width = 0.012; bb.segments = 4
-    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.012, depth=0.025); nk = bpy.context.object; nk.rotation_euler = b_.rotation_euler
-    nk.location = b_.location + Vector((math.sin(rz_) * 0.09, -math.cos(rz_) * 0.09, 0)); nk.data.materials.append(PLS)
+def lathe(name, prof, m_, segs=48):
+    # prof: [(r, z), ...] bottom to top; revolve about local Z
+    bm_ = bmesh.new(); vs = [bm_.verts.new((r_, 0, z_)) for r_, z_ in prof]
+    for i in range(len(vs) - 1): bm_.edges.new((vs[i], vs[i + 1]))
+    bmesh.ops.spin(bm_, geom=bm_.verts[:] + bm_.edges[:], angle=2 * math.pi, steps=segs, axis=(0, 0, 1), cent=(0, 0, 0))
+    bmesh.ops.remove_doubles(bm_, verts=bm_.verts[:], dist=1e-5)
+    me_ = bpy.data.meshes.new(name); bm_.to_mesh(me_); bm_.free(); o_ = bpy.data.objects.new(name, me_); sc.collection.objects.link(o_)
+    for f_ in me_.polygons: f_.use_smooth = True
+    o_.data.materials.append(m_); so_ = o_.modifiers.new('t', 'SOLIDIFY'); so_.thickness = 0.0012; return o_
+def lay(o_, x, y, rz_, r_):
+    o_.rotation_euler = (math.radians(90), 0, rz_); o_.location = (x, y, GZ(x, y) + r_ * 0.92)
+# thin the grass around the items so they read (heather stays around the edges)
+for v in ter.data.vertices:
+    wv = ter.matrix_world @ v.co; d_ = math.hypot(wv.x - IT[0] - 0.1, wv.y - IT[1] - 0.05)
+    if d_ < 0.9:
+        try: w0 = vg.weight(v.index)
+        except RuntimeError: w0 = 0
+        vg.add([v.index], w0 * (0.08 + 0.92 * (d_ / 0.9) ** 3), 'REPLACE')
+# empty amber pill bottle on its side, white cap beside it, paper label
+LBL = mat('pill_label', (0.8, 0.77, 0.68), 0.7)
+pb_ = lathe('pill_bottle', [(0.0, 0.0), (0.015, 0.0), (0.0172, 0.002), (0.0172, 0.046), (0.015, 0.051), (0.0115, 0.053), (0.0115, 0.061), (0.0105, 0.061)], GLS)
+lay(pb_, IT[0] - 0.25, IT[1] + 0.02, 0.6, 0.0172)
+lb_ = lathe('pill_label', [(0.01745, 0.012), (0.01745, 0.038)], LBL); lb_.modifiers['t'].thickness = 0.0002; lay(lb_, IT[0] - 0.25, IT[1] + 0.02, 0.6, 0.0172)
+cp_ = lathe('pill_cap', [(0.0, 0.0145), (0.0128, 0.0145), (0.0135, 0.013), (0.0135, 0.0), (0.0122, 0.0)], CAP); lay(cp_, IT[0] - 0.33, IT[1] - 0.06, 2.2, 0.0135)
+# packed lunch: greaseproof paper, folded and crinkled, tied with string
+PAP2 = bpy.data.materials.new('greaseproof2'); PAP2.use_nodes = True; pp = PAP2.node_tree.nodes['Principled BSDF']
+pp.inputs['Base Color'].default_value = (*lin(0xcdbb96), 1); pp.inputs['Roughness'].default_value = 0.45; pp.inputs['Transmission Weight'].default_value = 0.25
+pp.inputs['Subsurface Weight'].default_value = 0.2
+bpy.ops.mesh.primitive_cube_add(size=1); lu = bpy.context.object; lu.scale = (0.14, 0.095, 0.045); bpy.ops.object.transform_apply(scale=True)
+on_ground(lu, IT[0] + 0.05, IT[1] + 0.14, 0.022); lu.rotation_euler = (0.04, 0.03, -0.3)
+bv = lu.modifiers.new('b', 'BEVEL'); bv.width = 0.008; bv.segments = 3
+sbs = lu.modifiers.new('s', 'SUBSURF'); sbs.subdivision_type = 'SIMPLE'; sbs.levels = sbs.render_levels = 5
+for nm_, sc_, st_ in (('cr1', 0.025, 0.004), ('cr2', 0.006, 0.0012)):
+    t_ = bpy.data.textures.new(nm_, 'VORONOI'); t_.noise_scale = sc_; d_ = lu.modifiers.new(nm_, 'DISPLACE'); d_.texture = t_; d_.strength = st_; d_.mid_level = 0.6
+lu.data.materials.append(PAP2)
+for k_, (rx_, rz2) in enumerate(((0.074, -0.3), (0.051, -0.3 + math.pi / 2))):
+    bpy.ops.mesh.primitive_torus_add(major_radius=1, minor_radius=0.015, major_segments=72, minor_segments=8, location=lu.location); tw = bpy.context.object
+    tw.scale = (rx_, 0.026, 0.08); tw.rotation_euler = (math.radians(90), 0, rz2); tw.data.materials.append(STR)
+# two milky plastic bottles with shoulders, necks and caps; one lying, one tipped against a tussock
+for i, (dx, dy, rz_) in enumerate(((0.33, -0.1, 1.2), (0.46, 0.2, -0.4))):
+    b_ = lathe(f'pbottle{i}', [(0.0, 0.0), (0.026, 0.0), (0.03, 0.006), (0.03, 0.12), (0.024, 0.142), (0.012, 0.158), (0.011, 0.172), (0.0, 0.172)], PLS)
+    lay(b_, IT[0] + dx, IT[1] + dy, rz_, 0.03)
+    c_ = lathe(f'pbcap{i}', [(0.0, 0.0), (0.0125, 0.0), (0.0125, 0.014), (0.0, 0.014)], mat(f'bcap{i}', lin(0x9a2a22) if i == 0 else lin(0xe6e2d8), 0.4))
+    c_.rotation_euler = b_.rotation_euler; c_.location = b_.location + Vector((math.sin(rz_) * 0.172, -math.cos(rz_) * 0.172, 0))
+PLS.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value = 0.55; PLS.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.28
+PLS.node_tree.nodes['Principled BSDF'].inputs['Subsurface Weight'].default_value = 0.3
 tags = [tag(n, IT[0] + dx, IT[1] + dy, r_) for n, dx, dy, r_ in ((11, -0.25, -0.08, 0.3), (12, 0.0, 0.0, -0.2), (13, 0.3, -0.18, 0.5), (14, 0.5, 0.06, -0.6))]
 
 # ---- 16b: footprints in wet moss climbing the slope into fog ----
@@ -602,12 +644,16 @@ m1 = Vector((MARKS[0][1], MARKS[0][2], H(MARKS[0][1], MARKS[0][2]) + 0.05))
 dB = (Vector((blk.location.x, blk.location.y, 0)) - Vector((m1.x, m1.y, 0))).normalized()
 dS = (Vector((SITE[0], SITE[1], 0)) - Vector((m1.x, m1.y, 0))).normalized()
 m1 = Vector((m1.x, m1.y, GZ(m1.x, m1.y) + 0.06))
-cx13, cy13 = m1.x - dS.x * 0.42 + dS.y * 0.12, m1.y - dS.y * 0.42 - dS.x * 0.12
-c13 = (cx13, cy13, GZ(cx13, cy13) + 0.16)
-lk13 = (m1.x + dS.x * 0.9, m1.y + dS.y * 0.9, GZ(m1.x + dS.x * 0.9, m1.y + dS.y * 0.9) + 0.12)
-cams['s13b'] = camera('s13b', c13, lk13, 40, tuple(m1), 2.2)
+sd13 = Vector((-dS.y, dS.x, 0))
+cx13, cy13 = m1.x - dS.x * 0.75 - sd13.x * 0.22, m1.y - dS.y * 0.75 - sd13.y * 0.22
+CLR13 = [o for o in scat.objects if o is not blk and any(math.hypot(o.location.x - x, o.location.y - y) < 0.9 for x, y in ((cx13, cy13), ((cx13 + m1.x) / 2, (cy13 + m1.y) / 2)))]   # hidden only for 13b
+c13 = (cx13, cy13, GZ(cx13, cy13) + 0.3)
+lk13 = (SITE[0] + sd13.x * 0.25, SITE[1] + sd13.y * 0.25, GZ(*SITE) + 0.25)
+cams['s13b'] = camera('s13b', c13, lk13, 35, (SITE[0], SITE[1], GZ(*SITE) + 0.1), 5.6)
 # 14a wide: the detective crouched at the boulder, officers behind
-c14a = (DET[0] - 1.2, DET[1] - 3.6); cams['s14a'] = camera('s14a', (c14a[0], c14a[1], H(*c14a) + 1.0), (DET[0] + 0.5, DET[1] + 0.4, H(*DET) + 0.45), 35, (DET[0], DET[1], H(*DET) + 0.5), 4.0)
+dd = Vector((DET[0] - SITE[0], DET[1] - SITE[1], 0)).normalized(); sdd = Vector((-dd.y, dd.x, 0))
+c14a = (SITE[0] - dd.x * 2.3 + sdd.x * 0.9, SITE[1] - dd.y * 2.3 + sdd.y * 0.9)
+cams['s14a'] = camera('s14a', (c14a[0], c14a[1], GZ(*c14a) + 0.85), (DET[0], DET[1], GZ(*DET) + 0.55), 40, (DET[0], DET[1], GZ(*DET) + 0.6), 4.5)
 # 14b push-in on his face as he studies the ground (low, three-quarter front)
 hd = det.matrix_world @ det.pose.bones['head'].head
 fw = Vector((SITE[0] - DET[0], SITE[1] - DET[1], 0)).normalized(); sd = Vector((-fw.y, fw.x, 0))
@@ -621,9 +667,9 @@ c16b = (FP0[0] - UPH.x * 1.0, FP0[1] - UPH.y * 1.0, GZ(FP0[0] - UPH.x * 1.0, FP0
 tgt = (FP0[0] + UPH.x * 4.5, FP0[1] + UPH.y * 4.5, GZ(FP0[0] + UPH.x * 4.5, FP0[1] + UPH.y * 4.5))
 cams['s16b'] = camera('s16b', c16b, tgt, 32, (FP0[0] + UPH.x * 2, FP0[1] + UPH.y * 2, H(FP0[0] + UPH.x * 2, FP0[1] + UPH.y * 2)), 4.0)
 # 17 macro: the ribbon on the rock
-cams['s17'] = camera('s17', (RB[0] + 0.1, RB[1] - 0.42, rz + 0.2), (RB[0] - 0.01, RB[1] - 0.01, rz - 0.01), 85, (RB[0], RB[1], rz), 4.0)
+cams['s17'] = camera('s17', (RB[0] - 0.02, RB[1] - 0.36, rz + 0.16), (RB[0] + 0.015, RB[1] - 0.02, rz - 0.01), 70, (RB[0] - 0.06, RB[1] + 0.01, rz), 3.2)
 # 18 items with tags, lateral dolly (still: low three-quarter)
-cams['s18'] = camera('s18', (IT[0] + 0.1, IT[1] - 1.0, H(IT[0], IT[1] - 1.0) + 0.42), (IT[0] + 0.08, IT[1] + 0.05, H(*IT)), 50, (IT[0] + 0.05, IT[1] + 0.05, H(*IT) + 0.03), 4.0)
+cams['s18'] = camera('s18', (IT[0] - 0.05, IT[1] - 0.95, GZ(IT[0], IT[1] - 0.95) + 0.62), (IT[0] + 0.1, IT[1] + 0.05, GZ(*IT)), 45, (IT[0] + 0.08, IT[1] + 0.02, GZ(*IT) + 0.03), 5.6)
 # 21a ground level: fog rolling over the empty boulder, markers gone
 c21 = (blk.location.x - 2.6, blk.location.y - 3.6, H(blk.location.x - 2.6, blk.location.y - 3.6) + 0.18)
 cams['s21a'] = camera('s21a', c21, (blk.location.x, blk.location.y, blk.location.z + 0.5), 28, (blk.location.x, blk.location.y, blk.location.z + 0.5), 5.6)
@@ -661,4 +707,5 @@ for k in ONLY:
     ppl, mkv = VIS.get(k, (True, True))
     for o in PEOPLE: o.hide_render = not ppl
     for o in MARKOBJ: o.hide_render = not mkv
+    for o in CLR13: o.hide_render = (k == 's13b')
     sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
