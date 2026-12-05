@@ -151,7 +151,7 @@ CAM = (3.6, -1.8)
 def far_from(x, y, pts, d): return all((x - a) ** 2 + (y - b) ** 2 > d * d for a, b in pts)
 rock_src = ph_model('rock_moss_set_01') + ph_model('rock_moss_set_02') + ph_model('boulder_01')
 tree_src = ph_model('fir_tree_01', join=True) + ph_model('pine_tree_01', join=True)
-grass_src = ph_model('grass_medium_01', join=True)
+grass_src = [g for g in ph_model('grass_medium_01', join=True) if re.search(r'_(large|mid|tall)_', g.name)]
 moss_src = ph_model('moss_01', join=True)
 scat = bpy.data.collections.new('scatter'); sc.collection.children.link(scat)
 def place(src, x, y, size, sink=0.2, tilt=0.15):
@@ -267,17 +267,27 @@ def tint_mat(m, col, lo=0.55, hi=1.0):
     mr.inputs['To Min'].default_value = lo; mr.inputs['To Max'].default_value = hi
     vs.inputs[0].default_value = col
     nt.links.new(src, bw.inputs[0]); nt.links.new(bw.outputs[0], mr.inputs['Value']); nt.links.new(mr.outputs[0], vs.inputs['Scale']); nt.links.new(vs.outputs[0], b.inputs['Base Color'])
-def skin_up(m, blue=False):
+def desat(m, sat=0.15, val=1.0):
+    b = pbsdf(m); src = base_src(m, b)
+    if not b or not src: return
+    nt = m.node_tree; hs = nt.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = sat; hs.inputs['Value'].default_value = val
+    nt.links.new(src, hs.inputs['Color']); nt.links.new(hs.outputs[0], b.inputs['Base Color'])
+def skin_up(m, blue=False, sat=1.0):
     b = pbsdf(m)
     if not b: return
     if blue: tint_mat(m, lin(0xa8c8ea), 0.62, 1.05)
+    elif sat != 1.0: desat(m, sat, 0.97)
     b.inputs['Roughness'].default_value = 0.5
     b.inputs['Subsurface Weight'].default_value = 0.15 if not blue else 0.08
     b.inputs['Subsurface Radius'].default_value = (1.0, 0.4, 0.25); b.inputs['Subsurface Scale'].default_value = 0.006
     b.inputs['Specular IOR Level'].default_value = 0.42
     try: b.inputs['Coat Weight'].default_value = 0.0
     except Exception: pass
-TINTS = {'sweater_fisherman': 0xb8ab92, 'turtle_neck': 0x3b3a3f, 'coat': 0x7a5a3e, 'elvs_disco_pencilskirt1': 0x4a3f38}
+TINTS = {'sweater_fisherman': (0xb8ab92, 0.5), 'turtle_neck': (0x3b3a3f, 0.5), 'coat': (0x7a5a3e, 0.5), 'elvs_disco_pencilskirt1': (0x4a3f38, 0.5),
+         'mens_trench_coat': (0x9a8264, 0.78), 'uniform_jacket': (0x262c3a, 0.45), 'uniform_pants': (0x262c3a, 0.45), 'uniform_cap': (0x262c3a, 0.45),
+         'ponytail': (0x2a1e18, 0.3), 'bob0': (0x2a1e18, 0.3)}
+DESAT = {'jacket_tie_pants': 0.12, 'knitted_hat': 0.6}
+SKIN_SAT = {'woman': 0.82}
 def import_cast(name, loc, face_to, blue=False):
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/{name}.glb')
     objs = [o for o in bpy.data.objects if o not in before]
@@ -292,13 +302,16 @@ def import_cast(name, loc, face_to, blue=False):
         for p in o.data.polygons: p.use_smooth = True
         if nm.endswith('body'):
             body = o
-            for m in o.data.materials: skin_up(m, blue)
+            for m in o.data.materials: skin_up(m, blue, SKIN_SAT.get(name, 1.0))
         elif 'boot' in nm or 'shoe' in nm or 'botas' in nm:
             o.data.materials.clear(); o.data.materials.append(SHOE)
         else:
-            for k, c in TINTS.items():
+            for k, (c, lo) in TINTS.items():
                 if key.startswith(k):
-                    for m in o.data.materials: tint_mat(m, lin(c), 0.5, 1.0)
+                    for m in o.data.materials: tint_mat(m, lin(c), lo, 1.0)
+            for k, sat in DESAT.items():
+                if key.startswith(k):
+                    for m in o.data.materials: desat(m, sat)
         log('mesh', o.name, [(m.name, bool(pbsdf(m) and base_src(m, pbsdf(m)))) for m in o.data.materials if m])
     tops = [o for o in objs if o.type == 'MESH' and any(k in o.name.lower() for k in ('sweater', 'lusekofta', 'jacket', 'coat', 'turtle'))]
     pants = [o for o in objs if o.type == 'MESH' and ('pants' in o.name.lower() and 'jacket' not in o.name.lower())]
@@ -307,6 +320,22 @@ def import_cast(name, loc, face_to, blue=False):
         for o in pants:
             bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
             bmesh.ops.delete(bm, geom=[v for v in bm.verts if (arm.matrix_world.inverted() @ (M @ v.co)).z > pz + 0.02], context='VERTS'); bm.to_mesh(o.data); bm.free()
+    bpy.context.view_layer.update()
+    meshes = [o for o in objs if o.type == 'MESH']
+    hats = [o for o in meshes if any(k in o.name.lower() for k in ('hat', 'cap', 'beanie'))]
+    hairs = [o for o in meshes if any(k in o.name.lower() for k in ('short0', 'ponytail', 'bob0', 'braid', 'long0'))]
+    if hats:
+        hz = min((h.matrix_world @ v.co).z for h in hats for v in h.data.vertices)
+        for o in hairs:
+            bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
+            dead = [v for v in bm.verts if (M @ v.co).z > hz + 0.012]
+            bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(o.data); bm.free(); log('hair trimmed', o.name, len(dead))
+    if any(k in o.name.lower() for o in meshes for k in ('trench', '.coat')):
+        for o in meshes:
+            amt = next((v for k, v in (('jacket_tie', 0.008), ('sweater', 0.006), ('turtle', 0.003)) if k in o.name.lower()), 0)
+            if amt:
+                d = o.modifiers.new('tuck', 'DISPLACE'); d.direction = 'NORMAL'; d.mid_level = 0.0; d.strength = -amt
+                log('tucked', o.name)
     arm.location = (loc[0], loc[1], H(*loc) - 0.01)
     dx, dy = face_to[0] - loc[0], face_to[1] - loc[1]; arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
     bpy.context.view_layer.update()

@@ -20,11 +20,11 @@ TS = importlib.import_module(PKG + '.services.targetservice').TargetService
 
 # age: 0 = 1 yr, 0.1875 = 11 yrs, 0.5 = 25 yrs, 1 = 90 yrs
 CHARS = {   # 1970 Norway: MakeHuman community clothes (CC0 / CC BY, see CREDITS.md); skin = real texture (blue extras are tinted in the scene)
-  'woman':  dict(macro=dict(gender=0.0, age=0.56, muscle=0.45, weight=0.45, height=0.42, proportions=0.65), clothes=['turtle_neck', 'elvs_disco_pencilskirt1', 'botastaconbajo', 'coat'],
-                 skin=['lightskinfemale_natural_makeup', 'middleage_caucasian_female', 'young_caucasian_female'], hair=['ponytail01', 'bob02'], brows='eyebrow011'),
-  'detective': dict(macro=dict(gender=1.0, age=0.68, muscle=0.55, weight=0.6, height=0.62, proportions=0.6), clothes=['jacket_tie_pants', 'mens_trench_coat_elv1', 'boots_ankle_male', 'm_trilby_hat'],
-                 skin=['middleage_caucasian_male', 'old_caucasian_male', 'young_caucasian_male'], hair=['short02', 'short04'], brows='eyebrow001'),
-  'father': dict(macro=dict(gender=1.0, age=0.62, muscle=0.58, weight=0.55, height=0.62, proportions=0.6), clothes=['sweater_fisherman', 'pants_wool', 'boots_ankle_male', 'knitted_hat_01'],
+  'woman':  dict(macro=dict(gender=0.0, age=0.64, muscle=0.45, weight=0.45, height=0.42, proportions=0.65), clothes=['turtle_neck', 'elvs_disco_pencilskirt1', 'botastaconbajo', 'coat'],
+                 skin=['middleage_caucasian_female', 'lightskinfemale_natural_makeup', 'young_caucasian_female'], hair=['ponytail01', 'bob02'], brows='eyebrow011'),
+  'detective': dict(macro=dict(gender=1.0, age=0.8, muscle=0.55, weight=0.6, height=0.62, proportions=0.6), clothes=['jacket_tie_pants', 'mens_trench_coat_elv1', 'boots_ankle_male', 'm_trilby_hat'],
+                 skin=['old_caucasian_male', 'middleage_caucasian_male'], hair=['short02', 'short04'], brows='eyebrow001'),
+  'father': dict(macro=dict(gender=1.0, age=0.74, muscle=0.58, weight=0.55, height=0.62, proportions=0.6), clothes=['sweater_fisherman', 'pants_wool', 'boots_ankle_male', 'knitted_hat_01'],
                  skin=['middleage_caucasian_male', 'young_caucasian_male'], hair=['short04', 'short02'], brows='eyebrow003'),
   'girl1':  dict(macro=dict(gender=0.0, age=0.215, muscle=0.5, weight=0.48, height=0.55, proportions=0.5), clothes=['f_lusekofta', 'pants_wool', 'boots_ankle', 'knitted_hat_01'],
                  skin=['young_caucasian_female'], hair=['braid01', 'ponytail01'], brows='eyebrow010'),
