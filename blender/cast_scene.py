@@ -330,11 +330,42 @@ def import_cast(name, loc, face_to, blue=False):
             bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
             dead = [v for v in bm.verts if (M @ v.co).z > hz + 0.012]
             bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(o.data); bm.free(); log('hair trimmed', o.name, len(dead))
+    # cull body skin that sits under clothing (ray along the skin normal hits a garment within 2.5 cm) -> nothing can poke through
+    skip = ('short0', 'ponytail', 'bob0', 'braid', 'long0', 'eyebrow', 'eyelash', 'eyes', 'high-poly', 'low-poly')
+    cloth = [o for o in meshes if o is not body and not any(k in o.name.lower() for k in skip)]
+    if body and cloth:
+        from mathutils.bvhtree import BVHTree
+        dg = bpy.context.evaluated_depsgraph_get(); trees = [BVHTree.FromObject(o, dg) for o in cloth]
+        Mi = [o.matrix_world.inverted() for o in cloth]; M = body.matrix_world; N3 = M.to_3x3()
+        bm = bmesh.new(); bm.from_mesh(body.data); bm.normal_update(); dead = []
+        for v in bm.verts:
+            pw = M @ v.co; nw = (N3 @ v.normal).normalized()
+            for t, mi in zip(trees, Mi):
+                po = mi @ (pw - nw * 0.002); no = (mi.to_3x3() @ nw).normalized()
+                if t.ray_cast(po, no, 0.025)[0] is not None: dead.append(v); break
+        bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(body.data); bm.free(); log('skin culled', name, len(dead))
+    # inner garments under the coat: same test, so shirts/sweaters can't show through the coat sleeves
+    outer = [o for o in cloth if any(k in o.name.lower() for k in ('trench', '.coat'))]
+    if outer:
+        from mathutils.bvhtree import BVHTree
+        dg = bpy.context.evaluated_depsgraph_get(); ot = [(BVHTree.FromObject(c, dg), c.matrix_world.inverted()) for c in outer]
+        for o in cloth:
+            if o in outer or any(k in o.name.lower() for k in ('hat', 'cap', 'beanie', 'boot', 'shoe', 'botas')): continue
+            M = o.matrix_world; N3 = M.to_3x3(); bm = bmesh.new(); bm.from_mesh(o.data); bm.normal_update(); dead = []
+            armg = {g.index for g in o.vertex_groups if re.match(r'(upperarm|lowerarm|hand)', g.name)}; dl = bm.verts.layers.deform.verify()
+            for v in bm.verts:
+                if sum(w for gi, w in v[dl].items() if gi in armg) > 0.5: dead.append(v); continue   # inner sleeve: always under the coat sleeve
+                pw = M @ v.co; nw = (N3 @ v.normal).normalized()
+                if any(t.ray_cast(mi @ (pw + nw * 0.001), (mi.to_3x3() @ -nw).normalized(), 0.012)[0] is not None for t, mi in ot): dead.append(v)   # sticks out through the coat
+            bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(o.data); bm.free(); log('layer culled', o.name, len(dead))
     if any(k in o.name.lower() for o in meshes for k in ('trench', '.coat')):
+        nz = (arm.matrix_world @ arm.data.bones['neck_01'].head_local).z - 0.05   # collar stays put; only the body of the layer tucks
         for o in meshes:
             amt = next((v for k, v in (('jacket_tie', 0.008), ('sweater', 0.006), ('turtle', 0.003)) if k in o.name.lower()), 0)
             if amt:
-                d = o.modifiers.new('tuck', 'DISPLACE'); d.direction = 'NORMAL'; d.mid_level = 0.0; d.strength = -amt
+                vg = o.vertex_groups.new(name='tuckzone'); Mo = o.matrix_world
+                vg.add([v.index for v in o.data.vertices if (Mo @ v.co).z < nz], 1.0, 'REPLACE')
+                d = o.modifiers.new('tuck', 'DISPLACE'); d.direction = 'NORMAL'; d.mid_level = 0.0; d.strength = -amt; d.vertex_group = 'tuckzone'
                 log('tucked', o.name)
     arm.location = (loc[0], loc[1], H(*loc) - 0.01)
     dx, dy = face_to[0] - loc[0], face_to[1] - loc[1]; arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
