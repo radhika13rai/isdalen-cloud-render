@@ -338,12 +338,28 @@ def import_cast(name, loc, face_to, blue=False):
     meshes = [o for o in objs if o.type == 'MESH']
     hats = [o for o in meshes if any(k in o.name.lower() for k in ('hat', 'cap', 'beanie'))]
     hairs = [o for o in meshes if any(k in o.name.lower() for k in ('short0', 'ponytail', 'bob0', 'braid', 'long0'))]
+    if hats and body is not None:
+        # seat peaked caps on the skull (they were sized over the hair volume and float once the hair is trimmed)
+        btop = max((body.matrix_world @ v.co).z for v in body.data.vertices)
+        for h in hats:
+            if 'cap' not in h.name.lower(): continue
+            hmin = min((h.matrix_world @ v.co).z for v in h.data.vertices)
+            d = hmin - (btop - 0.097)
+            if d > 0:
+                h.data.transform(Matrix.Translation(h.matrix_world.inverted().to_3x3() @ Vector((0, 0, -d)))); h.data.update(); log('cap seated', h.name, round(d, 3))
+        bpy.context.view_layer.update()
     if hats:
         hz = min((h.matrix_world @ v.co).z for h in hats for v in h.data.vertices)
+        if body is not None and any('cap' in h.name.lower() for h in hats):
+            bm = bmesh.new(); bm.from_mesh(body.data); M = body.matrix_world
+            dead = [v for v in bm.verts if (M @ v.co).z > hz + 0.05]
+            bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(body.data); bm.free(); log('scalp hidden under cap', len(dead))
         for o in hairs:
             bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
-            dead = [v for v in bm.verts if (M @ v.co).z > hz + 0.012]
+            dead = [v for v in bm.verts if (M @ v.co).z > hz + 0.035]
             bmesh.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(o.data); bm.free(); log('hair trimmed', o.name, len(dead))
+            if body is not None:
+                sw_ = o.modifiers.new('hug_scalp', 'SHRINKWRAP'); sw_.target = body; sw_.wrap_method = 'NEAREST_SURFACEPOINT'; sw_.offset = 0.0035; sw_.wrap_mode = 'OUTSIDE_SURFACE'
     # cull body skin that sits under clothing (ray along the skin normal hits a garment within 2.5 cm) -> nothing can poke through
     skip = ('short0', 'ponytail', 'bob0', 'braid', 'long0', 'eyebrow', 'eyelash', 'eyes', 'high-poly', 'low-poly')
     cloth = [o for o in meshes if o is not body and not any(k in o.name.lower() for k in skip)]
@@ -699,10 +715,13 @@ cams['s21b'] = camera('s21b', (SITE[0] + 6, SITE[1] - 10, sz + 3.2), (SITE[0] - 
 sdx = Vector((-fw.y, fw.x, 0))
 cams['chk_det_side'] = camera('chk_det_side', (DET[0] + sdx.x * 3.6, DET[1] + sdx.y * 3.6, GZ(*DET) + 0.8), (DET[0], DET[1], GZ(*DET) + 0.6), 35, (DET[0], DET[1], GZ(*DET) + 0.5), 8)
 cams['chk_det_front'] = camera('chk_det_front', (DET[0] + fw.x * 3.6, DET[1] + fw.y * 3.6, GZ(*DET) + 0.8), (DET[0], DET[1], GZ(*DET) + 0.6), 35, (DET[0], DET[1], GZ(*DET) + 0.5), 8)
+for nm_, a_ in (('chk_copa', copa), ('chk_copb', copb)):
+    hb_ = a_.matrix_world @ a_.pose.bones['head'].head; bk_ = a_.matrix_world.to_3x3() @ Vector((0, -1, 0))
+    cams[nm_] = camera(nm_, tuple(hb_ + Vector((bk_.x * 0.55 + 0.25, bk_.y * 0.55 + 0.25, 0.08))), tuple(hb_ + Vector((0, 0, 0.05))), 50, tuple(hb_), 5.6)
 # per-shot visibility: people only in 13a-14b; markers only in 13a/13b/14a; items/ribbon everywhere (small)
 PEOPLE = [o for o in bpy.data.objects if o.parent in (det, copa, copb)] + [det, copa, copb]
 MARKOBJ = [o for o in bpy.data.objects if o.name.startswith(('mk', 'nt'))] + [o for o in bpy.data.objects if o.parent in mks]
-VIS = {'chk_det_side': (True, False), 'chk_det_front': (True, False), 's13a': (True, True), 's13b': (True, True), 's14a': (True, True), 's14b': (True, True),
+VIS = {'chk_copa': (True, False), 'chk_copb': (True, False), 'chk_det_side': (True, False), 'chk_det_front': (True, False), 's13a': (True, True), 's13b': (True, True), 's14a': (True, True), 's14b': (True, True),
        's16a': (False, False), 's16b': (False, False), 's17': (False, False), 's18': (False, True), 's21a': (False, False), 's21b': (False, False)}
 
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False

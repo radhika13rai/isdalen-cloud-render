@@ -21,13 +21,25 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with: {path: cache, key: polyhaven-v1}
+      - uses: actions/cache@v4
+        id: blc
+        with: {path: bl, key: blender-4.5-linux-v1}
       - name: Blender 4.5 LTS
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           sudo swapoff -a || true; sudo fallocate -l 12G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 >/dev/null && sudo swapon /swapfile2
           sudo apt-get -qq update && sudo apt-get -qq install -y libxi6 libxkbcommon0 libsm6 libxrender1 libgl1 libxxf86vm1 libxfixes3 libegl1 ffmpeg >/dev/null
-          V=$(curl -s https://download.blender.org/release/Blender4.5/ | grep -oE 'blender-4\.5\.[0-9]+-linux-x64\.tar\.xz' | sort -V | tail -1)
-          for i in 1 2 3; do curl -sL https://download.blender.org/release/Blender4.5/$V -o bl.tar.xz && tar xJf bl.tar.xz && break; sleep 20; done; mv blender-4.5.*-linux-x64 bl
+          if [ ! -x bl/blender ]; then
+            sleep $((RANDOM % 60))
+            for i in $(seq 1 8); do
+              for M in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release https://ftp.halifax.rwth-aachen.de/blender/release; do
+                V=$(curl -s --max-time 60 $M/Blender4.5/ | grep -oE 'blender-4\.5\.[0-9]+-linux-x64\.tar\.xz' | sort -V | tail -1)
+                [ -n "$V" ] && curl -sL --max-time 600 $M/Blender4.5/$V -o bl.tar.xz && tar xJf bl.tar.xz && mv blender-4.5.*-linux-x64 bl && break 2
+                rm -rf bl.tar.xz blender-4.5.*-linux-x64
+              done; sleep $((30 + RANDOM % 60))
+            done
+          fi
+          ./bl/blender --version | head -1
       - name: Render frames
         env: {SHOTS: '${{ github.event.inputs.shot }}', ANIM: '1', FRAMES: '${{ matrix.frames }}', LITE: '${{ github.event.inputs.lite }}'}
         run: |
