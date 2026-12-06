@@ -370,7 +370,7 @@ for ax in (0, 1):
     bpy.ops.mesh.primitive_torus_add(major_radius=1, minor_radius=0.04, major_segments=48, minor_segments=6); st = bpy.context.object
     st.scale = ((0.0083, 0.0058, 0.003) if ax == 0 else (0.0053, 0.0088, 0.003)); st.rotation_euler = (math.radians(90), 0, -0.3 + ax * math.radians(90))
     st.location = pc.location; st.data.materials.append(STR_)
-marker15(0.1, 0.055, 'TWO PLASTIC BOTTLES', 0.015, 0.03)
+marker15(0.1, 0.055, 'TWO PLASTIC BOTTLES', 0.015, 0.03, left=True)
 mini_bottle(0.094, 0.05, 0.0042, 0.017, PLAS, WCAP, True, 1.2, True); mini_bottle(0.108, 0.062, 0.0042, 0.017, PLAS, WCAP, True, 0.5, True)
 marker15(-0.06, -0.04, 'BLUE RIBBON', 0.01, 0.09)
 cv = bpy.data.curves.new('rib15', 'CURVE'); cv.dimensions = '3D'; sp = cv.splines.new('BEZIER'); sp.bezier_points.add(3)
