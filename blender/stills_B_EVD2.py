@@ -372,7 +372,7 @@ for ax in (0, 1):
     st.location = pc.location; st.data.materials.append(STR_)
 marker15(0.1, 0.055, 'TWO PLASTIC BOTTLES', 0.015, 0.03)
 mini_bottle(0.094, 0.05, 0.0042, 0.017, PLAS, WCAP, True, 1.2, True); mini_bottle(0.108, 0.062, 0.0042, 0.017, PLAS, WCAP, True, 0.5, True)
-marker15(-0.06, -0.04, 'BLUE RIBBON', 0.01, 0.135)
+marker15(-0.06, -0.04, 'BLUE RIBBON', 0.01, 0.09)
 cv = bpy.data.curves.new('rib15', 'CURVE'); cv.dimensions = '3D'; sp = cv.splines.new('BEZIER'); sp.bezier_points.add(3)
 z_r = zat(-0.06, -0.04) + 0.0008
 for k_, (dx, dy) in enumerate(((-0.014, -0.004), (-0.005, 0.004), (0.005, -0.003), (0.014, 0.004))):
