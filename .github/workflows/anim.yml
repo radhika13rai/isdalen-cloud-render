@@ -1,0 +1,39 @@
+name: cycles-anim
+on:
+  workflow_dispatch:
+    inputs:
+      samples: {default: '32'}
+      script: {default: 'stills_B.py'}
+      shot: {default: 's14a'}
+      chunks: {default: '["1-10"]'}
+      lite: {default: ''}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        frames: ${{ fromJSON(github.event.inputs.chunks) }}
+    name: ${{ github.event.inputs.shot }} ${{ matrix.frames }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: {path: cache, key: polyhaven-v1}
+      - name: Blender 4.5 LTS
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo swapoff -a || true; sudo fallocate -l 12G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 >/dev/null && sudo swapon /swapfile2
+          sudo apt-get -qq update && sudo apt-get -qq install -y libxi6 libxkbcommon0 libsm6 libxrender1 libgl1 libxxf86vm1 libxfixes3 libegl1 ffmpeg >/dev/null
+          V=$(curl -s https://download.blender.org/release/Blender4.5/ | grep -oE 'blender-4\.5\.[0-9]+-linux-x64\.tar\.xz' | sort -V | tail -1)
+          for i in 1 2 3; do curl -sL https://download.blender.org/release/Blender4.5/$V -o bl.tar.xz && tar xJf bl.tar.xz && break; sleep 20; done; mv blender-4.5.*-linux-x64 bl
+      - name: Render frames
+        env: {SHOTS: '${{ github.event.inputs.shot }}', ANIM: '1', FRAMES: '${{ matrix.frames }}', LITE: '${{ github.event.inputs.lite }}'}
+        run: |
+          set -o pipefail
+          ./bl/blender -b -noaudio --python-exit-code 1 -P blender/${{ github.event.inputs.script }} -- "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/scene/chars" "$GITHUB_WORKSPACE/cache" ${{ github.event.inputs.samples }} 2>&1 | grep -vE "^(Read |Info: )" | grep --line-buffered -vE "Fra:.*(Sample|Synchroniz|Updating|Loading|Building|Initializ)"
+          A=${FRAMES%-*}; ffmpeg -loglevel error -y -framerate 30 -start_number $A -i out/$SHOTS/%04d.png -c:v libx264 -preset slow -crf 10 -pix_fmt yuv420p clip.mp4
+          mkdir -p up && mv clip.mp4 up/${SHOTS}_$(printf %04d $A).mp4 && ls -la up
+      - uses: actions/upload-artifact@v4
+        with: {name: 'anim-${{ github.event.inputs.shot }}-${{ matrix.frames }}', path: up}

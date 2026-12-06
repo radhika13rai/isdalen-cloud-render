@@ -1,7 +1,7 @@
 # Isdal v2 Section B stills (valley) — built on stills_A.py
 # Isdalen Cycles test still — Blender 4.5, run headless:  blender -b -P scene.py -- OUT CHARS CACHE
 import bpy, bmesh, math, random, sys, os, re, json, urllib.request
-from mathutils import Vector, Matrix, Quaternion, noise
+from mathutils import Vector, Matrix, Quaternion, Euler, noise
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, CHARS, CACHE = argv[0], argv[1], argv[2]
@@ -389,7 +389,9 @@ def import_cast(name, loc, face_to, blue=False):
 
 # ======================= ISDAL v2 — SECTION A valley stills (shots 1-5) =======================
 log('section A')
+CAMINFO = {}
 def camera(name, loc, look, lens, focus_loc, fstop):
+    CAMINFO[name] = (Vector(loc), Vector(look), lens, Vector(focus_loc))
     cd = bpy.data.cameras.new(name); cd.lens = lens; cd.dof.use_dof = True; cd.dof.aperture_fstop = fstop
     co = bpy.data.objects.new(name, cd); sc.collection.objects.link(co); co.location = loc
     co.rotation_euler = (Vector(look) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
@@ -725,9 +727,81 @@ sc.view_settings.exposure = 0.15
 sc.view_settings.exposure = 0.0
 if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else [k for k in cams if not k.startswith('chk_')]
-for k in ONLY:
+def prep_shot(k):
     ppl, mkv = VIS.get(k, (True, True))
     for o in PEOPLE: o.hide_render = not ppl
     for o in MARKOBJ: o.hide_render = not mkv
     for o in CLR13: o.hide_render = (k == 's13b')
+for k in ([] if os.environ.get('ANIM') else ONLY):
+    prep_shot(k)
     sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+
+# ================= ANIMATION (MOTION_PLAN_AB.md, approved 2026-12-06) =================
+# ANIM=1 renders PNG sequences OUT/<shot>/0001.png...; FRAMES=a-b limits the frame range (1-based, inclusive)
+if os.environ.get('ANIM'):
+    FPS = 30; sc.render.fps = FPS; r.use_persistent_data = True
+    if not os.environ.get('PCT'): r.resolution_percentage = 100
+    # shot: (seconds, move dict). Offsets in metres; 'fwd'/'right'/'up' are camera-relative, 'dz' world vertical,
+    # 'orbit' degrees about the look point (positive = clockwise seen from above), 'tilt' raises the look point (degrees),
+    # 'rack' = (time_s, focus point) changes focus from the start point to that point around that time
+    def _v(k, i): return CAMINFO[k][i]
+    MOVES = {
+        's13a': (4.6, dict(fwd=0.0, up=0.55, orbit=6, dz=-0.5)),
+        's13b': (1.8, dict(fwd=0.15, rack=(1.2, 'SITE'))),
+        's14a': (3.7, dict(right=0.3)),
+        's14b': (7.0, dict(fwd=0.3)),
+        's15':  (4.3, dict(orbit=15, dz=-0.06)),
+        's16a': (6.1, dict(orbit=25)),
+        's16b': (2.8, dict(fwd=0.5, tilt=12)),
+        's17':  (5.4, dict(right=0.06)),
+        's18':  (7.2, dict(right=0.8)),
+        's19':  (2.8, dict(fwd=0.05)),
+        's20a': (2.2, dict(fwd=0.06)),
+        's20b': (2.2, dict(dz=-0.06, fwd=0.02)),
+        's20c': (2.2, dict(right=0.06)),
+        's21a': (3.2, dict(fwd=0.4)),
+        's21b': (3.0, dict(fwd=-1.5, dz=1.0)),
+    }
+    def ease(s, dur, T=0.4):
+        d = (lambda x: x * x / (2 * T) if x < T else x - T / 2)
+        return d(min(max(s, 0), dur)) / d(dur)
+    BONES = []
+    for a_ in [o for o in bpy.data.objects if o.type == 'ARMATURE']:
+        for bn in ('spine_03', 'spine_02', 'neck_01'):
+            pb_ = a_.pose.bones.get(bn)
+            if pb_: BONES.append((pb_, pb_.matrix_basis.copy(), {'spine_03': 1.2, 'spine_02': 0.7, 'neck_01': -0.6}[bn], random.uniform(0, 6.28), random.uniform(0.26, 0.32)))
+    RINGS_A = globals().get('RINGS15', [])
+    for k in ONLY:
+        if k not in MOVES: log('no move for', k); continue
+        dur, mv = MOVES[k]; nf = int(round(dur * FPS))
+        fa, fb = 1, nf
+        if os.environ.get('FRAMES'): fa, fb = [int(x) for x in os.environ['FRAMES'].split('-')]; fb = min(fb, nf)
+        if 'prep_shot' in globals(): prep_shot(k)
+        cam = cams[k]; sc.camera = cam; L0, K0, lens0, F0 = CAMINFO[k]
+        fwd = (K0 - L0).normalized(); rgt = fwd.cross(Vector((0, 0, 1))).normalized(); upv = rgt.cross(fwd).normalized()
+        F1 = F0
+        if 'rack' in mv: F1 = Vector((SITE[0], SITE[1], GZ(*SITE) + 0.1)) if mv['rack'][1] == 'SITE' else Vector(mv['rack'][1])
+        os.makedirs(f'{OUT}/{k}', exist_ok=True)
+        for f in range(fa, fb + 1):
+            t = (f - 1) / FPS; u = ease(t, dur)
+            loc = L0 + fwd * mv.get('fwd', 0) * u + rgt * mv.get('right', 0) * u + upv * mv.get('up', 0) * u + Vector((0, 0, mv.get('dz', 0) * u))
+            look = K0 + upv * mv.get('up', 0) * u + rgt * mv.get('right', 0) * u + fwd * mv.get('fwd', 0) * u
+            if mv.get('orbit'):
+                rot = Matrix.Rotation(math.radians(-mv['orbit'] * u), 4, 'Z'); loc = look + rot @ (loc - look)
+            if mv.get('tilt'):
+                dist = (look - loc).length; look = look + Vector((0, 0, math.tan(math.radians(mv['tilt'] * u)) * dist))
+            q = (look - loc).to_track_quat('-Z', 'Y')
+            br = Euler((math.radians(0.15) * math.sin(2 * math.pi * 0.2 * t + 0.7), math.radians(0.12) * math.sin(2 * math.pi * 0.17 * t + 2.1), math.radians(0.08) * math.sin(2 * math.pi * 0.23 * t))).to_quaternion()
+            cam.location = loc; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = q @ br
+            if 'rack' in mv:
+                tr0 = mv['rack'][0]; w = min(1, max(0, (t - (tr0 - 0.3)) / 0.6)); w = w * w * (3 - 2 * w)
+                cam.data.dof.focus_distance = ((F0.lerp(F1, w)) - loc).length
+            else: cam.data.dof.focus_distance = (F0 - loc).length
+            for pb_, base, amp, ph_, fr in BONES:
+                pb_.matrix_basis = base @ Matrix.Rotation(math.radians(amp) * math.sin(2 * math.pi * fr * t + ph_), 4, 'X')
+            for i_, (mt, e0) in enumerate(RINGS_A):
+                ti = 0.3 + 0.7 * i_; x_ = t - ti
+                lvl = 0.25 if x_ < 0 else (1.0 + 2.5 * math.exp(-x_ * 3.0))
+                mt.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = e0 * lvl
+            r.filepath = f'{OUT}/{k}/{f:04d}.png'; bpy.ops.render.render(write_still=True); log('frame', k, f, '/', nf)
+        log('done', k)
