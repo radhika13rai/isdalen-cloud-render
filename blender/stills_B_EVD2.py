@@ -333,18 +333,19 @@ except Exception as e:
 cams['s15'] = camera('s15', (X15 + 0.02, 0.44, 0.38), (X15 + 0.0, -0.01, 0.06), 40, (X15, 0.03, 0.06), 8)
 crot = cams['s15'].rotation_euler.to_quaternion()
 RINGS15 = []; LABELS15 = []
-def marker15(x, y, label, r_=0.012, h_=0.055, obj=None):
+def marker15(x, y, label, r_=0.012, h_=0.055, obj=None, left=False):
     z0 = zat(x, y)
     bpy.ops.mesh.primitive_torus_add(major_radius=r_, minor_radius=0.0007, major_segments=72, minor_segments=6, location=(X15 + x, y, z0 + 0.0015)); rm_ = RING.copy(); bpy.context.object.data.materials.append(rm_); RINGS15.append((rm_, 10.0))
     bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.00035, depth=h_, location=(X15 + x, y, z0 + h_ / 2)); bpy.context.object.data.materials.append(PINM)
     top = Vector((X15 + x, y, z0 + h_))
-    cu_ = bpy.data.curves.new('lbl', 'FONT'); cu_.body = label; cu_.font = FONT_S; cu_.size = 0.011; cu_.align_x = 'LEFT'; cu_.align_y = 'CENTER'
+    cu_ = bpy.data.curves.new('lbl', 'FONT'); cu_.body = label; cu_.font = FONT_S; cu_.size = 0.011; cu_.align_x = 'RIGHT' if left else 'LEFT'; cu_.align_y = 'CENTER'
     t_ = bpy.data.objects.new('lbl', cu_); sc.collection.objects.link(t_); t_.data.materials.append(LBLT)
-    t_.rotation_mode = 'QUATERNION'; t_.rotation_quaternion = crot; t_.location = top + crot @ Vector((0.004, 0.0, 0.001))
-    bpy.context.view_layer.update(); wdt = t_.dimensions.x
+    sg = -1 if left else 1; o1 = Vector((sg * 0.004, 0.0, 0.001))
+    t_.rotation_mode = 'QUATERNION'; t_.rotation_quaternion = crot; t_.location = top + crot @ o1
+    bpy.context.view_layer.update(); wdt = t_.dimensions.x; o2 = Vector((sg * (0.004 + wdt / 2 - 0.0005), 0, 0))
     bpy.ops.mesh.primitive_plane_add(size=1); pp = bpy.context.object; pp.scale = (wdt + 0.007, 0.016, 1); pp.data.materials.append(LBLP)
-    pp.rotation_mode = 'QUATERNION'; pp.rotation_quaternion = crot; pp.location = top + crot @ Vector((0.004 + wdt / 2 - 0.0005, 0, 0))
-    LABELS15.append((t_, pp, top, Vector((0.004, 0.0, 0.001)), Vector((0.004 + wdt / 2 - 0.0005, 0, 0))))
+    pp.rotation_mode = 'QUATERNION'; pp.rotation_quaternion = crot; pp.location = top + crot @ o2
+    LABELS15.append((t_, pp, top, o1, o2))
     if obj: obj.location = (X15 + x, y, z0 + obj.dimensions.z / 2 + 0.001)
 AMBER = flat('mini_amber', lin(0x9a5a1c), 0.25, **{'Transmission Weight': 0.4, 'Emission Color': (1.0, 0.6, 0.25, 1), 'Emission Strength': 0.4})
 WCAP = flat('mini_cap', lin(0xe8e4dc), 0.5); PARC = flat('mini_parcel', lin(0xcfc2a2), 0.8); STR_ = flat('mini_string', lin(0x8a7a60), 0.9)
@@ -371,7 +372,7 @@ for ax in (0, 1):
     st.location = pc.location; st.data.materials.append(STR_)
 marker15(0.1, 0.055, 'TWO PLASTIC BOTTLES', 0.015, 0.03)
 mini_bottle(0.094, 0.05, 0.0042, 0.017, PLAS, WCAP, True, 1.2, True); mini_bottle(0.108, 0.062, 0.0042, 0.017, PLAS, WCAP, True, 0.5, True)
-marker15(-0.06, -0.04, 'BLUE RIBBON', 0.01, 0.065)
+marker15(-0.06, -0.04, 'BLUE RIBBON', 0.01, 0.05, left=True)
 cv = bpy.data.curves.new('rib15', 'CURVE'); cv.dimensions = '3D'; sp = cv.splines.new('BEZIER'); sp.bezier_points.add(3)
 z_r = zat(-0.06, -0.04) + 0.0008
 for k_, (dx, dy) in enumerate(((-0.014, -0.004), (-0.005, 0.004), (0.005, -0.003), (0.014, 0.004))):
