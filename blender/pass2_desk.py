@@ -36,13 +36,13 @@ except Exception as e:
 # ---------------- 20a-c: dust motes drifting in the lamp light ----------------
 try:
     MOTE = bpy.data.materials.new('mote'); MOTE.use_nodes = True; mbs = MOTE.node_tree.nodes['Principled BSDF']
-    mbs.inputs['Base Color'].default_value = (0.9, 0.86, 0.8, 1); mbs.inputs['Emission Color'].default_value = (1.0, 0.85, 0.65, 1); mbs.inputs['Emission Strength'].default_value = 0.6
+    mbs.inputs['Base Color'].default_value = (0.9, 0.86, 0.8, 1); mbs.inputs['Emission Color'].default_value = (1.0, 0.85, 0.65, 1); mbs.inputs['Emission Strength'].default_value = 0.3
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1); mote_src = bpy.context.object; mote_src.data.materials.append(MOTE); mote_src.hide_render = True
     MOTES = []
     rnd = random.Random(20)
-    for i in range(70):
+    for i in range(26):
         o = mote_src.copy(); sc.collection.objects.link(o); o.hide_render = True; o.visible_shadow = False
-        MOTES.append((o, rnd.random(), rnd.random(), rnd.random(), rnd.uniform(0.0002, 0.00055), rnd.uniform(0, 6.28)))
+        MOTES.append((o, rnd.random(), rnd.random(), rnd.random(), rnd.uniform(0.0001, 0.00026), rnd.uniform(0, 6.28)))
     def motes_setup(k):
         on = k in ('s20a', 's20b', 's20c')
         for o, *_ in MOTES: o.hide_render = not on
@@ -52,7 +52,7 @@ try:
         L0, K0, lens0, F0 = CAMINFO[k]; fw = (K0 - L0).normalized(); rg = fw.cross(Vector((0, 0, 1))).normalized(); up = rg.cross(fw).normalized()
         tw = 18.0 / lens0
         for o, a, b, c, r_, ph in MOTES:
-            d = 0.07 + 0.22 * c
+            d = 0.12 + 0.2 * c
             p_ = L0 + fw * d + rg * ((a - 0.5) * 2 * tw * d) + up * ((b - 0.5) * 2 * tw * d * 0.5625)
             p_ += Vector((0.0015 * math.sin(0.7 * t + ph), 0.0015 * math.cos(0.5 * t + ph * 1.3), 0.004 * t + 0.001 * math.sin(1.1 * t + ph)))
             o.location = p_; o.scale = (r_, r_, r_)

@@ -37,7 +37,7 @@ bzr.inputs['To Min'].default_value = 1.0; bzr.inputs['To Max'].default_value = 0
 b3 = mnode('MULTIPLY', bmr.outputs[0], bzr.outputs[0]); b4 = mnode('MULTIPLY', b3.outputs[0], fmr.outputs[0]); b5 = mnode('MULTIPLY', b4.outputs[0], bank_amp.outputs[0])
 dsum = mnode('ADD', d2.outputs[0], b5.outputs[0]); vn.links.new(dsum.outputs[0], pv.inputs['Density'])
 WIND = Vector((0.55, 0.2, 0.0))   # m/s
-SUN0 = sun.energy; ENV0 = wn.nodes['Background'].inputs['Strength'].default_value
+EXP0 = sc.view_settings.exposure; SUN0 = sun.energy; ENV0 = wn.nodes['Background'].inputs['Strength'].default_value
 def fog_hook(k, t):
     off = WIND * t
     fmap.inputs['Location'].default_value = Vector((-off.x * FSC.x, -off.y * FSC.y, 0))
@@ -45,11 +45,12 @@ def fog_hook(k, t):
     m_ = 1.0; sun.energy = SUN0; wn.nodes['Background'].inputs['Strength'].default_value = ENV0
     if k == 's16a': m_ = 1.0 + 0.75 * win(t, 3.2, 6.1)
     elif k == 's16b': m_ = 1.0 + 0.35 * win(t, 0.6, 2.8)
-    elif k == 's21b': m_ = 1.0 + 1.1 * win(t, 0.6, 3.0)
+    elif k == 's21b': m_ = 1.0 + 0.6 * win(t, 0.6, 3.0)
     elif k == 's14b':
         m_ = 1.0 - 0.18 * win(t, 1.5, 6.0); sun.energy = SUN0 * (1 + 0.25 * win(t, 1.5, 6.0))
         wn.nodes['Background'].inputs['Strength'].default_value = ENV0 * (1 + 0.1 * win(t, 1.5, 6.0))
     fogmul.outputs[0].default_value = m_
+    sc.view_settings.exposure = EXP0 + (0.55 * win(t, 0.6, 3.0) if k == 's21b' else 0.0)
     if k == 's21a':
         L0, K0 = CAMINFO['s21a'][0], CAMINFO['s21a'][1]; f_ = (K0 - L0).normalized(); rg = f_.cross(Vector((0, 0, 1))).normalized()
         bdot.inputs[1].default_value = rg; c0 = rg.dot(K0)
@@ -121,7 +122,7 @@ def chars_hook(k, t):
         # detective shifts his weight
         put(det, KD); sd = xaxis(det); det.location = KD[1] + sd * 0.025 * math.sin(2 * math.pi * t / 4.6)
         # officer A walks ~2 m along the edge, turned 90 degrees to his left
-        put(copa, SA); copa.rotation_euler.z = SA[2].z + math.radians(90); bpy.context.view_layer.update()
+        put(copa, SA); copa.rotation_euler.z = SA[2].z - math.radians(90); bpy.context.view_layer.update()
         fw = (copa.matrix_world.to_3x3().normalized() @ Vector((0, -1, 0))); fw.z = 0; fw.normalize()
         e_ = win(t, 0.2, 0.9); dist = 0.44 * max(0.0, t - 0.55) if t > 0.9 else 0.44 * 0.35 * e_ * (t - 0.2) / 0.7
         ph = 2 * math.pi * 0.72 * t; ax = xaxis(copa); A = e_
@@ -152,17 +153,25 @@ try:
     bt.links.new(bden.outputs[0], bpv.inputs['Density']); bt.links.new(bpv.outputs[0], bt.nodes['Material Output'].inputs['Volume'])
     bpy.ops.mesh.primitive_uv_sphere_add(radius=1, segments=24, ring_count=12); puff = bpy.context.object; puff.name = 'breath'; puff.data.materials.append(BRM)
     puff.hide_render = True; puff.visible_shadow = False
+    MOUTH = [None]
+    def breath_setup(k):
+        if k != 's14b': return
+        bpy.context.view_layer.update(); dg_b = bpy.context.evaluated_depsgraph_get()
+        bod = next(o for o in bpy.data.objects if o.type == 'MESH' and o.parent == det and o.name.endswith('.body'))
+        ev = bod.evaluated_get(dg_b); mw_ = ev.matrix_world; hp = det.matrix_world @ det.pose.bones['head'].head
+        fh = Vector((SITE[0] - DET[0], SITE[1] - DET[1], 0)).normalized()
+        pts = [mw_ @ v.co for v in ev.data.vertices]; pts = [p_ for p_ in pts if (p_ - hp).length < 0.2 and p_.z > hp.z - 0.03]
+        nose = max(pts, key=lambda p_: p_.dot(fh)); MOUTH[0] = nose + Vector((0, 0, -0.035)) + fh * 0.01; log('mouth', tuple(round(c, 3) for c in MOUTH[0]))
+    ANIM_SETUP.append(breath_setup)
     def breath_hook(k, t):
         if k != 's14b': puff.hide_render = True; return
         ph_ = (t + 1.0) % 3.6; on = ph_ < 1.7; puff.hide_render = not on
         if not on: return
-        hpos = det.matrix_world @ det.pose.bones['head'].head
         fh = Vector((SITE[0] - DET[0], SITE[1] - DET[1], 0)).normalized(); fwd_ = Vector((fh.x, fh.y, -0.3)).normalized()
-        upv_ = Vector((0, 0, 1))
-        mouth = hpos + upv_ * 0.01 + fh * 0.1
+        upv_ = Vector((0, 0, 1)); mouth = MOUTH[0]
         s = ph_ / 1.7; r_ = 0.025 + 0.11 * s
         puff.location = mouth + fwd_ * (0.03 + 0.16 * s) + upv_ * (-0.02 * s + 0.03 * s * s); puff.scale = (r_, r_ * 0.8, r_ * 0.8)
-        bden.inputs[1].default_value = 7.0 * math.sin(math.pi * min(1, s * 1.15)) ** 1.5 * (1 - s) ** 0.5
+        bden.inputs[1].default_value = 60.0 * math.sin(math.pi * min(1, s * 1.15)) ** 1.5 * (1 - s) ** 0.5
         bnz.inputs['W'].default_value = 0.6 * t
     ANIM_HOOKS.append(breath_hook)
 except Exception as e:
@@ -192,7 +201,7 @@ try:
     ptc = pt.nodes.new('ShaderNodeTexCoord'); pmp = pt.nodes.new('ShaderNodeMapping'); pmp.inputs['Location'].default_value = (-1.0, -1.0, 0); pmp.inputs['Scale'].default_value = (2.0, 2.0, 1.0)
     pt.links.new(ptc.outputs['UV'], pmp.inputs[0])
     pln = pt.nodes.new('ShaderNodeVectorMath'); pln.operation = 'LENGTH'; pt.links.new(pmp.outputs[0], pln.inputs[0])
-    pmr = pt.nodes.new('ShaderNodeMapRange'); pmr.inputs['From Min'].default_value = 0.55; pmr.inputs['From Max'].default_value = 1.0; pmr.inputs['To Min'].default_value = 1.0; pmr.inputs['To Max'].default_value = 0.0
+    pmr = pt.nodes.new('ShaderNodeMapRange'); pmr.inputs['From Min'].default_value = 0.3; pmr.inputs['From Max'].default_value = 1.0; pmr.inputs['To Min'].default_value = 1.0; pmr.inputs['To Max'].default_value = 0.0
     pt.links.new(pln.outputs['Value'], pmr.inputs['Value'])
     pfade = pt.nodes.new('ShaderNodeMath'); pfade.operation = 'MULTIPLY'; pfade.inputs[1].default_value = 0.0; pt.links.new(pmr.outputs[0], pfade.inputs[0])
     pmix = pt.nodes.new('ShaderNodeMixShader'); pt.links.new(pfade.outputs[0], pmix.inputs[0]); pt.links.new(ptr.outputs[0], pmix.inputs[1]); pt.links.new(pem.outputs[0], pmix.inputs[2])
@@ -200,7 +209,7 @@ try:
     pj.hide_render = True
     def proj_hook(k, t):
         pj.hide_render = (k != 's16a')
-        pfade.inputs[1].default_value = 0.5 * win(t, 1.0, 2.3) * (1 - win(t, 4.3, 5.5))
+        pfade.inputs[1].default_value = 0.26 * win(t, 1.0, 2.3) * (1 - win(t, 4.3, 5.5))
     ANIM_HOOKS.append(proj_hook)
 except Exception as e:
     import traceback; traceback.print_exc(); log('proj16', e)
