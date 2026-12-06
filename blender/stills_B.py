@@ -755,6 +755,9 @@ for k in ([] if os.environ.get('ANIM') else ONLY):
     prep_shot(k)
     sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
 
+ANIM_HOOKS = []; ANIM_SETUP = []
+if os.environ.get('ANIM') and not os.environ.get('NOPASS2'):
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'pass2_valley.py')).read())
 # ================= ANIMATION (MOTION_PLAN_AB.md, approved 2026-12-06) =================
 # ANIM=1 renders PNG sequences OUT/<shot>/0001.png...; FRAMES=a-b limits the frame range (1-based, inclusive)
 if os.environ.get('ANIM'):
@@ -796,6 +799,7 @@ if os.environ.get('ANIM'):
         fa, fb = 1, nf
         if os.environ.get('FRAMES'): fa, fb = [int(x) for x in os.environ['FRAMES'].split('-')]; fb = min(fb, nf)
         if 'prep_shot' in globals(): prep_shot(k)
+        for h_ in ANIM_SETUP: h_(k)
         cam = cams[k]; sc.camera = cam; L0, K0, lens0, F0 = CAMINFO[k]
         fwd = (K0 - L0).normalized(); rgt = fwd.cross(Vector((0, 0, 1))).normalized(); upv = rgt.cross(fwd).normalized()
         F1 = F0
@@ -816,8 +820,10 @@ if os.environ.get('ANIM'):
                 tr0 = mv['rack'][0]; w = min(1, max(0, (t - (tr0 - 0.3)) / 0.6)); w = w * w * (3 - 2 * w)
                 cam.data.dof.focus_distance = ((F0.lerp(F1, w)) - loc).length
             else: cam.data.dof.focus_distance = (F0 - loc).length
+            for pb_, base, amp, ph_, fr in BONES: pb_.matrix_basis = base.copy()
+            for h_ in ANIM_HOOKS: h_(k, t)
             for pb_, base, amp, ph_, fr in BONES:
-                pb_.matrix_basis = base @ Matrix.Rotation(math.radians(amp) * math.sin(2 * math.pi * fr * t + ph_), 4, 'X')
+                pb_.matrix_basis = pb_.matrix_basis @ Matrix.Rotation(math.radians(amp) * math.sin(2 * math.pi * fr * t + ph_), 4, 'X')
             for i_, (mt, e0) in enumerate(RINGS_A):
                 ti = 0.3 + 0.7 * i_; x_ = t - ti
                 lvl = 0.25 if x_ < 0 else (1.0 + 2.5 * math.exp(-x_ * 3.0))
