@@ -312,9 +312,14 @@ fog.hide_render = True
 try:
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/woman.glb'); new_ = [o for o in bpy.data.objects if o not in before]
     marm = next(o for o in new_ if o.type == 'ARMATURE')
+    KEEP = ('.body', 'turtle_neck', 'pencilskirt', 'botas')   # body mesh has holes under clothes: keep the fitted layers, all white
+    kept_ = [o for o in new_ if o.type == 'MESH' and any(k_ in o.name for k_ in KEEP)]
     for o in new_:
-        if o.type == 'MESH' and not o.name.endswith('.body'): bpy.data.objects.remove(o)
-        elif o.type == 'MESH': o.data.materials.clear(); o.data.materials.append(MANN); mbody = o
+        if o.type == 'MESH' and not any(k_ in o.name for k_ in KEEP): bpy.data.objects.remove(o)
+        elif o.type == 'MESH':
+            o.data.materials.clear(); o.data.materials.append(MANN)
+            for p_ in o.data.polygons: p_.use_smooth = True
+            if o.name.endswith('.body'): mbody = o
         elif o.type != 'ARMATURE': o.hide_render = True
     for b_, ang in (('upperarm_l', 38), ('upperarm_r', -38)):
         pb_ = marm.pose.bones.get(b_)
@@ -325,7 +330,9 @@ try:
     wv = [mb.matrix_world @ v.co for v in mb.data.vertices]
     cxm = (min(p.x for p in wv) + max(p.x for p in wv)) / 2; cym = (min(p.y for p in wv) + max(p.y for p in wv)) / 2
     marm.location.x += (X15 - 0.02) - cxm; marm.location.y += 0.03 - cym; bpy.context.view_layer.update()
-    mb = mbody.evaluated_get(bpy.context.evaluated_depsgraph_get()); zmin = min((mb.matrix_world @ v.co).z for v in mb.data.vertices)
+    dg_ = bpy.context.evaluated_depsgraph_get(); zmin = 1e9
+    for o in kept_:
+        mb = o.evaluated_get(dg_); zmin = min(zmin, min((mb.matrix_world @ v.co).z for v in mb.data.vertices))
     marm.location.z += zat(-0.02, 0.03) + 0.0015 - zmin; log('mannequin centre', cxm, cym)
 except Exception as e:
     import traceback; traceback.print_exc(); log('mannequin', e)
