@@ -130,7 +130,8 @@ SHOTMOC = {
                           arms=[(0, 0.9, '80_22', 0.5, 0.9, 'lin'), (0.9, 2.1, '80_22', 1.0, 2.2, 'lin'), (2.1, 2.5, '80_22', 2.2, 2.6, 'lin'), (2.5, 3.7, '80_22', 7.3, 8.5, 'lin')],
                           move=False, anchor=('23_03', 2.4)),
              'copa': dict(all=[(0, 3.7, '82_08', 1.0, 4.7, 'lin')], move=False, anchor=('82_08', 1.0))},
-    's14b': {'det':  dict(all=[(0, 7.0, '23_03', 2.0, 3.9, 'pp')], move=False, anchor=('23_03', 2.4))},
+    # 14b is a close-up framed on the v1 pose: keep that pose, add the mocap's upper-body motion as scaled deltas
+    's14b': {'det':  dict(all=[(0, 7.0, '23_03', 2.0, 3.9, 'pp')], move=False, anchor=('23_03', 2.4), delta=0.35, bones=('spine_01', 'spine_03', 'neck_01'))},
 }
 def mocap_setup(k):
     for n_, a_ in ARM_OF.items(): put(a_, BASE[n_])
@@ -138,6 +139,19 @@ ANIM_SETUP.append(mocap_setup)
 def mocap_hook(k, t):
     for n_, spec in SHOTMOC.get(k, {}).items():
         a_ = ARM_OF[n_]; B = BASE[n_]
+        if spec.get('delta'):
+            put(a_, B); bpy.context.view_layer.update()
+            ca = clip(spec['anchor'][0]); PA = ca.fk(spec['anchor'][1] / ca.frame_time); Pall, _ = track_eval(spec['all'], t)
+            for tb, j0, j1 in MAP:
+                if tb not in spec['bones'] or tb not in a_.pose.bones: continue
+                vr, vn = PA[j1] - PA[j0], Pall[j1] - Pall[j0]
+                if vr.length < 0.3 or vn.length < 0.3: continue
+                mw = a_.matrix_world; pbs = a_.pose.bones
+                d0 = (mw @ pbs[CHILD[tb]].head - mw @ pbs[tb].head).normalized()
+                R = Quaternion().slerp(vr.rotation_difference(vn), spec['delta'])   # same yaw frame for both: heading-invariant
+                try: aim(a_, tb, (R.to_matrix() @ d0).normalized())
+                except Exception: pass
+            continue
         for pb in a_.pose.bones: pb.matrix_basis = Matrix.Identity(4)
         a_.location = B[1].copy(); a_.rotation_euler = B[2].copy(); bpy.context.view_layer.update()
         ca = clip(spec['anchor'][0]); PA = ca.fk(spec['anchor'][1] / ca.frame_time)
@@ -149,8 +163,12 @@ def mocap_hook(k, t):
             d = Q @ (Pall['Hips'] - PA['Hips']) * SCALE_M; a_.location = Vector((B[1].x + d.x, B[1].y + d.y, B[1].z))
             bpy.context.view_layer.update()
         for tb, j0, j1 in MAP:
-            Pj = Parm if (Parm is not None and tb in ARMS) else Pall
-            v = Q @ (Pj[j1] - Pj[j0])
+            if Parm is not None and tb in ARMS:
+                # arms come from another clip: turn that clip's facing onto the body clip's facing, frame by frame
+                ha, hb = heading(Parm), heading(Pall); aa = math.atan2(ha.x * hb.y - ha.y * hb.x, ha.dot(hb))
+                v = Q @ (Matrix.Rotation(aa, 3, 'Z') @ (Parm[j1] - Parm[j0]))
+            else:
+                v = Q @ (Pall[j1] - Pall[j0])
             if v.length < 0.3 or tb not in a_.pose.bones: continue
             try: aim(a_, tb, v.normalized())
             except Exception: pass
