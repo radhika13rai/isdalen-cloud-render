@@ -95,6 +95,7 @@ MAP = [('spine_01', 'LowerBack', 'Spine1'), ('spine_03', 'Spine1', 'Neck1'), ('n
        ('thigh_l', 'LeftUpLeg', 'LeftLeg'), ('calf_l', 'LeftLeg', 'LeftFoot'), ('foot_l', 'LeftFoot', 'LeftToeBase'),
        ('thigh_r', 'RightUpLeg', 'RightLeg'), ('calf_r', 'RightLeg', 'RightFoot'), ('foot_r', 'RightFoot', 'RightToeBase')]
 ARMS = {'upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r'}
+# 23_03 ping-pong window stops at 3.05 s: the CMU take has a marker glitch at 3.13 s (head jumps ~3 cm in one frame)
 SCALE_M = 0.0565          # metres per BVH unit (CMU hip height ~17 units ~ 0.96 m)
 def snap(a): return ({pb.name: pb.matrix_basis.copy() for pb in a.pose.bones}, a.location.copy(), a.rotation_euler.copy())
 def put(a, S):
@@ -122,16 +123,16 @@ def heading(Pj):
 SHOTMOC = {
     's13a': {'copb': dict(all=[(0, 4.6, '69_75', 0.35, 4.95, 'lin')], move=True, anchor=('69_75', 3.2)),
              'copa': dict(all=[(0, 4.6, '82_08', 6.0, 10.6, 'lin')], move=True, anchor=('82_08', 6.0), yaw=-90),
-             'det':  dict(all=[(0, 4.6, '23_03', 2.0, 3.9, 'pp')], move=False, anchor=('23_03', 2.4))},
+             'det':  dict(all=[(0, 4.6, '23_03', 2.0, 3.05, 'pp')], move=False, anchor=('23_03', 2.4))},
     's13b': {'copb': dict(all=[(0, 1.8, '69_75', 6.7, 8.5, 'lin')], move=True, anchor=('69_75', 7.2)),
              'copa': dict(all=[(0, 1.8, '82_08', 1.0, 2.8, 'lin')], move=False, anchor=('82_08', 1.0)),
-             'det':  dict(all=[(0, 1.8, '23_03', 2.0, 3.9, 'pp')], move=False, anchor=('23_03', 2.4))},
-    's14a': {'det':  dict(all=[(0, 3.7, '23_03', 2.0, 3.9, 'pp')],
+             'det':  dict(all=[(0, 1.8, '23_03', 2.0, 3.05, 'pp')], move=False, anchor=('23_03', 2.4))},
+    's14a': {'det':  dict(all=[(0, 3.7, '23_03', 2.0, 3.05, 'pp')],
                           arms=[(0, 0.9, '80_22', 0.5, 0.9, 'lin'), (0.9, 2.1, '80_22', 1.0, 2.2, 'lin'), (2.1, 2.5, '80_22', 2.2, 2.6, 'lin'), (2.5, 3.7, '80_22', 7.3, 8.5, 'lin')],
                           move=False, anchor=('23_03', 2.4)),
              'copa': dict(all=[(0, 3.7, '82_08', 1.0, 4.7, 'lin')], move=False, anchor=('82_08', 1.0))},
     # 14b is a close-up framed on the v1 pose: keep that pose, add the mocap's upper-body motion as scaled deltas
-    's14b': {'det':  dict(all=[(0, 7.0, '23_03', 2.0, 3.9, 'pp')], move=False, anchor=('23_03', 2.4), delta=0.35, bones=('spine_01', 'spine_03', 'neck_01'))},
+    's14b': {'det':  dict(all=[(0, 7.0, '23_03', 2.0, 3.05, 'pp')], move=False, anchor=('23_03', 2.4), delta=0.35, bones=('spine_01', 'spine_03', 'neck_01'))},
 }
 def mocap_setup(k):
     for n_, a_ in ARM_OF.items(): put(a_, BASE[n_])
