@@ -170,8 +170,8 @@ try:
         fh = Vector((SITE[0] - DET[0], SITE[1] - DET[1], 0)).normalized(); fwd_ = Vector((fh.x, fh.y, -0.3)).normalized()
         upv_ = Vector((0, 0, 1)); mouth = MOUTH[0]
         s = ph_ / 1.7; r_ = 0.025 + 0.11 * s
-        puff.location = mouth + fwd_ * (0.03 + 0.16 * s) + upv_ * (-0.02 * s + 0.03 * s * s); puff.scale = (r_, r_ * 0.8, r_ * 0.8)
-        bden.inputs[1].default_value = 60.0 * math.sin(math.pi * min(1, s * 1.15)) ** 1.5 * (1 - s) ** 0.5
+        puff.location = mouth + fwd_ * (0.02 + 0.09 * s) + upv_ * (-0.09 * s); puff.scale = (r_, r_ * 0.8, r_ * 0.8)
+        bden.inputs[1].default_value = 220.0 * math.sin(math.pi * min(1, s * 1.15)) ** 1.5 * (1 - s) ** 0.5
         bnz.inputs['W'].default_value = 0.6 * t
     ANIM_HOOKS.append(breath_hook)
 except Exception as e:
