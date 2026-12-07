@@ -1,5 +1,8 @@
 name: Build characters
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      out: { description: 'output folder', default: 'scene/chars' }
 permissions: { contents: write }
 jobs:
   chars:
@@ -34,9 +37,9 @@ jobs:
           PY
       - name: Build
         run: |
-          ./bl/blender -b -noaudio --python-exit-code 1 -P blender/make_chars.py -- "$GITHUB_WORKSPACE/scene/chars" "$GITHUB_WORKSPACE/pack.zip" "$GITHUB_WORKSPACE/community" 2>&1 | grep -vE "^(Read |Info: )" | tail -120; test -f scene/chars/report.json
+          ./bl/blender -b -noaudio --python-exit-code 1 -P blender/make_chars.py -- "$GITHUB_WORKSPACE/${{ inputs.out }}" "$GITHUB_WORKSPACE/pack.zip" "$GITHUB_WORKSPACE/community" 2>&1 | grep -vE "^(Read |Info: )" | tail -120; test -f ${{ inputs.out }}/report.json
       - name: Commit GLBs
         run: |
-          ls -la scene/chars; cat scene/chars/report.json | head -60
+          ls -la ${{ inputs.out }}; cat ${{ inputs.out }}/report.json | head -60
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add scene/chars && git commit -m "Characters built by MPFB (CC0)" && git push
+          git add ${{ inputs.out }} && git commit -m "Characters built by MPFB (CC0) -> ${{ inputs.out }}" && git pull --rebase -q && git push

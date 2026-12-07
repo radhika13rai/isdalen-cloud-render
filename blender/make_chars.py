@@ -35,6 +35,42 @@ CHARS = {   # 1970 Norway: MakeHuman community clothes (CC0 / CC BY, see CREDITS
   'cop_b':  dict(macro=dict(gender=1.0, age=0.55, muscle=0.5, weight=0.6, height=0.58, proportions=0.55), clothes=['uniform_jacket', 'uniform_pants', 'boots_ankle_male', 'uniform_cap'],
                  skin=['young_caucasian_male', 'middleage_caucasian_male'], hair=['short02'], brows='eyebrow002'),
 }
+# Individual faces from MakeHuman's own face targets (CC0, shipped with MPFB). Without these every character shares
+# the default MakeHuman face. Names without an l-/r- prefix but with a side-specific target are applied to both sides.
+# race: ancestry mix of the base face (MakeHuman default is 1/3 each, which made everyone look alike).
+FACE = {
+  'woman':     dict(race=dict(caucasian=0.88, asian=0.04, african=0.08), t={'head-oval': 0.6, 'cheek-bones-incr': 0.45, 'nose-scale-horiz-decr': 0.3,
+                    'nose-point-width-decr': 0.35, 'nose-greek-incr': 0.25, 'mouth-upperlip-volume-incr': 0.3, 'mouth-lowerlip-volume-incr': 0.2,
+                    'eye-scale-incr': 0.2, 'eye-trans-out': 0.15, 'chin-width-decr': 0.25, 'eyebrows-angle-up': 0.2, 'forehead-scale-vert-decr': 0.2}),
+  'detective': dict(race=dict(caucasian=0.97, asian=0.0, african=0.03), t={'head-rectangular': 0.6, 'chin-width-incr': 0.45, 'chin-prominent-incr': 0.35,
+                    'nose-hump-incr': 0.55, 'nose-scale-vert-incr': 0.35, 'nose-point-down': 0.25, 'eye-bag-incr': 0.5, 'eye-scale-decr': 0.15,
+                    'eyebrows-trans-down': 0.4, 'forehead-scale-vert-incr': 0.3, 'mouth-upperlip-volume-decr': 0.4, 'mouth-lowerlip-volume-decr': 0.2,
+                    'cheek-volume-decr': 0.3, 'ear-scale-incr': 0.25}),
+  'father':    dict(race=dict(caucasian=1.0, asian=0.0, african=0.0), t={'head-square': 0.5, 'head-fat-incr': 0.25, 'nose-flaring-incr': 0.4,
+                    'nose-scale-horiz-incr': 0.35, 'nose-curve-concave': 0.3, 'cheek-volume-incr': 0.4, 'chin-height-decr': 0.25, 'ear-flap-incr': 0.35,
+                    'eye-scale-decr': 0.2, 'eye-trans-in': 0.1, 'mouth-scale-horiz-incr': 0.25, 'eyebrows-trans-up': 0.2}),
+  'girl1':     dict(race=dict(caucasian=0.95, asian=0.03, african=0.02), t={'head-oval': 0.5, 'nose-point-up': 0.35, 'eye-scale-incr': 0.3,
+                    'mouth-scale-horiz-decr': 0.2, 'cheek-volume-incr': 0.3, 'chin-height-decr': 0.15}),
+  'girl2':     dict(race=dict(caucasian=0.92, asian=0.05, african=0.03), t={'head-round': 0.5, 'nose-scale-horiz-incr': 0.25, 'nose-scale-vert-decr': 0.2,
+                    'eye-trans-out': 0.25, 'eyebrows-angle-up': 0.35, 'mouth-upperlip-volume-decr': 0.2, 'ear-scale-incr': 0.2}),
+  'cop_a':     dict(race=dict(caucasian=0.9, asian=0.08, african=0.02), t={'head-invertedtriangular': 0.5, 'head-scale-vert-incr': 0.3, 'head-scale-horiz-decr': 0.15,
+                    'nose-scale-vert-incr': 0.3, 'nose-point-down': 0.4, 'nose-width1-decr': 0.3, 'chin-prognathism-incr': 0.35, 'chin-height-incr': 0.3,
+                    'eye-trans-in': 0.2, 'eye-height2-decr': 0.25, 'mouth-scale-horiz-decr': 0.2, 'cheek-bones-incr': 0.3}),
+  'cop_b':     dict(race=dict(caucasian=0.85, asian=0.0, african=0.15), t={'head-round': 0.6, 'nose-point-up': 0.5, 'nose-scale-vert-decr': 0.3,
+                    'nose-scale-horiz-incr': 0.2, 'cheek-volume-incr': 0.35, 'mouth-scale-horiz-decr': 0.15, 'mouth-lowerlip-volume-incr': 0.35,
+                    'chin-cleft-incr': 0.5, 'eye-scale-incr': 0.1, 'eyebrows-trans-down': 0.2, 'ear-lobe-incr': 0.4}),
+}
+SIDED = ('eye-', 'cheek-', 'ear-')
+def apply_face(body, name):
+  f = FACE.get(name)
+  if not f: return
+  for tn, w in f['t'].items():
+    names = ['l-' + tn, 'r-' + tn] if tn.startswith(SIDED) else [tn]
+    for n in names:
+      p = TS.target_full_path(n)
+      if not p or os.path.basename(p).split('.')[0] != n: print('[warn] no target', n, p); continue
+      TS.load_target(body, p, weight=w, name=n)
+  print('[face]', name, len(f['t']), 'targets')
 def first_asset(names, kind, ext):
   for n in names:
     cp = os.path.join(COMM, n, n + ext) if COMM else ''
@@ -49,8 +85,10 @@ def first_asset(names, kind, ext):
 def clear():
   bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete()
   for c in (bpy.data.meshes, bpy.data.armatures, bpy.data.materials, bpy.data.images): [c.remove(x) for x in list(c) if x.users == 0]
-def macro_dict(m):
-  d = TS.get_default_macro_info_dict(); d.update(m); return d
+def macro_dict(m, race=None):
+  d = TS.get_default_macro_info_dict(); d.update(m)
+  if race: d['race'] = dict(race)
+  return d
 def bake_shapekeys(o):
   if o.type == 'MESH' and o.data.shape_keys:
     bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.shape_key_remove(all=True, apply_mix=True); o.select_set(False)
@@ -69,8 +107,9 @@ def shrink_head(body, k=0.8):
 report = {}
 for name, spec in CHARS.items():
   clear()
-  body = HS.create_human(True, True, True, True, 0.1, macro_dict(spec['macro']))
+  body = HS.create_human(True, True, True, True, 0.1, macro_dict(spec['macro'], FACE.get(name, {}).get('race')))
   body.name = name + '.body'
+  apply_face(body, name)        # before rigging and clothes, so both fit the new face
   HS.add_builtin_rig(body, 'game_engine', import_weights=True)
   got = []
   for c in spec['clothes']:
