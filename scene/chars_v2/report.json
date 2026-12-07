@@ -88,7 +88,7 @@
    "m_trilby_hat",
    "skin:old_caucasian_male.mhmat",
    "eyes:high-poly.mhclo",
-   "hair:short02.mhclo",
+   "hair:short04.mhclo",
    "eyebrows:eyebrow001.mhclo",
    "eyelashes:eyelashes01.mhclo"
   ],
@@ -156,9 +156,9 @@
    "detective.jacket_tie_pants",
    "detective.m_trilby_hat",
    "detective.mens_trench_coat_elv1",
-   "detective.short02"
+   "detective.short04"
   ],
-  "size": 25572284,
+  "size": 24270928,
   "height": 1.7236191034317017
  },
  "father": {
@@ -169,7 +169,7 @@
    "knitted_hat_01",
    "skin:middleage_caucasian_male.mhmat",
    "eyes:high-poly.mhclo",
-   "hair:short04.mhclo",
+   "hair:short02.mhclo",
    "eyebrows:eyebrow003.mhclo",
    "eyelashes:eyelashes01.mhclo"
   ],
@@ -236,10 +236,10 @@
    "father.high-poly",
    "father.knitted_hat_01",
    "father.pants_wool",
-   "father.short04",
+   "father.short02",
    "father.sweater_fisherman"
   ],
-  "size": 30369976,
+  "size": 31671336,
   "height": 1.7186381816864014
  },
  "girl1": {
@@ -320,7 +320,7 @@
    "girl1.knitted_hat_01",
    "girl1.pants_wool"
   ],
-  "size": 86481276,
+  "size": 86481280,
   "height": 1.205639123916626
  },
  "girl2": {
@@ -412,7 +412,7 @@
    "uniform_cap",
    "skin:middleage_caucasian_male.mhmat",
    "eyes:high-poly.mhclo",
-   "hair:short02.mhclo",
+   "hair:short01.mhclo",
    "eyebrows:eyebrow001.mhclo",
    "eyelashes:eyelashes01.mhclo"
   ],
@@ -479,11 +479,11 @@
    "cop_a.high-poly",
    "cop_a.jacket_tie_pants",
    "cop_a.mens_trench_coat_elv1",
-   "cop_a.short02",
+   "cop_a.short01",
    "cop_a.uniform_cap"
   ],
-  "size": 24273120,
-  "height": 1.6890262365341187
+  "size": 23141060,
+  "height": 1.686386227607727
  },
  "cop_b": {
   "clothes": [
@@ -493,7 +493,7 @@
    "uniform_cap",
    "skin:young_caucasian_male.mhmat",
    "eyes:high-poly.mhclo",
-   "hair:short02.mhclo",
+   "hair:short03.mhclo",
    "eyebrows:eyebrow002.mhclo",
    "eyelashes:eyelashes01.mhclo"
   ],
@@ -558,12 +558,12 @@
    "cop_b.eyebrow002",
    "cop_b.eyelashes01",
    "cop_b.high-poly",
-   "cop_b.short02",
+   "cop_b.short03",
    "cop_b.uniform_cap",
    "cop_b.uniform_jacket",
    "cop_b.uniform_pants"
   ],
-  "size": 30384524,
+  "size": 29175868,
   "height": 1.6988701820373535
  }
 }
