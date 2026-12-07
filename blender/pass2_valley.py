@@ -226,10 +226,6 @@ try:
             v.co = b + Vector((0, 0.0012 * w * math.sin(2 * math.pi * 1.1 * t + u * 9), 0.0028 * w * math.sin(2 * math.pi * 1.3 * t + u * 7 + 0.6)))
         rob.data.update()
     ANIM_HOOKS.append(rib_hook)
-    DEW = bpy.data.materials.new('dew'); DEW.use_nodes = True; dbs = DEW.node_tree.nodes['Principled BSDF']
-    dbs.inputs['Transmission Weight'].default_value = 1.0; dbs.inputs['Roughness'].default_value = 0.0; dbs.inputs['IOR'].default_value = 1.33
-    mid = pts_[17]; bpy.ops.mesh.primitive_uv_sphere_add(radius=0.0019, segments=24, ring_count=12, location=(mid[0], mid[1], surf(mid[0], mid[1]) + 0.0072))
-    dew = bpy.context.object; dew.scale = (1, 1, 0.6); dew.data.materials.append(DEW)
-    for p_ in dew.data.polygons: p_.use_smooth = True
+    # dew drop removed 2026-12-07 (invented prop)
 except Exception as e:
     import traceback; traceback.print_exc(); log('ribbon flutter', e)
