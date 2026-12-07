@@ -51,3 +51,25 @@ class BVH:
         return {n: (conv @ W[k]).to_translation() for k, n in enumerate(self.names)}
 
     def nframes(self): return len(self.frames)
+
+    # ---- rotations (for twist-preserving retarget) ----
+    _C = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))     # BVH Y-up -> Blender Z-up
+
+    def fk_rot(self, f):
+        """world rotation (3x3, Blender axes) of every joint at frame f, relative to the BVH rest pose (rest = identity)"""
+        f = max(0, min(len(self.frames) - 1, int(f))); row = self.frames[f]; c = 0; W = []
+        for j, ch in enumerate(self.chans):
+            R = Matrix.Identity(3)
+            for name in ch:
+                v = row[c]; c += 1
+                if name.endswith('rotation'): R = R @ Matrix.Rotation(math.radians(v), 3, name[0])
+            W.append(R if self.parent[j] < 0 else W[self.parent[j]] @ R)
+        C = self._C; Ct = C.transposed()
+        return {n: C @ W[k] @ Ct for k, n in enumerate(self.names)}
+
+    def rest(self):
+        """joint positions of the BVH rest pose (Blender axes, BVH units)"""
+        P = []
+        for j in range(len(self.names)):
+            o = Vector(self.offset[j]); P.append(o if self.parent[j] < 0 else P[self.parent[j]] + o)
+        return {n: self._C @ P[k] for k, n in enumerate(self.names)}

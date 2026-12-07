@@ -117,14 +117,26 @@ def track_eval(segs, t):
         w = smooth((t - segs[i][0]) / 0.35); prv = P(i - 1)
         return {n: prv[n].lerp(cur[n], w) for n in cur}, True
     return cur, False
+from retarget_rot import apply_rot
+CHILD.update({'pelvis': 'spine_01'})
+BODY_ROT = {'pelvis', 'spine_01', 'spine_03', 'neck_01', 'thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'}
+def _slerp_rots(A, B, w): return {n: A[n].to_quaternion().slerp(B[n].to_quaternion(), w).to_matrix() for n in B}
+def rot_eval(segs, t):
+    """joint world rotations of the active segment, crossfaded (0.35 s) from the previous one"""
+    i = max([k for k, sg in enumerate(segs) if t >= sg[0]] or [0])
+    def R(k): sg = segs[k]; c = clip(sg[2]); return c.fk_rot(seg_src(sg, t) / c.frame_time)
+    cur = R(i)
+    if i > 0 and t - segs[i][0] < 0.35: return _slerp_rots(R(i - 1), cur, smooth((t - segs[i][0]) / 0.35))
+    return cur
 def heading(Pj):
     r = Pj['RightUpLeg'] - Pj['LeftUpLeg']; r.z = 0; r.normalize(); return Vector((0, 0, 1)).cross(r).normalized()
 # per shot: name -> dict(all=segs, arms=segs|None, move=bool, anchor=(clip, src_t), yaw=deg)
 SHOTMOC = {
-    's13a': {'copb': dict(all=[(0, 4.6, '69_75', 0.35, 4.95, 'lin')], move=True, anchor=('69_75', 3.2)),
+    # officer B: walks up, bends at the waist, sets the marker down with his left hand, straightens (CMU 69_74)
+    's13a': {'copb': dict(all=[(0, 4.6, '69_74', 0.3, 4.9, 'lin')], move=True, anchor=('69_74', 2.8)),
              'copa': dict(all=[(0, 4.6, '82_08', 6.0, 10.6, 'lin')], move=True, anchor=('82_08', 6.0), yaw=-90),
              'det':  dict(all=[(0, 4.6, '23_03', 2.0, 3.05, 'pp')], move=False, anchor=('23_03', 2.4))},
-    's13b': {'copb': dict(all=[(0, 1.8, '69_75', 6.7, 8.5, 'lin')], move=True, anchor=('69_75', 7.2)),
+    's13b': {'copb': dict(all=[(0, 1.8, '69_74', 6.3, 8.1, 'lin')], move=True, anchor=('69_74', 6.4)),
              'copa': dict(all=[(0, 1.8, '82_08', 1.0, 2.8, 'lin')], move=False, anchor=('82_08', 1.0)),
              'det':  dict(all=[(0, 1.8, '23_03', 2.0, 3.05, 'pp')], move=False, anchor=('23_03', 2.4))},
     's14a': {'det':  dict(all=[(0, 3.7, '23_03', 2.0, 3.05, 'pp')],
@@ -163,7 +175,12 @@ def mocap_hook(k, t):
         if spec['move']:
             d = Q @ (Pall['Hips'] - PA['Hips']) * SCALE_M; a_.location = Vector((B[1].x + d.x, B[1].y + d.y, B[1].z))
             bpy.context.view_layer.update()
+        # body (pelvis, spine, neck, legs): full joint rotations incl. twist, so knees and feet point the right way;
+        # arms: bone directions (the CMU wrist/forearm roll does not transfer cleanly to this A-pose rig)
+        ca_all = clip(spec['all'][0][2])
+        apply_rot(a_, CHILD, rot_eval(spec['all'], t), ca_all, Q, only=BODY_ROT)
         for tb, j0, j1 in MAP:
+            if tb not in ARMS: continue
             if Parm is not None and tb in ARMS:
                 # arms come from another clip: turn that clip's facing onto the body clip's facing, frame by frame
                 ha, hb = heading(Parm), heading(Pall); aa = math.atan2(ha.x * hb.y - ha.y * hb.x, ha.dot(hb))
