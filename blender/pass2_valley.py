@@ -81,65 +81,85 @@ try:
 except Exception as e:
     import traceback; traceback.print_exc(); log('grass sway', e)
 
-# ---------------- characters: pose snapshots and blends ----------------
+# ---------------- characters: CMU motion capture (mocap.cs.cmu.edu), retargeted by bone direction ----------------
+_HERE = os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1]))
+if _HERE not in sys.path: sys.path.insert(0, _HERE)
+from bvh_fk import BVH
+MOC = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'mocap'); _CL = {}
+def clip(n):
+    if n not in _CL: _CL[n] = BVH(os.path.join(MOC, n + '.bvh'))
+    return _CL[n]
+MAP = [('spine_01', 'LowerBack', 'Spine1'), ('spine_03', 'Spine1', 'Neck1'), ('neck_01', 'Neck1', 'Head'),
+       ('upperarm_l', 'LeftArm', 'LeftForeArm'), ('lowerarm_l', 'LeftForeArm', 'LeftHand'), ('hand_l', 'LeftHand', 'LeftFingerBase'),
+       ('upperarm_r', 'RightArm', 'RightForeArm'), ('lowerarm_r', 'RightForeArm', 'RightHand'), ('hand_r', 'RightHand', 'RightFingerBase'),
+       ('thigh_l', 'LeftUpLeg', 'LeftLeg'), ('calf_l', 'LeftLeg', 'LeftFoot'), ('foot_l', 'LeftFoot', 'LeftToeBase'),
+       ('thigh_r', 'RightUpLeg', 'RightLeg'), ('calf_r', 'RightLeg', 'RightFoot'), ('foot_r', 'RightFoot', 'RightToeBase')]
+ARMS = {'upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r'}
+SCALE_M = 0.0565          # metres per BVH unit (CMU hip height ~17 units ~ 0.96 m)
 def snap(a): return ({pb.name: pb.matrix_basis.copy() for pb in a.pose.bones}, a.location.copy(), a.rotation_euler.copy())
 def put(a, S):
     for pb in a.pose.bones: pb.matrix_basis = S[0][pb.name].copy()
-    a.location = S[1].copy(); a.rotation_euler = S[2].copy(); bpy.context.view_layer.update()
-def blend(a, A, B, w):
-    for pb in a.pose.bones:
-        ma, mb = A[0][pb.name], B[0][pb.name]
-        pb.matrix_basis = Matrix.Translation(ma.to_translation().lerp(mb.to_translation(), w)) @ ma.to_quaternion().slerp(mb.to_quaternion(), w).to_matrix().to_4x4()
-    a.location = A[1].lerp(B[1], w)
-def rest(a):
-    for pb in a.pose.bones: pb.matrix_basis = Matrix.Identity(4)
-    bpy.context.view_layer.update()
-def xaxis(a): return (a.matrix_world.to_3x3().normalized() @ Vector((1, 0, 0))).normalized()
-try:
-    # cop B: kneeling (current) -> reaching down to set marker 6; and a standing pose for 13b
-    KB = snap(copb)
-    aim(copb, 'spine_01', cdir(copb, 0, 0.42, 1.0)); aim(copb, 'spine_03', cdir(copb, 0, 0.5, 1.0))
-    aim(copb, 'upperarm_l', cdir(copb, 0.12, 0.8, -0.6)); aim(copb, 'lowerarm_l', cdir(copb, 0.02, 0.55, -0.85)); aim(copb, 'hand_l', cdir(copb, 0.0, 0.3, -1.0))
-    RB_ = snap(copb)
-    rest(copb); copb.location.z = H(copb.location.x, copb.location.y) - 0.01; bpy.context.view_layer.update()
-    arms_down(copb, 'l', 0.1, 0.13, 0.3); arms_down(copb, 'r', 0.1, 0.13, 0.3)
-    SB = snap(copb); put(copb, KB)
-    # cop A: standing pose (current) is the base of a slow walk along the edge
-    SA = snap(copa)
-    # detective: kneeling (current); a pose with the right hand up at the hat brim
-    KD = snap(det)
-    aim(det, 'upperarm_r', cdir(det, -0.25, 0.75, 0.3)); aim(det, 'lowerarm_r', cdir(det, 0.5, 0.35, 0.8)); aim(det, 'hand_r', cdir(det, 0.3, 0.6, 0.75))
-    aim(det, 'neck_01', cdir(det, 0, 0.95, 0.35))
-    BD = snap(det); put(det, KD)
-except Exception as e:
-    import traceback; traceback.print_exc(); log('pose setup', e)
-def chars_setup(k):
-    for a_, S in ((copb, KB), (copa, SA), (det, KD)): put(a_, S)
-ANIM_SETUP.append(chars_setup)
-def chars_hook(k, t):
-    if k == 's13a':
-        w = win(t, 0.4, 1.8) * (1 - win(t, 2.6, 3.9)); blend(copb, KB, RB_, w)
-        # detective shifts his weight
-        put(det, KD); sd = xaxis(det); det.location = KD[1] + sd * 0.025 * math.sin(2 * math.pi * t / 4.6)
-        # officer A walks ~2 m along the edge, turned 90 degrees to his left
-        put(copa, SA); copa.rotation_euler.z = SA[2].z - math.radians(90); bpy.context.view_layer.update()
-        fw = (copa.matrix_world.to_3x3().normalized() @ Vector((0, -1, 0))); fw.z = 0; fw.normalize()
-        e_ = win(t, 0.2, 0.9); dist = 0.44 * max(0.0, t - 0.55) if t > 0.9 else 0.44 * 0.35 * e_ * (t - 0.2) / 0.7
-        ph = 2 * math.pi * 0.72 * t; ax = xaxis(copa); A = e_
-        p_ = SA[1] + fw * dist; copa.location = Vector((p_.x, p_.y, H(p_.x, p_.y) - 0.01 + 0.012 * A * abs(math.sin(ph))))
-        for s_, sg in (('l', 1), ('r', -1)):
-            turn(copa, f'thigh_{s_}', ax, -sg * math.radians(17) * A * math.sin(ph))
-            turn(copa, f'calf_{s_}', ax, math.radians(28) * A * max(0.0, math.sin(ph * sg + 1.1 * sg)) ** 1.5)
-            turn(copa, f'upperarm_{s_}', ax, sg * math.radians(11) * A * math.sin(ph))
-    elif k == 's13b':
-        w = win(t, 0.15, 1.6); blend(copb, KB, SB, w)
-    elif k == 's14a':
-        w = win(t, 0.7, 1.6) * (1 - win(t, 2.1, 3.3)); blend(det, KD, BD, w)
-    elif k == 's14b':
-        put(det, KD)
-        turn(det, 'neck_01', Vector((0, 0, 1)), math.radians(9) * win(t, 0.3, 3.6))
-        turn(det, 'head', xaxis(det), math.radians(8) * win(t, 3.6, 6.8))
-ANIM_HOOKS.append(chars_hook)
+    a.location = S[1].copy(); a.rotation_euler = S[2].copy()
+BASE = {'copa': snap(copa), 'copb': snap(copb), 'det': snap(det)}
+ARM_OF = {'copa': copa, 'copb': copb, 'det': det}
+def seg_src(sg, t):
+    t0, t1, cn, s0, s1, mode = sg
+    if mode == 'pp':
+        span = s1 - s0; x = (t - t0) % (2 * span); return s0 + (x if x < span else 2 * span - x)
+    return s0 + (s1 - s0) * (min(max(t, t0), t1) - t0) / max(1e-6, t1 - t0)
+def track_eval(segs, t):
+    """joint positions of the active segment, crossfaded (0.35 s) from the previous segment"""
+    i = max([k for k, sg in enumerate(segs) if t >= sg[0]] or [0])
+    def P(k): sg = segs[k]; c = clip(sg[2]); return c.fk(seg_src(sg, t) / c.frame_time)
+    cur = P(i)
+    if i > 0 and t - segs[i][0] < 0.35:
+        w = smooth((t - segs[i][0]) / 0.35); prv = P(i - 1)
+        return {n: prv[n].lerp(cur[n], w) for n in cur}, True
+    return cur, False
+def heading(Pj):
+    r = Pj['RightUpLeg'] - Pj['LeftUpLeg']; r.z = 0; r.normalize(); return Vector((0, 0, 1)).cross(r).normalized()
+# per shot: name -> dict(all=segs, arms=segs|None, move=bool, anchor=(clip, src_t), yaw=deg)
+SHOTMOC = {
+    's13a': {'copb': dict(all=[(0, 4.6, '69_75', 0.35, 4.95, 'lin')], move=True, anchor=('69_75', 3.2)),
+             'copa': dict(all=[(0, 4.6, '82_08', 6.0, 10.6, 'lin')], move=True, anchor=('82_08', 6.0), yaw=-90),
+             'det':  dict(all=[(0, 4.6, '23_03', 2.0, 3.9, 'pp')], move=False, anchor=('23_03', 2.4))},
+    's13b': {'copb': dict(all=[(0, 1.8, '69_75', 6.7, 8.5, 'lin')], move=True, anchor=('69_75', 7.2)),
+             'copa': dict(all=[(0, 1.8, '82_08', 1.0, 2.8, 'lin')], move=False, anchor=('82_08', 1.0)),
+             'det':  dict(all=[(0, 1.8, '23_03', 2.0, 3.9, 'pp')], move=False, anchor=('23_03', 2.4))},
+    's14a': {'det':  dict(all=[(0, 3.7, '23_03', 2.0, 3.9, 'pp')],
+                          arms=[(0, 0.9, '80_22', 0.5, 0.9, 'lin'), (0.9, 2.1, '80_22', 1.0, 2.2, 'lin'), (2.1, 2.5, '80_22', 2.2, 2.6, 'lin'), (2.5, 3.7, '80_22', 7.3, 8.5, 'lin')],
+                          move=False, anchor=('23_03', 2.4)),
+             'copa': dict(all=[(0, 3.7, '82_08', 1.0, 4.7, 'lin')], move=False, anchor=('82_08', 1.0))},
+    's14b': {'det':  dict(all=[(0, 7.0, '23_03', 2.0, 3.9, 'pp')], move=False, anchor=('23_03', 2.4))},
+}
+def mocap_setup(k):
+    for n_, a_ in ARM_OF.items(): put(a_, BASE[n_])
+ANIM_SETUP.append(mocap_setup)
+def mocap_hook(k, t):
+    for n_, spec in SHOTMOC.get(k, {}).items():
+        a_ = ARM_OF[n_]; B = BASE[n_]
+        for pb in a_.pose.bones: pb.matrix_basis = Matrix.Identity(4)
+        a_.location = B[1].copy(); a_.rotation_euler = B[2].copy(); bpy.context.view_layer.update()
+        ca = clip(spec['anchor'][0]); PA = ca.fk(spec['anchor'][1] / ca.frame_time)
+        ft = (a_.matrix_world.to_3x3().normalized() @ Vector((0, -1, 0))); ft.z = 0; ft.normalize()
+        ft = Matrix.Rotation(math.radians(spec.get('yaw', 0)), 3, 'Z') @ ft
+        fs = heading(PA); ang = math.atan2(fs.x * ft.y - fs.y * ft.x, fs.dot(ft)); Q = Matrix.Rotation(ang, 3, 'Z')
+        Pall, _ = track_eval(spec['all'], t); Parm = track_eval(spec['arms'], t)[0] if spec.get('arms') else None
+        if spec['move']:
+            d = Q @ (Pall['Hips'] - PA['Hips']) * SCALE_M; a_.location = Vector((B[1].x + d.x, B[1].y + d.y, B[1].z))
+            bpy.context.view_layer.update()
+        for tb, j0, j1 in MAP:
+            Pj = Parm if (Parm is not None and tb in ARMS) else Pall
+            v = Q @ (Pj[j1] - Pj[j0])
+            if v.length < 0.3 or tb not in a_.pose.bones: continue
+            try: aim(a_, tb, v.normalized())
+            except Exception: pass
+        mw = a_.matrix_world; pbs = a_.pose.bones
+        gx, gy = a_.location.x, a_.location.y
+        low = min([(mw @ pbs[b].head).z for b in ('ball_l', 'ball_r') if b in pbs] + [(mw @ pbs[b].head).z - 0.055 for b in ('calf_l', 'calf_r')])
+        a_.location.z -= low - (GZ(gx, gy) + 0.02); bpy.context.view_layer.update()
+ANIM_HOOKS.append(mocap_hook)
+
 
 # ---------------- 14b: breath vapour (small volume puffs from the mouth) ----------------
 try:
