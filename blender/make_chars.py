@@ -23,17 +23,17 @@ CHARS = {   # 1970 Norway: MakeHuman community clothes (CC0 / CC BY, see CREDITS
   'woman':  dict(macro=dict(gender=0.0, age=0.64, muscle=0.45, weight=0.45, height=0.42, proportions=0.65), clothes=['turtle_neck', 'elvs_disco_pencilskirt1', 'botastaconbajo', 'coat'],
                  skin=['middleage_caucasian_female', 'lightskinfemale_natural_makeup', 'young_caucasian_female'], hair=['ponytail01', 'bob02'], brows='eyebrow011'),
   'detective': dict(macro=dict(gender=1.0, age=0.8, muscle=0.55, weight=0.6, height=0.62, proportions=0.6), clothes=['jacket_tie_pants', 'mens_trench_coat_elv1', 'boots_ankle_male', 'm_trilby_hat'],
-                 skin=['old_caucasian_male', 'middleage_caucasian_male'], hair=['short02', 'short04'], brows='eyebrow001'),
+                 skin=['old_caucasian_male', 'middleage_caucasian_male'], hair=['short04', 'short03'], brows='eyebrow001'),
   'father': dict(macro=dict(gender=1.0, age=0.74, muscle=0.58, weight=0.55, height=0.62, proportions=0.6), clothes=['sweater_fisherman', 'pants_wool', 'boots_ankle_male', 'knitted_hat_01'],
-                 skin=['middleage_caucasian_male', 'young_caucasian_male'], hair=['short04', 'short02'], brows='eyebrow003'),
+                 skin=['middleage_caucasian_male', 'young_caucasian_male'], hair=['short02', 'short04'], brows='eyebrow003'),
   'girl1':  dict(macro=dict(gender=0.0, age=0.215, muscle=0.5, weight=0.48, height=0.55, proportions=0.5), clothes=['f_lusekofta', 'pants_wool', 'boots_ankle', 'knitted_hat_01'],
                  skin=['young_caucasian_female'], hair=['braid01', 'ponytail01'], brows='eyebrow010'),
   'girl2':  dict(macro=dict(gender=0.0, age=0.18, muscle=0.5, weight=0.5, height=0.5, proportions=0.5), clothes=['knitted_sweater_01', 'pants_wool', 'boots_ankle', 'elvs_beanie_slouch'],
                  skin=['young_caucasian_female'], hair=['bob01', 'ponytail01'], brows='eyebrow010'),
   'cop_a':  dict(macro=dict(gender=1.0, age=0.6, muscle=0.6, weight=0.62, height=0.6, proportions=0.6), clothes=['jacket_tie_pants', 'mens_trench_coat_elv1', 'boots_ankle_male', 'uniform_cap'],
-                 skin=['middleage_caucasian_male'], hair=['short02'], brows='eyebrow001'),
+                 skin=['middleage_caucasian_male'], hair=['short01', 'short03'], brows='eyebrow001'),
   'cop_b':  dict(macro=dict(gender=1.0, age=0.55, muscle=0.5, weight=0.6, height=0.58, proportions=0.55), clothes=['uniform_jacket', 'uniform_pants', 'boots_ankle_male', 'uniform_cap'],
-                 skin=['young_caucasian_male', 'middleage_caucasian_male'], hair=['short02'], brows='eyebrow002'),
+                 skin=['young_caucasian_male', 'middleage_caucasian_male'], hair=['short03', 'short02'], brows='eyebrow002'),
 }
 # Individual faces from MakeHuman's own face targets (CC0, shipped with MPFB). Without these every character shares
 # the default MakeHuman face. Names without an l-/r- prefix but with a side-specific target are applied to both sides.
@@ -61,6 +61,7 @@ FACE = {
                     'chin-cleft-incr': 0.5, 'eye-scale-incr': 0.1, 'eyebrows-trans-down': 0.2, 'ear-lobe-incr': 0.4}),
 }
 SIDED = ('eye-', 'cheek-', 'ear-')
+FACE_GAIN = 1.8      # first build (gain 1) changed the faces too little to tell people apart
 def apply_face(body, name):
   f = FACE.get(name)
   if not f: return
@@ -69,7 +70,7 @@ def apply_face(body, name):
     for n in names:
       p = TS.target_full_path(n)
       if not p or os.path.basename(p).split('.')[0] != n: print('[warn] no target', n, p); continue
-      TS.load_target(body, p, weight=w, name=n)
+      TS.load_target(body, p, weight=min(1.0, w * FACE_GAIN), name=n)
   print('[face]', name, len(f['t']), 'targets')
 def first_asset(names, kind, ext):
   for n in names:
