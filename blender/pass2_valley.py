@@ -164,7 +164,7 @@ try:
         nose = max(pts, key=lambda p_: p_.dot(fh)); MOUTH[0] = nose + Vector((0, 0, -0.035)) + fh * 0.01; log('mouth', tuple(round(c, 3) for c in MOUTH[0]))
     ANIM_SETUP.append(breath_setup)
     def breath_hook(k, t):
-        if k != 's14b': puff.hide_render = True; return
+        puff.hide_render = True; return   # breath vapour disabled: read as a blurry ball in front of the face (2026-12-07)
         ph_ = (t + 1.0) % 3.6; on = ph_ < 1.7; puff.hide_render = not on
         if not on: return
         fh = Vector((SITE[0] - DET[0], SITE[1] - DET[1], 0)).normalized(); fwd_ = Vector((fh.x, fh.y, -0.3)).normalized()
