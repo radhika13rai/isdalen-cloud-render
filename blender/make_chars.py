@@ -105,6 +105,15 @@ def shrink_head(body, k=0.8):
   for i, w in ws.items(): v = me.vertices[i]; v.co = c + (v.co - c) * (1 - (1 - k) * min(1, w * 1.3))
   print('[head] shrunk', len(ws), 'verts')
 
+if os.environ.get('HAIRTEST'):     # test sheet: every hair asset in the pack on girl1 and the father (no clothes but a sweater)
+  hairs = sorted({os.path.basename(os.path.dirname(h)) for h in glob.glob(os.path.join(data, 'hair', '*', '*.mhclo'))})
+  print('[hairs]', hairs)
+  base = CHARS
+  CHARS = {}
+  for h in hairs:
+    for who in ('girl1', 'father'):
+      sp = dict(base[who]); sp['hair'] = [h]; sp['clothes'] = [sp['clothes'][0]]; CHARS[who + '__' + h] = sp
+      FACE[who + '__' + h] = FACE[who]
 report = {}
 for name, spec in CHARS.items():
   clear()

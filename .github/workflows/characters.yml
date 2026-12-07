@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       out: { description: 'output folder', default: 'scene/chars' }
+      hairtest: { description: 'build the hair test sheet instead', default: '' }
 permissions: { contents: write }
 jobs:
   chars:
@@ -36,6 +37,7 @@ jobs:
               print(name, sorted(os.listdir(d)))
           PY
       - name: Build
+        env: { HAIRTEST: "${{ inputs.hairtest }}" }
         run: |
           ./bl/blender -b -noaudio --python-exit-code 1 -P blender/make_chars.py -- "$GITHUB_WORKSPACE/${{ inputs.out }}" "$GITHUB_WORKSPACE/pack.zip" "$GITHUB_WORKSPACE/community" 2>&1 | grep -vE "^(Read |Info: )" | tail -120; test -f ${{ inputs.out }}/report.json
       - name: Commit GLBs
