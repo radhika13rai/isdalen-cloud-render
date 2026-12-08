@@ -625,7 +625,7 @@ if os.environ.get('ANIM'):
         's13b': (1.8, dict(fwd=0.15, rack=(1.2, 'SITE'))),
         's14a': (3.7, dict(right=0.3)),
         's14b': (7.0, dict(fwd=0.3)),
-        's15':  (4.3, dict(orbit=40, push=0.15)),
+        's15':  (4.3, dict(orbit=30, push=0.05)),
         's16a': (6.1, dict(orbit=25)),
         's16b': (2.8, dict(fwd=0.5, tilt=12)),
         's17':  (5.4, dict(right=0.06)),
@@ -633,7 +633,7 @@ if os.environ.get('ANIM'):
         's19':  (2.8, dict(push=0.06)),
         's20a': (2.2, dict(push=0.15)),
         's20b': (2.2, dict(right=0.15, ffollow=True)),
-        's20c': (2.2, dict(push=0.18, tilt=-6)),
+        's20c': (2.2, dict(push=0.13, tilt=-6)),
         's21a': (3.2, dict(fwd=0.4)),
         's21b': (3.0, dict(fwd=-1.5, dz=1.0)),
     }

@@ -781,20 +781,20 @@ if os.environ.get('ANIM'):
     # camera plan v2 (/root/isdal-v2/CAMERA_PLAN_B.md, approved 2026-12-08): moves sized to be felt, valley travels left -> right
     MOVES = {
         's13a': (4.6, dict(push=2.6, orbit=20)),                     # overhead crane down + turn
-        's13b': (1.8, dict(right=0.35, rack=(1.0, 'SITE'))),          # low slide past the grass, focus marker -> boulder
+        's13b': (1.8, dict(right0=-0.35, right=0.35, rack=(1.0, 'SITE'))),   # low slide L->R ending at the old (clear) position
         's14a': (3.7, dict(right=1.0, push=0.4)),                     # low tracking dolly past the boulder edge
-        's14b': (7.0, dict(push=0.5, orbit=8)),                       # slow push-in with a small arc: the tension shot
-        's15':  (4.3, dict(orbit=40, push=0.15)),
+        's14b': (7.0, dict(push=0.32, orbit=8)),                       # slow push-in with a small arc: the tension shot
+        's15':  (4.3, dict(orbit=30, push=0.05)),
         's16a': (6.1, dict(orbit=60, dz=-0.4)),                       # low orbit round the boulder
         's16b': (2.8, dict(fwd=1.2, tilt=25)),                        # along the footprints, tilt up into the fog
-        's17':  (5.4, dict(right=0.25, ffollow=True)),                # macro slide along the ribbon
+        's17':  (5.4, dict(right=0.1, up=-0.045, ffollow=True)),      # macro slide down along the ribbon
         's18':  (7.2, dict(right0=-0.5, right=1.0, ffollow=True)),    # items pass through frame left -> right
         's19':  (2.8, dict(push=0.06)),
         's20a': (2.2, dict(push=0.15)),
         's20b': (2.2, dict(right=0.15, ffollow=True)),
-        's20c': (2.2, dict(push=0.18, tilt=-6)),
+        's20c': (2.2, dict(push=0.13, tilt=-6)),
         's21a': (3.2, dict(fwd=1.0)),                                 # ground-level dolly toward the boulder
-        's21b': (3.0, dict(fwd=-4.0, dz=3.0)),                        # big crane back and up: the release
+        's21b': (3.0, dict(fwd=-8.0, dz=5.0)),                        # big crane back and up: the release
     }
     def ease(s, dur, T=0.4):
         d = (lambda x: x * x / (2 * T) if x < T else x - T / 2)
