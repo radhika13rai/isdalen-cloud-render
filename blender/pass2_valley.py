@@ -181,8 +181,11 @@ def mocap_hook(k, t):
         ca_all = clip(spec['all'][0][2])
         apply_rot(a_, CHILD, rot_eval(spec['all'], t), ca_all, Q, only=BODY_ROT)
         if spec.get('arms_hold'):
-            for bn in list(ARMS) + ['clavicle_l', 'clavicle_r']:
+            for bn in ['clavicle_l', 'clavicle_r']:
                 if bn in a_.pose.bones: a_.pose.bones[bn].matrix_basis = B[0][bn].copy()
+            bpy.context.view_layer.update()
+            # fixed rest pose for the whole shot: arms hang wide and slightly forward, hands clear outside the knees
+            for sd_ in 'lr': arms_down(a_, sd_, fwd=spec.get('hold_fwd', 0.3), out=spec.get('hold_out', 0.42), bend=0.3)
         for tb, j0, j1 in MAP:
             if tb not in ARMS or spec.get('arms_hold'): continue
             if Parm is not None and tb in ARMS:
