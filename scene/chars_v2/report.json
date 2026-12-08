@@ -250,7 +250,7 @@
    "knitted_hat_01",
    "skin:young_caucasian_female.mhmat",
    "eyes:high-poly.mhclo",
-   "hair:braid01.mhclo",
+   "hair:ponytail01.mhclo",
    "eyebrows:eyebrow010.mhclo",
    "eyelashes:eyelashes01.mhclo"
   ],
@@ -312,15 +312,15 @@
   "meshes": [
    "girl1.body",
    "girl1.boots_ankle",
-   "girl1.braid01",
    "girl1.eyebrow010",
    "girl1.eyelashes01",
    "girl1.f_lusekofta",
    "girl1.high-poly",
    "girl1.knitted_hat_01",
-   "girl1.pants_wool"
+   "girl1.pants_wool",
+   "girl1.ponytail01"
   ],
-  "size": 86481280,
+  "size": 87736244,
   "height": 1.205639123916626
  },
  "girl2": {
@@ -331,7 +331,7 @@
    "elvs_beanie_slouch",
    "skin:young_caucasian_female.mhmat",
    "eyes:high-poly.mhclo",
-   "hair:bob01.mhclo",
+   "hair:long01.mhclo",
    "eyebrows:eyebrow010.mhclo",
    "eyelashes:eyelashes01.mhclo"
   ],
@@ -391,7 +391,6 @@
    "ball_r"
   ],
   "meshes": [
-   "girl2.bob01",
    "girl2.body",
    "girl2.boots_ankle",
    "girl2.elvs_beanie_slouch",
@@ -399,9 +398,10 @@
    "girl2.eyelashes01",
    "girl2.high-poly",
    "girl2.knitted_sweater_01",
+   "girl2.long01",
    "girl2.pants_wool"
   ],
-  "size": 30212588,
+  "size": 28747812,
   "height": 1.1171936988830566
  },
  "cop_a": {
@@ -493,7 +493,7 @@
    "uniform_cap",
    "skin:young_caucasian_male.mhmat",
    "eyes:high-poly.mhclo",
-   "hair:short03.mhclo",
+   "hair:short02.mhclo",
    "eyebrows:eyebrow002.mhclo",
    "eyelashes:eyelashes01.mhclo"
   ],
@@ -558,12 +558,12 @@
    "cop_b.eyebrow002",
    "cop_b.eyelashes01",
    "cop_b.high-poly",
-   "cop_b.short03",
+   "cop_b.short02",
    "cop_b.uniform_cap",
    "cop_b.uniform_jacket",
    "cop_b.uniform_pants"
   ],
-  "size": 29175868,
+  "size": 30384536,
   "height": 1.6988701820373535
  }
 }
