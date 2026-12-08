@@ -140,8 +140,8 @@ SHOTMOC = {
              'copa': dict(all=[(0, 1.8, '82_08', 1.0, 2.8, 'lin')], move=False, anchor=('82_08', 1.0)),
              'det':  dict(all=[(0, 1.8, '23_03', 2.0, 3.05, 'pp')], move=False, anchor=('23_03', 2.4))},
     's14a': {'det':  dict(all=[(0, 3.7, '23_03', 2.0, 3.05, 'pp')],
-                          # arms: CMU 69_74 one-handed reach to the ground and back (touch-down ~2.4 s, on "concrete wall"); replaced 80_22 hat-touch (user: funny)
-                          arms=[(0, 3.7, '69_74', 0.45, 4.15, 'lin')],
+                          # arms held still in the framed crouch pose, following the torso (user: no hand movement; hat-touch and reach both looked wrong)
+                          arms_hold=True,
                           move=False, anchor=('23_03', 2.4)),
              'copa': dict(all=[(0, 3.7, '82_08', 1.0, 4.7, 'lin')], move=False, anchor=('82_08', 1.0))},
     # 14b is a close-up framed on the v1 pose: keep that pose, add the mocap's upper-body motion as scaled deltas
@@ -180,8 +180,11 @@ def mocap_hook(k, t):
         # arms: bone directions (the CMU wrist/forearm roll does not transfer cleanly to this A-pose rig)
         ca_all = clip(spec['all'][0][2])
         apply_rot(a_, CHILD, rot_eval(spec['all'], t), ca_all, Q, only=BODY_ROT)
+        if spec.get('arms_hold'):
+            for bn in list(ARMS) + ['clavicle_l', 'clavicle_r']:
+                if bn in a_.pose.bones: a_.pose.bones[bn].matrix_basis = B[0][bn].copy()
         for tb, j0, j1 in MAP:
-            if tb not in ARMS: continue
+            if tb not in ARMS or spec.get('arms_hold'): continue
             if Parm is not None and tb in ARMS:
                 # arms come from another clip: turn that clip's facing onto the body clip's facing, frame by frame
                 ha, hb = heading(Parm), heading(Pall); aa = math.atan2(ha.x * hb.y - ha.y * hb.x, ha.dot(hb))
