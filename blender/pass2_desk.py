@@ -26,7 +26,7 @@ try:
     D19 = Vector((pc19[0], pc19[1], 0)) - Vector((CAMINFO['s19'][1].x, CAMINFO['s19'][1].y, 0))
     def p19_hook(k, t):
         if k != 's19': return
-        w = smooth(t / 1.7); off = D19 * (1 - w)
+        w = smooth(t / 2.6); off = D19 * 1.2 * (1 - w)          # camera plan v2: bigger, slower slide onto the print
         cam = cams['s19']; cam.location = cam.location + off
         cam.data.dof.focus_distance = ((CAMINFO['s19'][3] + off) - cam.location).length
     ANIM_HOOKS.append(p19_hook)

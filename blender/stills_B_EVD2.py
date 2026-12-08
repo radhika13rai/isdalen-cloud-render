@@ -625,15 +625,15 @@ if os.environ.get('ANIM'):
         's13b': (1.8, dict(fwd=0.15, rack=(1.2, 'SITE'))),
         's14a': (3.7, dict(right=0.3)),
         's14b': (7.0, dict(fwd=0.3)),
-        's15':  (4.3, dict(orbit=15, dz=-0.06)),
+        's15':  (4.3, dict(orbit=40, push=0.15)),
         's16a': (6.1, dict(orbit=25)),
         's16b': (2.8, dict(fwd=0.5, tilt=12)),
         's17':  (5.4, dict(right=0.06)),
         's18':  (7.2, dict(right=0.8)),
-        's19':  (2.8, dict(fwd=0.05)),
-        's20a': (2.2, dict(fwd=0.06)),
-        's20b': (2.2, dict(dz=-0.06, fwd=0.02)),
-        's20c': (2.2, dict(right=0.06)),
+        's19':  (2.8, dict(push=0.06)),
+        's20a': (2.2, dict(push=0.15)),
+        's20b': (2.2, dict(right=0.15, ffollow=True)),
+        's20c': (2.2, dict(push=0.18, tilt=-6)),
         's21a': (3.2, dict(fwd=0.4)),
         's21b': (3.0, dict(fwd=-1.5, dz=1.0)),
     }
@@ -660,8 +660,9 @@ if os.environ.get('ANIM'):
         os.makedirs(f'{OUT}/{k}', exist_ok=True)
         for f in range(fa, fb + 1):
             t = (f - 1) / FPS; u = ease(t, dur)
-            loc = L0 + fwd * mv.get('fwd', 0) * u + rgt * mv.get('right', 0) * u + upv * mv.get('up', 0) * u + Vector((0, 0, mv.get('dz', 0) * u))
-            look = K0 + upv * mv.get('up', 0) * u + rgt * mv.get('right', 0) * u + fwd * mv.get('fwd', 0) * u
+            sl = mv.get('right0', 0) + mv.get('right', 0) * u          # lateral slide (start offset + travel)
+            loc = L0 + fwd * (mv.get('fwd', 0) * u + mv.get('push', 0) * u) + rgt * sl + upv * mv.get('up', 0) * u + Vector((0, 0, mv.get('dz', 0) * u))
+            look = K0 + upv * mv.get('up', 0) * u + rgt * sl + fwd * mv.get('fwd', 0) * u   # 'push' moves only the camera
             if mv.get('orbit'):
                 rot = Matrix.Rotation(math.radians(-mv['orbit'] * u), 4, 'Z'); loc = look + rot @ (loc - look)
             if mv.get('tilt'):
@@ -672,6 +673,7 @@ if os.environ.get('ANIM'):
             if 'rack' in mv:
                 tr0 = mv['rack'][0]; w = min(1, max(0, (t - (tr0 - 0.3)) / 0.6)); w = w * w * (3 - 2 * w)
                 cam.data.dof.focus_distance = ((F0.lerp(F1, w)) - loc).length
+            elif mv.get('ffollow'): cam.data.dof.focus_distance = ((F0 + rgt * sl) - loc).length   # focus travels with the slide
             else: cam.data.dof.focus_distance = (F0 - loc).length
             for pb_, base, amp, ph_, fr in BONES: pb_.matrix_basis = base.copy()
             for h_ in ANIM_HOOKS: h_(k, t)

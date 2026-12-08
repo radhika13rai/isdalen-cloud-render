@@ -5,6 +5,9 @@ from mathutils import Vector, Matrix, Quaternion, Euler, noise
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, CHARS, CACHE = argv[0], argv[1], argv[2]
+if os.path.isdir(CHARS.rstrip('/') + '_v2') and not os.environ.get('CHARS_V1'):
+    CHARS = CHARS.rstrip('/') + '_v2'      # cast v2 (2026-12-08): individual faces, no hair over faces
+SKIN_DIR = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'skin')
 SAMPLES = int(argv[3]) if len(argv) > 3 else 256
 os.makedirs(OUT, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
 random.seed(1970)
@@ -310,7 +313,15 @@ def import_cast(name, loc, face_to, blue=False):
         for p in o.data.polygons: p.use_smooth = True
         if nm.endswith('body'):
             body = o
-            for m in o.data.materials: skin_up(m, blue, SKIN_SAT.get(name, 1.0))
+            for m in o.data.materials:
+                skin_up(m, False, 1.0)        # base settings (roughness, SSS radius)
+                try:                          # skin v2: tone, lips, flush, pores, SSS (blue extras tinted after the detail)
+                    sys.path.insert(0, os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])))
+                    import skin_v2 as SV
+                    ok_ = SV.skin_v2(m, SKIN_DIR, tone=SV.TONES.get(name, (0.9, 0.8, 0.72)), lip=SV.LIPS.get(name, (0.6, 0.4, 0.4)), blue=(lin(0xa8c8ea) if blue else None))
+                    if not ok_: skin_up(m, blue, SKIN_SAT.get(name, 1.0))
+                except Exception as e_:
+                    log('skin_v2 failed', name, e_); skin_up(m, blue, SKIN_SAT.get(name, 1.0))
         elif 'boot' in nm or 'shoe' in nm or 'botas' in nm:
             o.data.materials.clear(); o.data.materials.append(SHOE)
         else:
@@ -767,22 +778,23 @@ if os.environ.get('ANIM'):
     # 'orbit' degrees about the look point (positive = clockwise seen from above), 'tilt' raises the look point (degrees),
     # 'rack' = (time_s, focus point) changes focus from the start point to that point around that time
     def _v(k, i): return CAMINFO[k][i]
+    # camera plan v2 (/root/isdal-v2/CAMERA_PLAN_B.md, approved 2026-12-08): moves sized to be felt, valley travels left -> right
     MOVES = {
-        's13a': (4.6, dict(fwd=0.0, up=0.55, orbit=6, dz=-0.5)),
-        's13b': (1.8, dict(fwd=0.15, rack=(1.2, 'SITE'))),
-        's14a': (3.7, dict(right=0.3)),
-        's14b': (7.0, dict(fwd=0.3)),
-        's15':  (4.3, dict(orbit=15, dz=-0.06)),
-        's16a': (6.1, dict(orbit=25)),
-        's16b': (2.8, dict(fwd=0.5, tilt=12)),
-        's17':  (5.4, dict(right=0.06)),
-        's18':  (7.2, dict(right=0.8)),
-        's19':  (2.8, dict(fwd=0.05)),
-        's20a': (2.2, dict(fwd=0.06)),
-        's20b': (2.2, dict(dz=-0.06, fwd=0.02)),
-        's20c': (2.2, dict(right=0.06)),
-        's21a': (3.2, dict(fwd=0.4)),
-        's21b': (3.0, dict(fwd=-1.5, dz=1.0)),
+        's13a': (4.6, dict(push=2.6, orbit=20)),                     # overhead crane down + turn
+        's13b': (1.8, dict(right=0.35, rack=(1.0, 'SITE'))),          # low slide past the grass, focus marker -> boulder
+        's14a': (3.7, dict(right=1.0, push=0.4)),                     # low tracking dolly past the boulder edge
+        's14b': (7.0, dict(push=0.5, orbit=8)),                       # slow push-in with a small arc: the tension shot
+        's15':  (4.3, dict(orbit=40, push=0.15)),
+        's16a': (6.1, dict(orbit=60, dz=-0.4)),                       # low orbit round the boulder
+        's16b': (2.8, dict(fwd=1.2, tilt=25)),                        # along the footprints, tilt up into the fog
+        's17':  (5.4, dict(right=0.25, ffollow=True)),                # macro slide along the ribbon
+        's18':  (7.2, dict(right0=-0.5, right=1.0, ffollow=True)),    # items pass through frame left -> right
+        's19':  (2.8, dict(push=0.06)),
+        's20a': (2.2, dict(push=0.15)),
+        's20b': (2.2, dict(right=0.15, ffollow=True)),
+        's20c': (2.2, dict(push=0.18, tilt=-6)),
+        's21a': (3.2, dict(fwd=1.0)),                                 # ground-level dolly toward the boulder
+        's21b': (3.0, dict(fwd=-4.0, dz=3.0)),                        # big crane back and up: the release
     }
     def ease(s, dur, T=0.4):
         d = (lambda x: x * x / (2 * T) if x < T else x - T / 2)
@@ -807,8 +819,9 @@ if os.environ.get('ANIM'):
         os.makedirs(f'{OUT}/{k}', exist_ok=True)
         for f in range(fa, fb + 1):
             t = (f - 1) / FPS; u = ease(t, dur)
-            loc = L0 + fwd * mv.get('fwd', 0) * u + rgt * mv.get('right', 0) * u + upv * mv.get('up', 0) * u + Vector((0, 0, mv.get('dz', 0) * u))
-            look = K0 + upv * mv.get('up', 0) * u + rgt * mv.get('right', 0) * u + fwd * mv.get('fwd', 0) * u
+            sl = mv.get('right0', 0) + mv.get('right', 0) * u          # lateral slide (start offset + travel)
+            loc = L0 + fwd * (mv.get('fwd', 0) * u + mv.get('push', 0) * u) + rgt * sl + upv * mv.get('up', 0) * u + Vector((0, 0, mv.get('dz', 0) * u))
+            look = K0 + upv * mv.get('up', 0) * u + rgt * sl + fwd * mv.get('fwd', 0) * u   # 'push' moves only the camera
             if mv.get('orbit'):
                 rot = Matrix.Rotation(math.radians(-mv['orbit'] * u), 4, 'Z'); loc = look + rot @ (loc - look)
             if mv.get('tilt'):
@@ -819,6 +832,7 @@ if os.environ.get('ANIM'):
             if 'rack' in mv:
                 tr0 = mv['rack'][0]; w = min(1, max(0, (t - (tr0 - 0.3)) / 0.6)); w = w * w * (3 - 2 * w)
                 cam.data.dof.focus_distance = ((F0.lerp(F1, w)) - loc).length
+            elif mv.get('ffollow'): cam.data.dof.focus_distance = ((F0 + rgt * sl) - loc).length   # focus travels with the slide
             else: cam.data.dof.focus_distance = (F0 - loc).length
             for pb_, base, amp, ph_, fr in BONES: pb_.matrix_basis = base.copy()
             for h_ in ANIM_HOOKS: h_(k, t)
