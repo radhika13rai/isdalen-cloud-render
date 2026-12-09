@@ -149,7 +149,7 @@ SHOTMOC = {
     # 11b: she has stopped under the lamp: standing (82_08 standing part, breathing only)
     's11b': {'woman': dict(keep=('neck_01',), all=[(0, 3.5, '82_08', 1.0, 4.5, 'lin')], move=False, anchor=('82_08', 1.0))},
     # 12: her reflection walks right to left across the window and is gone by ~5 s; she holds once out of frame
-    's12':  {'woman': dict(keep=('neck_01',), all=[(0, 4.4, '82_08', 9.2, 13.6, 'lin'), (4.4, 7.2, '82_08', 13.6, 13.6, 'lin')], move=True, anchor=('82_08', 9.2))},
+    's12':  {'woman': dict(keep=('neck_01',), all=[(0, 4.8, '82_08', 9.2, 14.0, 'lin'), (4.8, 7.2, '82_08', 14.0, 14.0, 'lin')], move=True, anchor=('82_08', 9.2))},
 }
 def mocap_setup(k):
     # rest pose from the start, placement from this shot's SHOT_PREP (the woman stands somewhere else in each street shot)
