@@ -378,6 +378,8 @@ def shot(k):
     return cams[k]
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s11a', 's11b', 's12']
 def SHOT_PREP(k):
+    # 11b: sky fill down so the lamp behind her leaves her face in shadow with a rim of light (motion plan)
+    wn.nodes['Background'].inputs['Strength'].default_value = 0.12 if k == 's11b' else 1.0
     if k == 's11a': wa.location = (0.6, 4.2, 0); wa.rotation_euler = (0, 0, math.atan2(0.3, -7.8)); bpy.context.view_layer.update()
     if k == 's11b': wa.location = S11B_AT; wa.rotation_euler = (0, 0, math.pi); bpy.context.view_layer.update()
     shot(k)

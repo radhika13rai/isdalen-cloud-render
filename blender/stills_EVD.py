@@ -287,7 +287,7 @@ for k in ([] if os.environ.get('ANIM') else ONLY):
 
 # camera plan A (/root/isdal-v2/CAMERA_PLAN_A.md, approved 2026-12-09)
 MOVES = {
-    's06': (3.9, dict(push=0.12)),                                  # macro push along the collar to the cut label
+    's06': (3.9, dict(push=0.05)),                                  # macro push along the collar to the cut label
     's08': (2.2, dict(cuts=(5, 0.03))),                             # five hard cuts, each card drifting its own way
     's09': (2.7, dict(right0=-0.17, right=0.35, ffollow=True)),    # track from the wig to the banknotes
     's10': (2.4, dict(push=0.07)),                                  # macro push down the diary page
