@@ -4,6 +4,9 @@ from mathutils import Vector, Matrix, Quaternion, noise
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, CHARS, CACHE = argv[0], argv[1], argv[2]
+if os.path.isdir(CHARS.rstrip('/') + '_v2') and not os.environ.get('CHARS_V1'):
+    CHARS = CHARS.rstrip('/') + '_v2'      # cast v2 (2026-12-08): individual faces, no hair over faces
+SKIN_DIR = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'skin')
 SAMPLES = int(argv[3]) if len(argv) > 3 else 256
 os.makedirs(OUT, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
 random.seed(1970)
@@ -309,7 +312,15 @@ def import_cast(name, loc, face_to, blue=False):
         for p in o.data.polygons: p.use_smooth = True
         if nm.endswith('body'):
             body = o
-            for m in o.data.materials: skin_up(m, blue, SKIN_SAT.get(name, 1.0))
+            for m in o.data.materials:
+                skin_up(m, False, 1.0)        # base settings (roughness, SSS radius)
+                try:                          # skin v2: tone, lips, flush, pores, SSS (blue extras tinted after the detail)
+                    sys.path.insert(0, os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])))
+                    import skin_v2 as SV
+                    ok_ = SV.skin_v2(m, SKIN_DIR, tone=SV.TONES.get(name, (0.9, 0.8, 0.72)), lip=SV.LIPS.get(name, (0.6, 0.4, 0.4)), blue=(lin(0xa8c8ea) if blue else None))
+                    if not ok_: skin_up(m, blue, SKIN_SAT.get(name, 1.0))
+                except Exception as e_:
+                    log('skin_v2 failed', name, e_); skin_up(m, blue, SKIN_SAT.get(name, 1.0))
         elif 'boot' in nm or 'shoe' in nm or 'botas' in nm:
             o.data.materials.clear(); o.data.materials.append(SHOE)
         else:
