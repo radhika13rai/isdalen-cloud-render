@@ -343,7 +343,8 @@ cams = {}
 # 11a: from behind, low, rain between us and her
 cams['s11a'] = camera('s11a', (0.1, 0.4, 1.25), (0.8, 9, 1.4), 40, (0.6, 4.2, 1.2), 2.4)
 # 11b: profile under the lamp, face half in shadow
-wa.location = (2.0, 7.2, 0); wa.rotation_euler = (0, 0, math.radians(0)); bpy.context.view_layer.update(); hz = wa.matrix_world @ wa.pose.bones['head'].head
+S11B_AT = (2.0, 6.5, 0)   # lamp (y 7.5) behind her: face in shadow, rim light only (motion plan)
+wa.location = S11B_AT; wa.rotation_euler = (0, 0, math.pi); bpy.context.view_layer.update(); hz = wa.matrix_world @ wa.pose.bones['head'].head
 
 _dup = None
 
@@ -373,10 +374,23 @@ def shot(k):
     if k == 's12':   # her reflection in the wet shop window as she passes
         # she walks along the shop front just out of frame; the glass catches her profile
         wa.location = (2.0, 3.8, 0); wa.rotation_euler = (0, 0, math.pi); bpy.context.view_layer.update()
-        cams['s12'] = camera('s12', (1.4, 1.0, 1.55), (2.88, 3.0, 1.45), 60, (2.88, 2.8, 1.5), 2.8)
+        cams['s12'] = camera('s12', (1.75, 2.0, 1.45), (2.88, 3.3, 1.4), 70, (2.88, 3.3, 1.45), 2.8)
     return cams[k]
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s11a', 's11b', 's12']
-for k in ONLY:
+def SHOT_PREP(k):
     if k == 's11a': wa.location = (0.6, 4.2, 0); wa.rotation_euler = (0, 0, math.atan2(0.3, -7.8)); bpy.context.view_layer.update()
-    if k == 's11b': wa.location = (2.0, 7.2, 0); wa.rotation_euler = (0, 0, math.pi); bpy.context.view_layer.update()
-    sc.camera = shot(k); r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+    if k == 's11b': wa.location = S11B_AT; wa.rotation_euler = (0, 0, math.pi); bpy.context.view_layer.update()
+    shot(k)
+for k in ([] if os.environ.get('ANIM') else ONLY):
+    SHOT_PREP(k)
+    sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+# camera plan A (/root/isdal-v2/CAMERA_PLAN_A.md, approved 2026-12-09)
+MOVES = {
+    's11a': (4.2, dict(fwd=1.2)),                                   # follow behind her down the street
+    's11b': (3.5, dict(orbit0=35, orbit=-35)),                      # arc from behind round to her profile (face in shadow)
+    's12':  (7.2, dict(push=0.35)),                                 # slow push on the shop window
+}
+
+
+if os.environ.get('ANIM'):
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'anim_moves.py')).read())

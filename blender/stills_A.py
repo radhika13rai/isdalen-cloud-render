@@ -499,5 +499,17 @@ sc.view_settings.exposure = 0.15
 sc.view_settings.exposure = 0.0
 if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else list(cams)
-for k in ONLY:
+for k in ([] if os.environ.get('ANIM') else ONLY):
     sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+
+# camera plan A (/root/isdal-v2/CAMERA_PLAN_A.md, approved 2026-12-09)
+MOVES = {
+    's01': (4.6, dict(fwd=12.0, tilt=-15)),                        # aerial drift forward, tilting down over the valley
+    's02': (6.1, dict(right0=-1.0, right=2.0, ffollow=True)),      # low dolly L->R along the scree
+    's03': (5.3, dict(fwd=1.6, push=0.5)),                          # follow the family, closing on the father as he stops
+    's04': (3.8, dict(push=0.6, rack_from=0.35, rack_t=3.3)),       # his POV: push between boulders, focus racks to the shape
+    's05': (2.7, dict(right=0.04, ffollow=True)),                   # macro slide across the charred patch
+}
+
+if os.environ.get('ANIM'):
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'anim_moves.py')).read())

@@ -282,5 +282,16 @@ sc.view_settings.exposure = 0.15
 sc.view_settings.exposure = 0.0
 if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else list(cams)
-for k in ONLY:
+for k in ([] if os.environ.get('ANIM') else ONLY):
     sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+
+# camera plan A (/root/isdal-v2/CAMERA_PLAN_A.md, approved 2026-12-09)
+MOVES = {
+    's06': (3.9, dict(push=0.12)),                                  # macro push along the collar to the cut label
+    's08': (2.2, dict(cuts=(5, 0.03))),                             # five hard cuts, each card drifting its own way
+    's09': (2.7, dict(right0=-0.17, right=0.35, ffollow=True)),    # track from the wig to the banknotes
+    's10': (2.4, dict(push=0.07)),                                  # macro push down the diary page
+}
+
+if os.environ.get('ANIM'):
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'anim_moves.py')).read())

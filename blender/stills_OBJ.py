@@ -237,5 +237,14 @@ sc.view_settings.exposure = 0.15
 sc.view_settings.exposure = 0.0
 if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else list(cams)
-for k in ONLY:
+for k in ([] if os.environ.get('ANIM') else ONLY):
     sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+
+# camera plan A (/root/isdal-v2/CAMERA_PLAN_A.md, approved 2026-12-09)
+MOVES = {
+    's07b': (2.8, dict(push=0.4)),                                  # continues the archive-photo push into the suitcases
+    'title': (6.0, dict(orbit=30)),                                 # orbit round the floating evidence
+}
+
+if os.environ.get('ANIM'):
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'anim_moves.py')).read())
