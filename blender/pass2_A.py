@@ -9,6 +9,7 @@ if 'GZ' not in globals():
     else:
         def GZ(x, y): return 0.0          # flat street
 if 'SITE' not in globals(): SITE = (0.0, 0.0)
+CHILD.update({'foot_l': 'ball_l', 'foot_r': 'ball_r'})   # feet are retargeted too (as in stills_B)
 ANIM_HOOKS = globals().get('ANIM_HOOKS', []); ANIM_SETUP = globals().get('ANIM_SETUP', [])
 # ===== second pass (valley): fog drift, grass sway, character motion, fog projection =====
 # exec'd inside stills_B.py just before the ANIMATION block, only when ANIM=1.
