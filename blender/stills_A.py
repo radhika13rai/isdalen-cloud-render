@@ -511,5 +511,8 @@ MOVES = {
     's05': (2.7, dict(right=0.04, ffollow=True)),                   # macro slide across the charred patch
 }
 
+if os.environ.get('ANIM') and not os.environ.get('NOPASS2'):
+    ANIM_HOOKS = []; ANIM_SETUP = []
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'pass2_A.py')).read())
 if os.environ.get('ANIM'):
     exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'anim_moves.py')).read())

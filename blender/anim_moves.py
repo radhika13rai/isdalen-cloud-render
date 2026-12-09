@@ -22,6 +22,7 @@ for k in ONLY:
     dur, mv = MOVES[k]; nf = int(round(dur * FPS)); fa, fb = 1, nf
     if os.environ.get('FRAMES'): fa, fb = [int(x) for x in os.environ['FRAMES'].split('-')]; fb = min(fb, nf)
     if 'SHOT_PREP' in globals(): SHOT_PREP(k)
+    for h_ in globals().get('ANIM_SETUP', []): h_(k)
     cam = cams[k]; sc.camera = cam; bpy.context.view_layer.update()
     L0 = cam.matrix_world.to_translation(); fwd = (cam.matrix_world.to_3x3() @ Vector((0, 0, -1))).normalized()
     D0 = cam.data.dof.focus_distance; K0 = L0 + fwd * D0; F0 = K0.copy()
@@ -49,7 +50,9 @@ for k in ONLY:
             rt = mv.get('rack_t', dur - 0.5); w = min(1, max(0, (t - (rt - 0.6)) / 0.6)); w = w * w * (3 - 2 * w)
             fd = fd * (mv['rack_from'] + (1 - mv['rack_from']) * w)
         cam.data.dof.focus_distance = fd
-        for pb_, base, amp, ph_, fr in _BONES:
-            pb_.matrix_basis = base @ Matrix.Rotation(math.radians(amp) * math.sin(2 * math.pi * fr * t + ph_), 4, 'X')
+        for pb_, base, amp, ph_, fr in _BONES: pb_.matrix_basis = base.copy()
+        for h_ in globals().get('ANIM_HOOKS', []): h_(k, t)          # fog drift, grass sway, mocap
+        for pb_, base, amp, ph_, fr in _BONES:                         # breathing on top
+            pb_.matrix_basis = pb_.matrix_basis @ Matrix.Rotation(math.radians(amp) * math.sin(2 * math.pi * fr * t + ph_), 4, 'X')
         r.filepath = f'{OUT}/{k}/{f:04d}.png'; bpy.ops.render.render(write_still=True); log('frame', k, f, '/', nf)
     log('done', k)
