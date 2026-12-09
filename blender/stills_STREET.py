@@ -344,7 +344,7 @@ cams = {}
 cams['s11a'] = camera('s11a', (0.1, 0.4, 1.25), (0.8, 9, 1.4), 40, (0.6, 4.2, 1.2), 2.4)
 # 11b: profile under the lamp, face half in shadow
 S11B_AT = (2.0, 6.5, 0)   # lamp (y 7.5) behind her: face in shadow, rim light only (motion plan)
-wa.location = S11B_AT; wa.rotation_euler = (0, 0, math.pi); bpy.context.view_layer.update(); hz = wa.matrix_world @ wa.pose.bones['head'].head
+wa.location = S11B_AT; wa.rotation_euler = (0, 0, 0); bpy.context.view_layer.update(); hz = wa.matrix_world @ wa.pose.bones['head'].head
 
 _dup = None
 
@@ -381,7 +381,7 @@ def SHOT_PREP(k):
     # 11b: sky fill down so the lamp behind her leaves her face in shadow with a rim of light (motion plan)
     wn.nodes['Background'].inputs['Strength'].default_value = 0.12 if k == 's11b' else 1.0
     if k == 's11a': wa.location = (0.6, 4.2, 0); wa.rotation_euler = (0, 0, math.atan2(0.3, -7.8)); bpy.context.view_layer.update()
-    if k == 's11b': wa.location = S11B_AT; wa.rotation_euler = (0, 0, math.pi); bpy.context.view_layer.update()
+    if k == 's11b': wa.location = S11B_AT; wa.rotation_euler = (0, 0, 0); bpy.context.view_layer.update()
     shot(k)
 for k in ([] if os.environ.get('ANIM') else ONLY):
     SHOT_PREP(k)
