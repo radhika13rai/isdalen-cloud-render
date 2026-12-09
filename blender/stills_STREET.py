@@ -343,7 +343,7 @@ cams = {}
 # 11a: from behind, low, rain between us and her
 cams['s11a'] = camera('s11a', (0.1, 0.4, 1.25), (0.8, 9, 1.4), 40, (0.6, 4.2, 1.2), 2.4)
 # 11b: profile under the lamp, face half in shadow
-S11B_AT = (2.0, 6.5, 0)   # lamp (y 7.5) behind her: face in shadow, rim light only (motion plan)
+S11B_AT = (1.5, 6.5, 0)   # lamp (x 1.95, y 7.5) behind her and on the far side from the camera   # lamp (y 7.5) behind her: face in shadow, rim light only (motion plan)
 wa.location = S11B_AT; wa.rotation_euler = (0, 0, 0); bpy.context.view_layer.update(); hz = wa.matrix_world @ wa.pose.bones['head'].head
 
 _dup = None
@@ -373,7 +373,7 @@ cy.volume_step_rate = 1
 def shot(k):
     if k == 's12':   # her reflection in the wet shop window as she passes
         # she walks along the shop front just out of frame; the glass catches her profile
-        wa.location = (2.0, 3.8, 0); wa.rotation_euler = (0, 0, math.pi); bpy.context.view_layer.update()
+        wa.location = (1.2, 3.8, 0); wa.rotation_euler = (0, 0, math.pi)   # behind the camera: only her reflection shows; bpy.context.view_layer.update()
         cams['s12'] = camera('s12', (1.75, 2.0, 1.45), (2.88, 3.3, 1.4), 70, (2.88, 3.3, 1.45), 2.8)
     return cams[k]
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s11a', 's11b', 's12']

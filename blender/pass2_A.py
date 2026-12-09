@@ -144,11 +144,11 @@ SHOTMOC = {
             'girl1':  dict(all=[(0, 4.3, '82_08', 6.4, 10.7, 'lin'), (4.3, 5.3, '82_08', 10.7, 10.7, 'lin')], move=True, anchor=('82_08', 6.4)),
             'girl2':  dict(all=[(0, 4.3, '82_08', 6.2, 10.5, 'lin'), (4.3, 5.3, '82_08', 10.5, 10.5, 'lin')], move=True, anchor=('82_08', 6.2))},
     # 11a: the woman walks away down the street at a measured pace
-    's11a': {'woman': dict(all=[(0, 4.2, '82_08', 6.0, 10.2, 'lin')], move=True, anchor=('82_08', 6.0))},
+    's11a': {'woman': dict(keep=('neck_01',), all=[(0, 4.2, '82_08', 6.0, 10.2, 'lin')], move=True, anchor=('82_08', 6.0))},
     # 11b: she has stopped under the lamp: standing, head slightly down (82_08 standing part)
-    's11b': {'woman': dict(all=[(0, 3.5, '82_08', 1.0, 4.5, 'lin')], move=False, anchor=('82_08', 1.0))},
+    's11b': {'woman': dict(keep=('neck_01',), all=[(0, 3.5, '82_08', 1.0, 4.5, 'lin')], move=False, anchor=('82_08', 1.0))},
     # 12: her reflection walks right to left past the window
-    's12':  {'woman': dict(all=[(0, 7.2, '82_08', 6.0, 13.2, 'lin')], move=True, anchor=('82_08', 6.0))},
+    's12':  {'woman': dict(keep=('neck_01',), all=[(0, 7.2, '82_08', 6.0, 13.2, 'lin')], move=True, anchor=('82_08', 6.0))},
 }
 def mocap_setup(k):
     # rest pose from the start, placement from this shot's SHOT_PREP (the woman stands somewhere else in each street shot)
@@ -187,6 +187,9 @@ def mocap_hook(k, t):
         # arms: bone directions (the CMU wrist/forearm roll does not transfer cleanly to this A-pose rig)
         ca_all = clip(spec['all'][0][2])
         apply_rot(a_, CHILD, rot_eval(spec['all'], t), ca_all, Q, only=BODY_ROT)
+        for bn in spec.get('keep', ()):          # bones held in the framed pose (the woman's neck: 82_08 tips her head back on this rig)
+            if bn in a_.pose.bones: a_.pose.bones[bn].matrix_basis = B[0][bn].copy()
+        bpy.context.view_layer.update()
         if spec.get('arms_hold'):
             for bn in ['clavicle_l', 'clavicle_r']:
                 if bn in a_.pose.bones: a_.pose.bones[bn].matrix_basis = B[0][bn].copy()
