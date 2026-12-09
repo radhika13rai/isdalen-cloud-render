@@ -139,16 +139,17 @@ def heading(Pj):
     r = Pj['RightUpLeg'] - Pj['LeftUpLeg']; r.z = 0; r.normalize(); return Vector((0, 0, 1)).cross(r).normalized()
 # per shot: name -> dict(all=segs, arms=segs|None, move=bool, anchor=(clip, src_t), yaw=deg)
 SHOTMOC = {
-    # 3: the family walks up the trail (CMU 82_08 casual walk); the father stops mid-step at 3.8 s, the girls one step later
-    's03': {'father': dict(all=[(0, 3.8, '82_08', 6.0, 9.8, 'lin'), (3.8, 5.3, '82_08', 9.8, 9.8, 'lin')], move=True, anchor=('82_08', 6.0)),
-            'girl1':  dict(all=[(0, 4.3, '82_08', 6.4, 10.7, 'lin'), (4.3, 5.3, '82_08', 10.7, 10.7, 'lin')], move=True, anchor=('82_08', 6.4)),
-            'girl2':  dict(all=[(0, 4.3, '82_08', 6.2, 10.5, 'lin'), (4.3, 5.3, '82_08', 10.5, 10.5, 'lin')], move=True, anchor=('82_08', 6.2))},
-    # 11a: the woman walks away down the street at a measured pace
-    's11a': {'woman': dict(keep=('neck_01',), all=[(0, 4.2, '82_08', 6.0, 10.2, 'lin')], move=True, anchor=('82_08', 6.0))},
-    # 11b: she has stopped under the lamp: standing, head slightly down (82_08 standing part)
+    # CMU 82_08: the actor stands until ~8.5 s and walks at ~0.9 m/s from 9.2 s to 13.6 s (measured from the root track)
+    # 3: the family walks up the trail; the father stops mid-step at 3.8 s ("stops dead"), the girls one step later
+    's03': {'father': dict(all=[(0, 3.8, '82_08', 9.4, 13.2, 'lin'), (3.8, 5.3, '82_08', 13.2, 13.2, 'lin')], move=True, anchor=('82_08', 9.4)),
+            'girl1':  dict(all=[(0, 4.3, '82_08', 9.2, 13.5, 'lin'), (4.3, 5.3, '82_08', 13.5, 13.5, 'lin')], move=True, anchor=('82_08', 9.2)),
+            'girl2':  dict(all=[(0, 4.3, '82_08', 9.3, 13.6, 'lin'), (4.3, 5.3, '82_08', 13.6, 13.6, 'lin')], move=True, anchor=('82_08', 9.3))},
+    # 11a: the woman walks away down the street
+    's11a': {'woman': dict(keep=('neck_01',), all=[(0, 4.2, '82_08', 9.3, 13.5, 'lin')], move=True, anchor=('82_08', 9.3))},
+    # 11b: she has stopped under the lamp: standing (82_08 standing part, breathing only)
     's11b': {'woman': dict(keep=('neck_01',), all=[(0, 3.5, '82_08', 1.0, 4.5, 'lin')], move=False, anchor=('82_08', 1.0))},
-    # 12: her reflection walks right to left past the window
-    's12':  {'woman': dict(keep=('neck_01',), all=[(0, 7.2, '82_08', 6.0, 13.2, 'lin')], move=True, anchor=('82_08', 6.0))},
+    # 12: her reflection walks right to left across the window and is gone by ~5 s; she holds once out of frame
+    's12':  {'woman': dict(keep=('neck_01',), all=[(0, 4.4, '82_08', 9.2, 13.6, 'lin'), (4.4, 7.2, '82_08', 13.6, 13.6, 'lin')], move=True, anchor=('82_08', 9.2))},
 }
 def mocap_setup(k):
     # rest pose from the start, placement from this shot's SHOT_PREP (the woman stands somewhere else in each street shot)

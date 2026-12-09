@@ -373,7 +373,7 @@ cy.volume_step_rate = 1
 def shot(k):
     if k == 's12':   # her reflection in the wet shop window as she passes
         # she walks along the shop front just out of frame; the glass catches her profile
-        wa.location = (1.2, 3.8, 0); wa.rotation_euler = (0, 0, math.pi)   # behind the camera: only her reflection shows; bpy.context.view_layer.update()
+        wa.location = (1.2, 2.4, 0); wa.rotation_euler = (0, 0, math.pi)   # behind the camera: only her reflection shows; bpy.context.view_layer.update()
         cams['s12'] = camera('s12', (1.75, 2.0, 1.45), (2.88, 3.3, 1.4), 70, (2.88, 3.3, 1.45), 2.8)
     return cams[k]
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s11a', 's11b', 's12']
