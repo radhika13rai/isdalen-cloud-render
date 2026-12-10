@@ -179,37 +179,52 @@ lamp('k8', (CX - 0.4, -0.35, 0.55), (CX, 0, 0), 40, 0.3, (1.0, 0.86, 0.68)); lam
 
 # ---- 9: dark wig on a foam head + fanned European banknotes ----
 WX = 4.0
-# wig stand: a real MakeHuman head (CC0), undistorted, in matte foam white, eyes closed over in foam; the wig is the
-# MakeHuman bob02 hair asset (CC0) dyed dark brown. The neck is cut and sunk into the stand.
-HAIRGLB = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'hairtest', 'girl1__bob02.glb')
-before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=HAIRGLB); objs = [o for o in bpy.data.objects if o not in before]
-arm = next(o for o in objs if o.type == 'ARMATURE'); bpy.context.view_layer.update(); hz = (arm.matrix_world @ arm.data.bones['head'].head_local).z
+# wig stand: the woman's MakeHuman head (CC0), undistorted, in matte foam white (eyes in foam too);
+# the wig is the MakeHuman bob02 hair asset (CC0, from scene/hairtest), dyed dark brown and fitted to the head by its measurements.
+def _evmesh(o, name):
+    dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True)
+    o2 = bpy.data.objects.new(name, me); sc.collection.objects.link(o2); o2.matrix_world = o.matrix_world.copy()
+    me.transform(o2.matrix_world); o2.matrix_world = Matrix.Identity(4); return o2
 FOAM = flat('foam', lin(0xe8e4dc), 0.95); keep = []
+before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/woman.glb'); objs = [o for o in bpy.data.objects if o not in before]
+arm = next(o for o in objs if o.type == 'ARMATURE'); bpy.context.view_layer.update(); hz = (arm.matrix_world @ arm.data.bones['head'].head_local).z
+head = None
 for o in objs:
     if o.type != 'MESH': continue
     nm_ = o.name.lower()
-    if nm_.endswith('.body') or nm_.endswith('high-poly'):
-        dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); Mw = o.matrix_world.copy()
-        o2 = bpy.data.objects.new(o.name + '_foam', me); sc.collection.objects.link(o2); o2.matrix_world = Mw
-        bm = bmesh.new(); bm.from_mesh(me)
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if (Mw @ v.co).z < hz - 0.07], context='VERTS')
-        bm.to_mesh(me); bm.free(); me.shade_smooth(); me.materials.clear(); me.materials.append(FOAM); keep.append(o2)
-    elif 'bob' in nm_:
-        dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True)
-        o2 = bpy.data.objects.new(o.name + '_wig', me); sc.collection.objects.link(o2); o2.matrix_world = o.matrix_world.copy()
-        for m in me.materials:
-            b_ = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None) if m and m.use_nodes else None
-            if not b_: continue
-            mx = m.node_tree.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1
-            mx.inputs[7].default_value = (*lin(0x3a2a20), 1)
-            lk = next((l for l in m.node_tree.links if l.to_socket == b_.inputs['Base Color']), None)
-            if lk:
-                hs_ = m.node_tree.nodes.new('ShaderNodeHueSaturation'); hs_.inputs['Saturation'].default_value = 0.2
-                m.node_tree.links.new(lk.from_socket, hs_.inputs['Color']); m.node_tree.links.new(hs_.outputs[0], mx.inputs[6])
-            else: mx.inputs[6].default_value = b_.inputs['Base Color'].default_value
-            m.node_tree.links.new(mx.outputs[2], b_.inputs['Base Color'])
-        keep.append(o2)
+    if nm_.endswith('body') or nm_.endswith('high-poly'):
+        o2 = _evmesh(o, o.name + '_foam'); bm = bmesh.new(); bm.from_mesh(o2.data)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < hz - 0.07], context='VERTS'); bm.to_mesh(o2.data); bm.free()
+        o2.data.shade_smooth(); o2.data.materials.clear(); o2.data.materials.append(FOAM); keep.append(o2)
+        if nm_.endswith('body'): head = o2
 for o in objs: bpy.data.objects.remove(o)
+HAIRGLB = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'hairtest', 'girl1__bob02.glb')
+before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=HAIRGLB); objs = [o for o in bpy.data.objects if o not in before]
+bpy.context.view_layer.update(); wig = None
+for o in objs:
+    if o.type == 'MESH' and o.name.lower().endswith('bob02'): wig = _evmesh(o, 'wig')
+for o in objs: bpy.data.objects.remove(o)
+# fit: head crown measured above the ears; wig centred on it, 12 % wider than the skull, its top 1 cm over the crown
+hv = [v.co for v in head.data.vertices if v.co.z > hz + 0.03]
+hlo = Vector([min(c[k] for c in hv) for k in range(3)]); hhi = Vector([max(c[k] for c in hv) for k in range(3)])
+wv = [v.co for v in wig.data.vertices]
+wlo = Vector([min(c[k] for c in wv) for k in range(3)]); whi = Vector([max(c[k] for c in wv) for k in range(3)])
+sx = 1.12 * (hhi.x - hlo.x) / max(1e-6, whi.x - wlo.x)
+wc = Vector(((wlo.x + whi.x) / 2, (wlo.y + whi.y) / 2, whi.z)); hc = Vector(((hlo.x + hhi.x) / 2, (hlo.y + hhi.y) / 2 + 0.008, hhi.z + 0.01))
+wig.data.transform(Matrix.Translation(hc) @ Matrix.Scale(sx, 4) @ Matrix.Translation(-wc))
+log('wig fit', 'scale', round(sx, 3), 'head', tuple(round(x, 3) for x in hlo), tuple(round(x, 3) for x in hhi), 'wig', tuple(round(x, 3) for x in wlo), tuple(round(x, 3) for x in whi))
+for m in wig.data.materials:
+    b_ = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None) if m and m.use_nodes else None
+    if not b_: continue
+    mx = m.node_tree.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1
+    mx.inputs[7].default_value = (*lin(0x3a2a20), 1)
+    lk = next((l for l in m.node_tree.links if l.to_socket == b_.inputs['Base Color']), None)
+    if lk:
+        hs_ = m.node_tree.nodes.new('ShaderNodeHueSaturation'); hs_.inputs['Saturation'].default_value = 0.2
+        m.node_tree.links.new(lk.from_socket, hs_.inputs['Color']); m.node_tree.links.new(hs_.outputs[0], mx.inputs[6])
+    else: mx.inputs[6].default_value = b_.inputs['Base Color'].default_value
+    m.node_tree.links.new(mx.outputs[2], b_.inputs['Base Color'])
+keep.append(wig)
 for o in keep: o.location.x += WX; o.location.z += -hz + 0.2
 bpy.ops.mesh.primitive_cylinder_add(radius=0.036, depth=0.15, location=(WX, 0.0, 0.075)); bpy.context.object.data.materials.append(FOAM)
 NOTES = [('100', 'DEUTSCHE MARK', 0x6a7f5c), ('50', 'FRANCS', 0x8a6a8a), ('100', 'KRONER', 0x8a7a50), ('10', 'POUNDS', 0x7a5040), ('100', 'FRANKEN', 0x5a6f80), ('500', 'LIRE', 0x7a7050)]
