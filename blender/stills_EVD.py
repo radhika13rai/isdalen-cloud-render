@@ -182,9 +182,12 @@ WX = 4.0
 # wig on a wig form: two ready-made CC BY assets used as they are (scene/props/CREDITS.txt) - only placed and scaled:
 # "Papier-mache Dummy-Head (for Hat-Making)" (TowerDweller.com 3D scan) and "Light brown hair wig" (pitchayut.kho)
 PROPS = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'props')
-def _imp(fn):
+def _imp(fn, only=None):
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(PROPS, fn))
     objs = [o for o in bpy.data.objects if o not in before]; bpy.context.view_layer.update()
+    if only:                                   # take one item out of a multi-asset pack
+        for o in [o for o in objs if o.type == 'MESH' and not o.name.lower().startswith(only)]: bpy.data.objects.remove(o)
+        objs = [o for o in bpy.data.objects if o not in before]
     ms = [o for o in objs if o.type == 'MESH']; pts = [o.matrix_world @ Vector(c) for o in ms for c in o.bound_box]
     lo = Vector([min(p_[k] for p_ in pts) for k in range(3)]); hi = Vector([max(p_[k] for p_ in pts) for k in range(3)])
     roots = [o for o in objs if o.parent is None]; return objs, ms, roots, lo, hi
@@ -199,7 +202,8 @@ for o in hms: o.data.materials.clear(); o.data.materials.append(flat('papiermach
 hv = [o.matrix_world @ v.co for o in hms for v in o.data.vertices]; htop = max(v.z for v in hv)
 crown = [v for v in hv if v.z > htop - 0.09]
 clo = Vector([min(v[k] for v in crown) for k in range(3)]); chi = Vector([max(v[k] for v in crown) for k in range(3)])
-wobjs, wms, wroots, wlo, whi = _imp('wig_light_brown.glb')
+wobjs, wms, wroots, wlo, whi = _imp('hairstyles_women_09.glb', only='hair01')      # chin-length bob from the pack
+for o in wms: o.data.materials.clear(); o.data.materials.append(flat('wighair', lin(0x2e2119), 0.42))   # source is untextured
 # orientation: the head's nose is the farthest point from its vertical axis at nose height; the wig's back is where its hair
 # hangs lowest. Turn the wig so its front (opposite the long back hair) faces the nose. Size it a little wider than the skull.
 hax = Vector(((clo.x + chi.x) / 2, (clo.y + chi.y) / 2, 0))

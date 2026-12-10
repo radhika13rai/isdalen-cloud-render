@@ -3,3 +3,6 @@ wig_head_papiermache.glb - "Papier-mache Dummy-Head (for Hat-Making)" by TowerDw
 wig_light_brown.glb - "Light brown hair wig" by pitchayut.kho
   https://sketchfab.com/3d-models/7a0708bcbb624eb58841ca3613a4e1e9 - licence CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
 Used unmodified (placed and scaled only) in Isdal Woman v2, shot 9.
+hairstyles_women_09.glb - "12 Real-time woman Hairstyles collection 09" by Vincent Freelance
+  https://sketchfab.com/3d-models/a2464050ef6f447dbff9ecde1fdb36ca - licence CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Shot 9 uses the "hair01" style from the pack, unmodified (untextured in the source; given a plain dark-brown hair material).
