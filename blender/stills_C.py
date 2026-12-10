@@ -373,9 +373,9 @@ wn.links.new(hs.outputs[0], mixw.inputs[6]); mixw.inputs[7].default_value = (1, 
 HDRI = {'s24': 'leadenhall_market', 's25': 'leadenhall_market', 's28a': 'reading_room', 's28b': 'old_hall', 's28c': 'entrance_hall',
         's29a': 'large_corridor', 's29b': 'lythwood_room', 's30a': 'entrance_hall', 's30b': 'entrance_hall', 's26a': 'old_hall', 's26b': 'old_hall'}
 # per shot: (strength, saturation, tint, rotation deg)
-WORLD = {'s24': (0.9, 0.6, 0xffffff, 0), 's25': (0.5, 0.6, 0xffffff, 0), 's28a': (0.8, 0.6, 0xffffff, 0), 's28b': (0.7, 0.55, 0xffffff, 0),
-         's28c': (0.75, 0.6, 0xffffff, 0), 's29a': (0.12, 0.35, 0xffb070, 0), 's29b': (0.08, 0.5, 0xffc080, 0),
-         's30a': (0.8, 0.6, 0xffffff, 0), 's30b': (0.8, 0.6, 0xffffff, 180), 's26a': (0.04, 0.3, 0xffffff, 0), 's26b': (0.04, 0.3, 0xffffff, 0)}
+WORLD = {'s24': (0.9, 0.6, 0xffffff, 180), 's25': (0.5, 0.6, 0xffffff, 180), 's28a': (0.8, 0.6, 0xffffff, 270), 's28b': (0.7, 0.55, 0xffffff, 90),
+         's28c': (0.75, 0.6, 0xffffff, 180), 's29a': (0.12, 0.35, 0xffb070, 180), 's29b': (0.08, 0.5, 0xffc080, 0),
+         's30a': (0.8, 0.6, 0xffffff, 90), 's30b': (0.8, 0.6, 0xffffff, 270), 's26a': (0.04, 0.3, 0xffffff, 0), 's26b': (0.04, 0.3, 0xffffff, 0)}
 HD_IMG = {}
 def set_world(k):
     aid = HDRI[k]
@@ -455,7 +455,7 @@ if need('s24', 's25'):
         arms_down(det, 'l', 0.2, 0.1, 0.5); arms_down(det, 'r', 0.2, 0.1, 0.5)
         ca, _ = import_cast('cop_b', (TX - 1.3, 2.3), (TX, 0), True); arms_down(ca, 'l'); arms_down(ca, 'r')
         cb, _ = import_cast('cop_a', (TX + 1.4, 2.9), (TX, 0), True); arms_down(cb, 'l'); arms_down(cb, 'r')
-        cams['s24'] = camera('s24', (TX + 1.9, -2.9, 1.45), (TX - 0.1, 0.35, 1.12), 40, (TX - 0.3, 0.05, TOP + 0.15), 2.2)
+        cams['s24'] = camera('s24', (TX + 1.9, -2.9, 1.45), (TX - 0.1, 0.35, 1.12), 40, (TX - 0.3, 0.05, TOP + 0.15), 1.6)
     cams['s25'] = camera('s25', (TX + 0.05, -0.02, TOP + 1.05), (TX + 0.05, 0.0, TOP), 32, (TX, 0, TOP + 0.05), 5.6)
     lamp('k24', (TX - 1.0, -1.2, 2.6), (TX, 0, TOP), 120, 1.2, (1.0, 0.9, 0.75))
 
