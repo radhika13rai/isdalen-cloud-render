@@ -458,8 +458,8 @@ TRAIL = (SITE[0] + 6.2, SITE[1] - 6.6)
 for o in list(scat.objects):          # keep the trail itself clear of boulders
     if math.hypot(o.location.x - TRAIL[0], o.location.y - TRAIL[1]) < 2.4 and o is not blk: bpy.data.objects.remove(o)
 fa = char('father', TRAIL, SITE, False)
-g1 = char('girl1', (TRAIL[0] + 0.9, TRAIL[1] - 1.0), SITE, True)
-g2 = char('girl2', (TRAIL[0] + 0.25, TRAIL[1] - 1.6), SITE, True)
+g1 = char('girl1', (TRAIL[0] + 0.9, TRAIL[1] - 1.0), SITE, False)
+g2 = char('girl2', (TRAIL[0] + 0.25, TRAIL[1] - 1.6), SITE, False)
 turn(fa, 'neck_01', Vector((0, 0, 1)), math.radians(-6))
 gz = H(*TRAIL); fz = (fa.matrix_world @ fa.pose.bones['head'].head).z
 bk = (TRAIL[0] - SITE[0], TRAIL[1] - SITE[1]); bl_ = math.hypot(*bk); bk = (bk[0] / bl_, bk[1] / bl_)

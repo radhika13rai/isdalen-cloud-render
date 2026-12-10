@@ -329,10 +329,13 @@ LB = bpy.data.lights.new('sodium', 'POINT'); LB.energy = 260; LB.color = (1.0, 0
 lo = bpy.data.objects.new('sodium', LB); sc.collection.objects.link(lo); lo.location = (lp.location.x - 0.25, 7.5, 4.35)
 # rain: thin streaks (they read as motion-blurred drops), denser near the lamp cone
 RAIN = bpy.data.materials.new('rain'); RAIN.use_nodes = True; rn = RAIN.node_tree; rb = rn.nodes['Principled BSDF']
-rb.inputs['Base Color'].default_value = (0.8, 0.85, 0.9, 1); rb.inputs['Transmission Weight'].default_value = 1.0; rb.inputs['Roughness'].default_value = 0.0; rb.inputs['Alpha'].default_value = 0.35
-bpy.ops.mesh.primitive_cylinder_add(vertices=5, radius=0.0012, depth=0.22, location=(0, 0, -50)); drop = bpy.context.object; drop.data.materials.append(RAIN)
+# (2026-12-10: user said the old 2.4 mm glass rods read as "strings of plastic": now hair-thin, faint, catching light rather than refracting)
+rb.inputs['Base Color'].default_value = (0.85, 0.88, 0.92, 1); rb.inputs['Transmission Weight'].default_value = 0.0; rb.inputs['Roughness'].default_value = 0.15; rb.inputs['Alpha'].default_value = 0.14
+rb.inputs['Emission Color'].default_value = (0.9, 0.85, 0.75, 1); rb.inputs['Emission Strength'].default_value = 0.04
+bpy.ops.mesh.primitive_cylinder_add(vertices=4, radius=0.00035, depth=0.14, location=(0, 0, -50)); drop = bpy.context.object; drop.data.materials.append(RAIN)
+drop.visible_shadow = False
 random.seed(23)
-for i in range(1800):
+for i in range(4200):
     x, y, z = random.uniform(-3, 3), random.uniform(-1, 12), random.uniform(0.1, 5.5)
     d = drop.copy(); sc.collection.objects.link(d); d.location = (x, y, z); d.rotation_euler = (random.uniform(-0.05, 0.05), 0.12, 0)
 # the woman: real skin, smart coat; walking away down the street
