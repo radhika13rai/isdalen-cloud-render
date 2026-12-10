@@ -179,29 +179,25 @@ lamp('k8', (CX - 0.4, -0.35, 0.55), (CX, 0, 0), 40, 0.3, (1.0, 0.86, 0.68)); lam
 
 # ---- 9: dark wig on a foam head + fanned European banknotes ----
 WX = 4.0
-before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/woman.glb'); objs = [o for o in bpy.data.objects if o not in before]
-arm = next(o for o in objs if o.type == 'ARMATURE'); hz = (arm.matrix_world @ arm.data.bones['head'].head_local).z
+# wig stand: a real MakeHuman head (CC0), undistorted, in matte foam white, eyes closed over in foam; the wig is the
+# MakeHuman bob02 hair asset (CC0) dyed dark brown. The neck is cut and sunk into the stand.
+HAIRGLB = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'hairtest', 'girl1__bob02.glb')
+before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=HAIRGLB); objs = [o for o in bpy.data.objects if o not in before]
+arm = next(o for o in objs if o.type == 'ARMATURE'); bpy.context.view_layer.update(); hz = (arm.matrix_world @ arm.data.bones['head'].head_local).z
 FOAM = flat('foam', lin(0xe8e4dc), 0.95); keep = []
 for o in objs:
     if o.type != 'MESH': continue
     nm_ = o.name.lower()
-    if nm_.endswith('body'):
-        bm = bmesh.new(); bm.from_mesh(o.data); Mw = o.matrix_world
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if (Mw @ v.co).z < hz - 0.09], context='VERTS')
-        Mi = Mw.inverted(); ws = [Mw @ v.co for v in bm.verts if (Mw @ v.co).z > hz + 0.02]
-        lo_ = Vector([min(w[k] for w in ws) for k in range(3)]); hi_ = Vector([max(w[k] for w in ws) for k in range(3)])
-        cen = (lo_ + hi_) / 2; cen.z = hz + 0.1; ax = Vector(((hi_.x - lo_.x) * 0.46, (hi_.y - lo_.y) * 0.46, 0.115))
-        for v in bm.verts:            # faceless: every head vertex pushed onto an egg-shaped ellipsoid, the neck tapered smooth
-            w = Mw @ v.co; d = w - cen
-            if w.z > hz + 0.005:
-                dn = d.normalized(); r = 1 / math.sqrt((dn.x / ax.x) ** 2 + (dn.y / ax.y) ** 2 + (dn.z / ax.z) ** 2); v.co = Mi @ (cen + dn * r)
-            else:
-                rr = math.hypot(d.x, d.y) or 1; v.co = Mi @ Vector((cen.x + d.x / rr * 0.048, cen.y + d.y / rr * 0.048, w.z))
-        bm.to_mesh(o.data); bm.free(); o.data.shade_smooth()
-        sm_ = o.modifiers.new('sm', 'SMOOTH'); sm_.iterations = 12; sm_.factor = 0.6
-        o.data.materials.clear(); o.data.materials.append(FOAM); keep.append(o)
-    elif 'ponytail' in nm_ or 'bob' in nm_:
-        for m in o.data.materials:
+    if nm_.endswith('.body') or nm_.endswith('high-poly'):
+        dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); Mw = o.matrix_world.copy()
+        o2 = bpy.data.objects.new(o.name + '_foam', me); sc.collection.objects.link(o2); o2.matrix_world = Mw
+        bm = bmesh.new(); bm.from_mesh(me)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if (Mw @ v.co).z < hz - 0.07], context='VERTS')
+        bm.to_mesh(me); bm.free(); me.shade_smooth(); me.materials.clear(); me.materials.append(FOAM); keep.append(o2)
+    elif 'bob' in nm_:
+        dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True)
+        o2 = bpy.data.objects.new(o.name + '_wig', me); sc.collection.objects.link(o2); o2.matrix_world = o.matrix_world.copy()
+        for m in me.materials:
             b_ = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None) if m and m.use_nodes else None
             if not b_: continue
             mx = m.node_tree.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1
@@ -212,13 +208,10 @@ for o in objs:
                 m.node_tree.links.new(lk.from_socket, hs_.inputs['Color']); m.node_tree.links.new(hs_.outputs[0], mx.inputs[6])
             else: mx.inputs[6].default_value = b_.inputs['Base Color'].default_value
             m.node_tree.links.new(mx.outputs[2], b_.inputs['Base Color'])
-        keep.append(o)
-for o in objs:
-    if o not in keep and o.type == 'MESH': bpy.data.objects.remove(o)
-for o in keep: o.parent = None
-arm.location = (0, 0, 0)
+        keep.append(o2)
+for o in objs: bpy.data.objects.remove(o)
 for o in keep: o.location.x += WX; o.location.z += -hz + 0.2
-bpy.ops.mesh.primitive_cylinder_add(radius=0.03, depth=0.12, location=(WX, 0.0, 0.06)); bpy.context.object.data.materials.append(FOAM)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.036, depth=0.15, location=(WX, 0.0, 0.075)); bpy.context.object.data.materials.append(FOAM)
 NOTES = [('100', 'DEUTSCHE MARK', 0x6a7f5c), ('50', 'FRANCS', 0x8a6a8a), ('100', 'KRONER', 0x8a7a50), ('10', 'POUNDS', 0x7a5040), ('100', 'FRANKEN', 0x5a6f80), ('500', 'LIRE', 0x7a7050)]
 for i, (val, cur, colr) in enumerate(NOTES):
     a = math.radians(-35 + i * 13); x, y = WX + 0.17, -0.27
