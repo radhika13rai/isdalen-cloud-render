@@ -239,7 +239,9 @@ def import_cast(name, loc, face_to, blue=False, drop=()):
     hats = [o for o in meshes if any(k in o.name.lower() for k in ('hat', 'cap', 'beanie'))]
     hairs = [o for o in meshes if any(k in o.name.lower() for k in ('short0', 'ponytail', 'bob0', 'braid', 'long0'))]
     if hats:
-        hz = min((h.matrix_world @ v.co).z for h in hats for v in h.data.vertices)
+        hb_ = arm.matrix_world @ arm.data.bones['head'].head_local
+        crown_ = [(h.matrix_world @ v.co) for h in hats for v in h.data.vertices if ((h.matrix_world @ v.co).xy - hb_.xy).length < 0.095]
+        hz = min(p.z for p in crown_) if crown_ else min((h.matrix_world @ v.co).z for h in hats for v in h.data.vertices)   # hat crown, not the brim: side hair stays
         for o in hairs:
             bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
             dead = [v for v in bm.verts if (M @ v.co).z > hz + 0.012]
