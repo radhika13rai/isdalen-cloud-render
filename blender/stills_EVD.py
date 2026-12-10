@@ -189,6 +189,10 @@ FOAM = flat('foam', lin(0xe8e4dc), 0.95); keep = []
 before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/woman.glb'); objs = [o for o in bpy.data.objects if o not in before]
 arm = next(o for o in objs if o.type == 'ARMATURE'); bpy.context.view_layer.update(); hz = (arm.matrix_world @ arm.data.bones['head'].head_local).z
 head = None
+_b = next(o for o in objs if o.type == 'MESH' and o.name.lower().endswith('body'))
+_tmp = _evmesh(_b, 'tmp'); _zs = [v.co.z for v in _tmp.data.vertices]; htop = max(_zs)
+log('head measure', 'bone hz', round(hz, 3), 'mesh z', round(min(_zs), 3), round(htop, 3)); bpy.data.objects.remove(_tmp)
+hz = htop - 0.23                      # head pivot from the mesh itself (crown - 23 cm)
 for o in objs:
     if o.type != 'MESH': continue
     nm_ = o.name.lower()
@@ -205,7 +209,7 @@ for o in objs:
     if o.type == 'MESH' and o.name.lower().endswith('bob02'): wig = _evmesh(o, 'wig')
 for o in objs: bpy.data.objects.remove(o)
 # fit: head crown measured above the ears; wig centred on it, 12 % wider than the skull, its top 1 cm over the crown
-hv = [v.co for v in head.data.vertices if v.co.z > hz + 0.03]
+hv = [v.co for v in head.data.vertices if v.co.z > htop - 0.11]
 hlo = Vector([min(c[k] for c in hv) for k in range(3)]); hhi = Vector([max(c[k] for c in hv) for k in range(3)])
 wv = [v.co for v in wig.data.vertices]
 wlo = Vector([min(c[k] for c in wv) for k in range(3)]); whi = Vector([max(c[k] for c in wv) for k in range(3)])
