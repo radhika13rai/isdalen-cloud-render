@@ -1,0 +1,5 @@
+wig_head_papiermache.glb - "Papier-mache Dummy-Head (for Hat-Making)" by TowerDweller.com 3D-Scans
+  https://sketchfab.com/3d-models/4ea9f7ec1cfb48ddaa8c7e6844a6ae5c - licence CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+wig_light_brown.glb - "Light brown hair wig" by pitchayut.kho
+  https://sketchfab.com/3d-models/7a0708bcbb624eb58841ca3613a4e1e9 - licence CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+Used unmodified (placed and scaled only) in Isdal Woman v2, shot 9.

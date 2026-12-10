@@ -179,58 +179,30 @@ lamp('k8', (CX - 0.4, -0.35, 0.55), (CX, 0, 0), 40, 0.3, (1.0, 0.86, 0.68)); lam
 
 # ---- 9: dark wig on a foam head + fanned European banknotes ----
 WX = 4.0
-# wig stand: the woman's MakeHuman head (CC0), undistorted, in matte foam white (eyes in foam too);
-# the wig is the MakeHuman bob02 hair asset (CC0, from scene/hairtest), dyed dark brown and fitted to the head by its measurements.
-def _evmesh(o, name):
-    dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True)
-    o2 = bpy.data.objects.new(name, me); sc.collection.objects.link(o2); o2.matrix_world = o.matrix_world.copy()
-    me.transform(o2.matrix_world); o2.matrix_world = Matrix.Identity(4); return o2
-FOAM = flat('foam', lin(0xe8e4dc), 0.95); keep = []
-before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/woman.glb'); objs = [o for o in bpy.data.objects if o not in before]
-arm = next(o for o in objs if o.type == 'ARMATURE'); bpy.context.view_layer.update(); hz = (arm.matrix_world @ arm.data.bones['head'].head_local).z
-head = None
-_b = next(o for o in objs if o.type == 'MESH' and o.name.lower().endswith('body'))
-_tmp = _evmesh(_b, 'tmp'); _zs = [v.co.z for v in _tmp.data.vertices]; htop = max(_zs)
-log('head measure', 'bone hz', round(hz, 3), 'mesh z', round(min(_zs), 3), round(htop, 3)); bpy.data.objects.remove(_tmp)
-hz = htop - 0.23                      # head pivot from the mesh itself (crown - 23 cm)
-for o in objs:
-    if o.type != 'MESH': continue
-    nm_ = o.name.lower()
-    if nm_.endswith('body') or nm_.endswith('high-poly'):
-        o2 = _evmesh(o, o.name + '_foam'); bm = bmesh.new(); bm.from_mesh(o2.data)
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < hz - 0.07], context='VERTS'); bm.to_mesh(o2.data); bm.free()
-        o2.data.shade_smooth(); o2.data.materials.clear(); o2.data.materials.append(FOAM); keep.append(o2)
-        if nm_.endswith('body'): head = o2
-for o in objs: bpy.data.objects.remove(o)
-HAIRGLB = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'hairtest', 'girl1__bob02.glb')
-before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=HAIRGLB); objs = [o for o in bpy.data.objects if o not in before]
-bpy.context.view_layer.update(); wig = None
-for o in objs:
-    if o.type == 'MESH' and o.name.lower().endswith('bob02'): wig = _evmesh(o, 'wig')
-for o in objs: bpy.data.objects.remove(o)
-# fit: head crown measured above the ears; wig centred on it, 12 % wider than the skull, its top 1 cm over the crown
-hv = [v.co for v in head.data.vertices if v.co.z > htop - 0.11]
-hlo = Vector([min(c[k] for c in hv) for k in range(3)]); hhi = Vector([max(c[k] for c in hv) for k in range(3)])
-wv = [v.co for v in wig.data.vertices]
-wlo = Vector([min(c[k] for c in wv) for k in range(3)]); whi = Vector([max(c[k] for c in wv) for k in range(3)])
-sx = 1.12 * (hhi.x - hlo.x) / max(1e-6, whi.x - wlo.x)
-wc = Vector(((wlo.x + whi.x) / 2, (wlo.y + whi.y) / 2, whi.z)); hc = Vector(((hlo.x + hhi.x) / 2, (hlo.y + hhi.y) / 2 + 0.008, hhi.z + 0.01))
-wig.data.transform(Matrix.Translation(hc) @ Matrix.Scale(sx, 4) @ Matrix.Translation(-wc))
-log('wig fit', 'scale', round(sx, 3), 'head', tuple(round(x, 3) for x in hlo), tuple(round(x, 3) for x in hhi), 'wig', tuple(round(x, 3) for x in wlo), tuple(round(x, 3) for x in whi))
-for m in wig.data.materials:
-    b_ = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None) if m and m.use_nodes else None
-    if not b_: continue
-    mx = m.node_tree.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1
-    mx.inputs[7].default_value = (*lin(0x3a2a20), 1)
-    lk = next((l for l in m.node_tree.links if l.to_socket == b_.inputs['Base Color']), None)
-    if lk:
-        hs_ = m.node_tree.nodes.new('ShaderNodeHueSaturation'); hs_.inputs['Saturation'].default_value = 0.2
-        m.node_tree.links.new(lk.from_socket, hs_.inputs['Color']); m.node_tree.links.new(hs_.outputs[0], mx.inputs[6])
-    else: mx.inputs[6].default_value = b_.inputs['Base Color'].default_value
-    m.node_tree.links.new(mx.outputs[2], b_.inputs['Base Color'])
-keep.append(wig)
-for o in keep: o.location.x += WX; o.location.z += -hz + 0.2
-bpy.ops.mesh.primitive_cylinder_add(radius=0.036, depth=0.15, location=(WX, 0.0, 0.075)); bpy.context.object.data.materials.append(FOAM)
+# wig on a wig form: two ready-made CC BY assets used as they are (scene/props/CREDITS.txt) - only placed and scaled:
+# "Papier-mache Dummy-Head (for Hat-Making)" (TowerDweller.com 3D scan) and "Light brown hair wig" (pitchayut.kho)
+PROPS = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'props')
+def _imp(fn):
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(PROPS, fn))
+    objs = [o for o in bpy.data.objects if o not in before]; bpy.context.view_layer.update()
+    ms = [o for o in objs if o.type == 'MESH']; pts = [o.matrix_world @ Vector(c) for o in ms for c in o.bound_box]
+    lo = Vector([min(p_[k] for p_ in pts) for k in range(3)]); hi = Vector([max(p_[k] for p_ in pts) for k in range(3)])
+    roots = [o for o in objs if o.parent is None]; return objs, ms, roots, lo, hi
+def _move(roots, M):
+    for o in roots: o.matrix_world = M @ o.matrix_world
+    bpy.context.view_layer.update()
+hobjs, hms, hroots, lo, hi = _imp('wig_head_papiermache.glb')
+sH = 0.30 / (hi.z - lo.z)                                     # real wig forms are ~30 cm tall
+_move(hroots, Matrix.Translation(Vector((WX, 0.0, 0.0))) @ Matrix.Rotation(math.radians(float(os.environ.get('HEADROT', '0'))), 4, 'Z') @ Matrix.Scale(sH, 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))))
+# the scan carries no texture: give it a plain papier-mache paint (matte warm grey)
+for o in hms: o.data.materials.clear(); o.data.materials.append(flat('papiermache', lin(0x9c948a), 0.85))
+hv = [o.matrix_world @ v.co for o in hms for v in o.data.vertices]; htop = max(v.z for v in hv)
+crown = [v for v in hv if v.z > htop - 0.09]
+clo = Vector([min(v[k] for v in crown) for k in range(3)]); chi = Vector([max(v[k] for v in crown) for k in range(3)])
+wobjs, wms, wroots, wlo, whi = _imp('wig_light_brown.glb')
+sW = 1.10 * (chi.x - clo.x) / (whi.x - wlo.x)
+_move(wroots, Matrix.Translation(Vector(((clo.x + chi.x) / 2, (clo.y + chi.y) / 2, htop + 0.008))) @ Matrix.Rotation(math.radians(float(os.environ.get('WIGROT', '0'))), 4, 'Z') @ Matrix.Scale(sW, 4) @ Matrix.Translation(-Vector(((wlo.x + whi.x) / 2, (wlo.y + whi.y) / 2, whi.z))))
+log('wig props', 'head scale', round(sH, 5), 'head bbox', tuple(round(x, 3) for x in lo), tuple(round(x, 3) for x in hi), 'wig scale', round(sW, 4), 'wig bbox', tuple(round(x, 3) for x in wlo), tuple(round(x, 3) for x in whi))
 NOTES = [('100', 'DEUTSCHE MARK', 0x6a7f5c), ('50', 'FRANCS', 0x8a6a8a), ('100', 'KRONER', 0x8a7a50), ('10', 'POUNDS', 0x7a5040), ('100', 'FRANKEN', 0x5a6f80), ('500', 'LIRE', 0x7a7050)]
 for i, (val, cur, colr) in enumerate(NOTES):
     a = math.radians(-35 + i * 13); x, y = WX + 0.17, -0.27
