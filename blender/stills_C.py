@@ -375,7 +375,7 @@ HDRI = {'s24': 'leadenhall_market', 's25': 'leadenhall_market', 's28a': 'reading
 # per shot: (strength, saturation, tint, rotation deg)
 WORLD = {'s24': (0.9, 0.6, 0xffffff, 180), 's25': (0.5, 0.6, 0xffffff, 180), 's28a': (0.8, 0.6, 0xffffff, 270), 's28b': (0.7, 0.55, 0xffffff, 90),
          's28c': (0.75, 0.6, 0xffffff, 180), 's29a': (0.12, 0.35, 0xffb070, 180), 's29b': (0.08, 0.5, 0xffc080, 0),
-         's30a': (0.8, 0.6, 0xffffff, 90), 's30b': (0.8, 0.6, 0xffffff, 270), 's26a': (0.04, 0.3, 0xffffff, 0), 's26b': (0.04, 0.3, 0xffffff, 0)}
+         's30a': (0.8, 0.6, 0xffffff, 90), 's30b': (0.8, 0.6, 0xffffff, 90), 's26a': (0.04, 0.3, 0xffffff, 0), 's26b': (0.04, 0.3, 0xffffff, 0)}
 HD_IMG = {}
 def set_world(k):
     aid = HDRI[k]
@@ -517,7 +517,7 @@ if need('s30a', 's30b'):
     place(ph_model('CashRegister_01'), (RX - 0.45, 0.05, RT), math.pi + math.radians(15), size=0.42, axis=0)
     place(ph_model('mantel_clock_01'), (RX + 0.55, 0.12, RT), math.pi, size=0.32, axis=0)
     place(ph_model('book_encyclopedia_set_01'), (RX + 0.15, 0.2, RT), math.pi, size=0.35, axis=0)
-    clerk, _ = import_cast('cop_a', (RX + 0.05, 0.55), (RX, -2), True, drop=('trench', 'cap'))    # jacket and tie only: a hotel clerk
+    clerk, _ = import_cast('cop_a', (RX + 0.05, 0.55), (RX, -2), False, drop=('trench', 'cap'))    # jacket and tie only: a hotel clerk; real skin (user 2026-12-10: blue looked odd up close)
     arms_down(clerk, 'l', 0.25, 0.1, 0.6); arms_down(clerk, 'r', 0.25, 0.1, 0.6)
     hc = clerk.matrix_world @ clerk.pose.bones['head'].head
     cams['s30a'] = camera('s30a', (RX - 0.55, -2.1, 1.55), (RX, 0.4, hc.z - 0.05), 55, (hc.x, hc.y, hc.z), 2.2)
@@ -536,7 +536,7 @@ if woman is not None:
     if need('s28c'):
         cams['s28c'] = camera('s28c', (69.6, -2.3, 1.6), (70.2, 0.8, 1.45), 60, (70, 0, 1.5), 2.0)
     if need('s29a'):
-        lamp('wall1', (79.2, 3.0, 2.2), (80, 2.4, 1.0), 45, 0.15, (1.0, 0.62, 0.32), 'POINT'); lamp('wall2', (80.8, 8.5, 2.2), (80, 8, 1.0), 35, 0.15, (1.0, 0.62, 0.32), 'POINT')
+        lamp('wall1', (79.2, 3.0, 2.2), (80, 2.4, 1.0), 75, 0.15, (1.0, 0.62, 0.32), 'POINT'); lamp('wall2', (80.8, 8.5, 2.2), (80, 8, 1.0), 35, 0.15, (1.0, 0.62, 0.32), 'POINT')
         cams['s29a'] = camera('s29a', (80.35, -0.9, 1.45), (80.0, 5.0, 1.2), 40, (80, 2.4, 1.2), 2.4)
 
 def SHOT_PREP(k):
