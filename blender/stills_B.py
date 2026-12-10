@@ -530,8 +530,8 @@ DET = (SITE[0] + 1.15, SITE[1] - 1.05)            # crouched at the edge of the 
 ground_clear([SITE, DET, (SITE[0] + 3.5, SITE[1] - 2.2), (SITE[0] - 2.6, SITE[1] + 1.4)], 1.6)
 det, _ = import_cast('detective', DET, SITE, False)
 kneel(det, 'r')
-copa, _ = import_cast('cop_a', (SITE[0] + 3.5, SITE[1] - 2.2), SITE, True); arms_down(copa, 'l', 0.1, 0.13, 0.3); arms_down(copa, 'r', 0.1, 0.13, 0.3)
-copb, _ = import_cast('cop_b', (SITE[0] - 2.6, SITE[1] + 1.4), (SITE[0] + 0.5, SITE[1] - 0.6), True)
+copa, _ = import_cast('cop_a', (SITE[0] + 3.5, SITE[1] - 2.2), SITE, False); arms_down(copa, 'l', 0.1, 0.13, 0.3); arms_down(copa, 'r', 0.1, 0.13, 0.3)
+copb, _ = import_cast('cop_b', (SITE[0] - 2.6, SITE[1] + 1.4), (SITE[0] + 0.5, SITE[1] - 0.6), False)
 kneel(copb, 'l')                                   # kneeling to place a marker
 turn(copa, 'neck_01', Vector((0, 0, 1)), math.radians(12))
 

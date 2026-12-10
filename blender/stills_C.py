@@ -455,8 +455,8 @@ if need('s24', 's25'):
     if need('s24'):
         det, _ = import_cast('detective', (TX - 0.2, 0.62), (TX - 0.3, -2), False)
         arms_down(det, 'l', 0.2, 0.1, 0.5); arms_down(det, 'r', 0.2, 0.1, 0.5)
-        ca, _ = import_cast('cop_b', (TX - 1.3, 2.3), (TX, 0), True); arms_down(ca, 'l'); arms_down(ca, 'r')
-        cb, _ = import_cast('cop_a', (TX + 1.4, 2.9), (TX, 0), True); arms_down(cb, 'l'); arms_down(cb, 'r')
+        ca, _ = import_cast('cop_b', (TX - 1.3, 2.3), (TX, 0), False); arms_down(ca, 'l'); arms_down(ca, 'r')
+        cb, _ = import_cast('cop_a', (TX + 1.4, 2.9), (TX, 0), False); arms_down(cb, 'l'); arms_down(cb, 'r')
         cams['s24'] = camera('s24', (TX + 1.9, -2.9, 1.45), (TX - 0.1, 0.35, 1.12), 40, (TX - 0.3, 0.05, TOP + 0.15), 1.6)
     cams['s25'] = camera('s25', (TX + 0.05, -0.02, TOP + 1.05), (TX + 0.05, 0.0, TOP), 32, (TX, 0, TOP + 0.05), 5.6)
     lamp('k24', (TX - 1.0, -1.2, 2.6), (TX, 0, TOP), 120, 1.2, (1.0, 0.9, 0.75))
