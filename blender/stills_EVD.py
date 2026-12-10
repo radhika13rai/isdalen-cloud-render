@@ -200,9 +200,22 @@ hv = [o.matrix_world @ v.co for o in hms for v in o.data.vertices]; htop = max(v
 crown = [v for v in hv if v.z > htop - 0.09]
 clo = Vector([min(v[k] for v in crown) for k in range(3)]); chi = Vector([max(v[k] for v in crown) for k in range(3)])
 wobjs, wms, wroots, wlo, whi = _imp('wig_light_brown.glb')
-sW = 1.10 * (chi.x - clo.x) / (whi.x - wlo.x)
-_move(wroots, Matrix.Translation(Vector(((clo.x + chi.x) / 2, (clo.y + chi.y) / 2, htop + 0.008))) @ Matrix.Rotation(math.radians(float(os.environ.get('WIGROT', '0'))), 4, 'Z') @ Matrix.Scale(sW, 4) @ Matrix.Translation(-Vector(((wlo.x + whi.x) / 2, (wlo.y + whi.y) / 2, whi.z))))
-log('wig props', 'head scale', round(sH, 5), 'head bbox', tuple(round(x, 3) for x in lo), tuple(round(x, 3) for x in hi), 'wig scale', round(sW, 4), 'wig bbox', tuple(round(x, 3) for x in wlo), tuple(round(x, 3) for x in whi))
+# orientation: the head's nose is the farthest point from its vertical axis at nose height; the wig's back is where its hair
+# hangs lowest. Turn the wig so its front (opposite the long back hair) faces the nose. Size it a little wider than the skull.
+hax = Vector(((clo.x + chi.x) / 2, (clo.y + chi.y) / 2, 0))
+nose_band = [v for v in hv if htop - 0.17 < v.z < htop - 0.10]
+nose = max(nose_band, key=lambda v: (Vector((v.x, v.y, 0)) - hax).length); fdir = (Vector((nose.x, nose.y, 0)) - hax).normalized()
+wv = [o.matrix_world @ v.co for o in wms for v in o.data.vertices]
+wax = Vector(((wlo.x + whi.x) / 2, (wlo.y + whi.y) / 2, 0)); zlow = wlo.z + 0.15 * (whi.z - wlo.z)
+low = [v for v in wv if v.z < zlow] or wv
+bdir = Vector((sum(v.x for v in low) / len(low), sum(v.y for v in low) / len(low), 0)) - wax
+wfront = (-bdir).normalized() if bdir.length > 1e-6 else Vector((0, -1, 0))
+ang = math.atan2(wfront.x * fdir.y - wfront.y * fdir.x, wfront.dot(fdir)) + math.radians(float(os.environ.get('WIGROT', '0')))
+crownR = max((Vector((v.x, v.y, 0)) - hax).length for v in crown)
+wigR = max((Vector((v.x, v.y, 0)) - wax).length for v in wv if v.z > whi.z - 0.25 * (whi.z - wlo.z))
+sW = 1.12 * crownR / wigR
+_move(wroots, Matrix.Translation(Vector((hax.x, hax.y, htop + 0.006))) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Scale(sW, 4) @ Matrix.Translation(-Vector((wax.x, wax.y, whi.z))))
+log('wig props', 'turn', round(math.degrees(ang), 1), 'head scale', round(sH, 5), 'head bbox', tuple(round(x, 3) for x in lo), tuple(round(x, 3) for x in hi), 'wig scale', round(sW, 4), 'wig bbox', tuple(round(x, 3) for x in wlo), tuple(round(x, 3) for x in whi))
 NOTES = [('100', 'DEUTSCHE MARK', 0x6a7f5c), ('50', 'FRANCS', 0x8a6a8a), ('100', 'KRONER', 0x8a7a50), ('10', 'POUNDS', 0x7a5040), ('100', 'FRANKEN', 0x5a6f80), ('500', 'LIRE', 0x7a7050)]
 for i, (val, cur, colr) in enumerate(NOTES):
     a = math.radians(-35 + i * 13); x, y = WX + 0.17, -0.27
