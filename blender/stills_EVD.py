@@ -202,8 +202,7 @@ for o in hms: o.data.materials.clear(); o.data.materials.append(flat('papiermach
 hv = [o.matrix_world @ v.co for o in hms for v in o.data.vertices]; htop = max(v.z for v in hv)
 crown = [v for v in hv if v.z > htop - 0.09]
 clo = Vector([min(v[k] for v in crown) for k in range(3)]); chi = Vector([max(v[k] for v in crown) for k in range(3)])
-wobjs, wms, wroots, wlo, whi = _imp('hairstyles_women_09.glb', only='hair01')      # chin-length bob from the pack
-for o in wms: o.data.materials.clear(); o.data.materials.append(flat('wighair', lin(0x2e2119), 0.42))   # source is untextured
+wobjs, wms, wroots, wlo, whi = _imp('wig_light_brown.glb')      # user's choice 2026-12-10 (the pack's bob had no textures)
 # orientation: the head's nose is the farthest point from its vertical axis at nose height; the wig's back is where its hair
 # hangs lowest. Turn the wig so its front (opposite the long back hair) faces the nose. Size it a little wider than the skull.
 hax = Vector(((clo.x + chi.x) / 2, (clo.y + chi.y) / 2, 0))
