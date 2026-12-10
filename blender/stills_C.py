@@ -186,9 +186,11 @@ TINTS = {'sweater_fisherman': (0xb8ab92, 0.5), 'turtle_neck': (0x3b3a3f, 0.5), '
          'ponytail': (0x2a1e18, 0.3), 'bob0': (0x2a1e18, 0.3)}
 DESAT = {'jacket_tie_pants': 0.12, 'knitted_hat': 0.6}
 SKIN_SAT = {'woman': 0.82}
-def import_cast(name, loc, face_to, blue=False):
+def import_cast(name, loc, face_to, blue=False, drop=()):
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/{name}.glb')
     objs = [o for o in bpy.data.objects if o not in before]
+    for o in [o for o in objs if o.type == 'MESH' and any(k in o.name.lower() for k in drop)]:
+        objs.remove(o); bpy.data.objects.remove(o)
     arm = next(o for o in objs if o.type == 'ARMATURE')
     junk = [o for o in objs if o.type == 'MESH' and o.name.lower().startswith('icosphere')]
     objs = [o for o in objs if o not in junk]
@@ -295,6 +297,8 @@ def camera(name, loc, look, lens, focus_loc, fstop):
 # Assets agreed with the user 2026-12-10 (sheet isdal-sectionC-assets.jpg): Poly Haven CC0 models/HDRIs used as-is,
 # placed and scaled only; cast from chars_v2; wig = CC BY scan in scene/props.
 PROPS = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'props')
+if os.environ.get('SHOTS', '').startswith('sweep:'):     # quick look-around of the photographed rooms (small, fast)
+    os.environ['SHOTS'] = os.environ['SHOTS'][6:]; os.environ['SWEEP'] = '1'; os.environ['PCT'] = '30'
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s24', 's25', 's26a', 's26b', 's28a', 's28b', 's28c', 's29a', 's29b', 's30a', 's30b']
 def need(*ks): return any(k in ONLY for k in ks)
 cams = {}
@@ -314,7 +318,7 @@ def place(meshes, at, rotz=0.0, size=None, scale=None, axis=None, name=None):
     bpy.context.view_layer.update(); lo2, hi2 = group_bbox(out)
     log('placed', name or meshes[0].name, 'scale', round(s, 3), 'bbox', tuple(round(v, 2) for v in lo2), tuple(round(v, 2) for v in hi2))
     return out, lo2, hi2
-def glb(fn):
+def glb(fn, hide=True):
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(PROPS, fn))
     objs = [o for o in bpy.data.objects if o not in before]; bpy.context.view_layer.update()
     ms = [o for o in objs if o.type == 'MESH']
@@ -322,6 +326,8 @@ def glb(fn):
         mw = o.matrix_world.copy(); o.parent = None; o.matrix_world = mw
     for o in objs:
         if o.type != 'MESH': bpy.data.objects.remove(o)
+    if hide:
+        for o in ms: o.hide_render = True; o.hide_viewport = True
     bpy.context.view_layer.update(); return ms
 
 # ---------- materials / text (as the approved evidence desks) ----------
@@ -380,6 +386,7 @@ T_FLOOR = ph_tex('dark_wooden_planks')
 
 # ---------- cast ----------
 woman = None
+TINTS['coat'] = (0x3c3029, 0.5)
 if need('s28a', 's28b', 's28c', 's29a', 's30a'):
     woman, wbody = import_cast('woman', (40, 0), (40, 5), False)
     arms_down(woman, 'l', 0.1, 0.12, 0.3); arms_down(woman, 'r', 0.05, 0.13, 0.25)
@@ -391,7 +398,7 @@ def put(arm, loc, face_to):
 # wig for look A (same ready-made CC BY wig as shot 9), fitted to her crown: placed and scaled only
 WIG = []
 if woman is not None and need('s28a'):
-    WIG = glb('wig_light_brown.glb')
+    WIG = glb('wig_light_brown.glb', hide=False)
 def fit_wig():
     dg = bpy.context.evaluated_depsgraph_get(); ev = wbody.evaluated_get(dg); me = ev.to_mesh(); Mw = wbody.matrix_world
     hb = woman.matrix_world @ woman.pose.bones['head'].head
@@ -423,14 +430,15 @@ def look(k):
 # =================== 24 / 25: station — detective, the suitcases on a long table ===================
 if need('s24', 's25'):
     TX = 0.0
-    tab, tlo, thi = place(ph_model('WoodenTable_01'), (TX, 0, 0), 0, size=2.0, axis=0)
+    tab, tlo, thi = place(ph_model('WoodenTable_01'), (TX, 0, 0), 0, size=0.78, axis=2)
     TOP = thi.z
     cases = ph_model('vintage_suitcase')
     log('suitcase parts', [(m.name, tuple(round(d, 2) for d in m.dimensions)) for m in cases])
-    big = max(cases, key=lambda m: m.dimensions.x * m.dimensions.y * m.dimensions.z)
-    c1, c1lo, c1hi = place([big], (TX - 0.35, 0.02, TOP), math.radians(4), size=0.62, axis=None)
-    other = [m for m in cases if m is not big] or [big]
-    c2, _, _ = place(other[:1], (TX + 0.45, 0.05, TOP), math.radians(-7), size=0.55)
+    var = {}
+    for m in cases: var.setdefault((re.search(r'suitcase_(\d+)', m.name) or re.search('()', '')).group(1), []).append(m)
+    vk = sorted(var); log('suitcase variants', {k: len(v) for k, v in var.items()})
+    c1, c1lo, c1hi = place(var[vk[0]], (TX - 0.35, 0.05, TOP), math.radians(4), size=0.62)
+    if len(vk) > 1: place(var[vk[1]], (TX + 0.55, 0.12, TOP), math.radians(-7), size=0.55)
     # the contents laid out beside the cases (evidence order, as the police photographed them)
     spec, _, _ = place(ph_model('round_spectacles'), (TX + 0.05, -0.17, TOP), math.radians(20), size=0.14)
     cig = ph_model('cigarette_case')
@@ -482,7 +490,7 @@ if need('s29b'):
     dk, dlo, dhi = place(ph_model('ClassicConsole_01'), (HX, 0, 0), 0, size=1.3, axis=0); DT = dhi.z
     lp, llo, lhi = place(ph_model('desk_lamp_arm_01'), (HX - 0.45, 0.12, DT), math.radians(35), size=0.55, axis=2)
     place(ph_model('binder_notebook')[:1], (HX + 0.25, -0.02, DT), math.radians(-10), size=0.22)
-    NP = paper('newsprint', 0xd8d2c2, 0.3)
+    NP = paper('newsprint', 0xdcd8cc, 0.06)
     BODY = [['Le gouvernement annonce de nouvelles', 'mesures pour les exportations vers', "l'Europe du Nord. Les négociations"],
             ['Die Bundesregierung berät über den', 'neuen Haushalt. In Bonn erwartet man', 'eine längere Debatte im Bundestag'],
             ['The Prime Minister will meet NATO', 'ministers in Brussels next week to', 'discuss the northern flank'],
@@ -496,7 +504,7 @@ if need('s29b'):
             text(body[ln % len(body)], Vector((HX + cx, cy_, z + 0.0005)) + R @ Vector((-0.13, 0.035 - ln * 0.014, 0)), 0.0062, FONT_S, INK, math.radians(rot))
     # the lamp's own bulb: a small warm light inside the shade
     lamp('bulb', (llo.x + 0.6 * (lhi.x - llo.x), llo.y + 0.5 * (lhi.y - llo.y), lhi.z - 0.08), (HX, 0, DT), 18, 0.03, (1.0, 0.72, 0.42), 'POINT')
-    cams['s29b'] = camera('s29b', (HX + 0.75, -0.9, DT + 0.45), (HX - 0.05, 0.02, DT), 45, (HX, 0, DT), 2.8)
+    cams['s29b'] = camera('s29b', (HX + 1.0, -1.25, DT + 0.7), (HX - 0.15, 0.05, DT + 0.18), 40, (HX - 0.05, 0, DT), 2.8)
 
 # =================== 30a / 30b: hotel reception — clerk (blue) behind the counter ===================
 if need('s30a', 's30b'):
@@ -505,13 +513,11 @@ if need('s30a', 's30b'):
     place(ph_model('CashRegister_01'), (RX - 0.45, 0.05, RT), math.pi + math.radians(15), size=0.42, axis=0)
     place(ph_model('mantel_clock_01'), (RX + 0.55, 0.12, RT), math.pi, size=0.32, axis=0)
     place(ph_model('book_encyclopedia_set_01'), (RX + 0.15, 0.2, RT), math.pi, size=0.35, axis=0)
-    clerk, _ = import_cast('cop_a', (RX + 0.05, 0.55), (RX, -2), True)
-    for o in bpy.data.objects:
-        if o.find_armature() == clerk and re.search('trench|cap', o.name, re.I): o.hide_render = True    # jacket and tie only: a hotel clerk
+    clerk, _ = import_cast('cop_a', (RX + 0.05, 0.55), (RX, -2), True, drop=('trench', 'cap'))    # jacket and tie only: a hotel clerk
     arms_down(clerk, 'l', 0.25, 0.1, 0.6); arms_down(clerk, 'r', 0.25, 0.1, 0.6)
     hc = clerk.matrix_world @ clerk.pose.bones['head'].head
     cams['s30a'] = camera('s30a', (RX - 0.55, -2.1, 1.55), (RX, 0.4, hc.z - 0.05), 55, (hc.x, hc.y, hc.z), 2.2)
-    cams['s30b'] = camera('s30b', (RX + 0.45, 1.5, 1.6), (RX - 0.1, -1.6, 1.0), 40, (RX, -0.1, RT), 2.8)
+    cams['s30b'] = camera('s30b', (RX + 1.15, 1.9, 1.6), (RX - 0.45, -1.8, 1.05), 35, (RX, -0.35, RT), 2.8)
 
 # =================== 28 (three lobbies) / 29a (corridor) / 30a: her ===================
 if woman is not None:
@@ -561,4 +567,10 @@ if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
 for k in ([] if os.environ.get('ANIM') else ONLY):
     if k not in cams: log('skip (not built)', k); continue
     SHOT_PREP(k)
-    sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+    sc.camera = cams[k]
+    if os.environ.get('SWEEP'):
+        base = WORLD[k][3]
+        for rot in (0, 90, 180, 270):
+            WORLD[k] = (*WORLD[k][:3], rot); set_world(k); r.filepath = f'{OUT}/{k}_r{rot}.png'; bpy.ops.render.render(write_still=True)
+        WORLD[k] = (*WORLD[k][:3], base); continue
+    r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
