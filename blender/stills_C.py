@@ -297,7 +297,7 @@ def camera(name, loc, look, lens, focus_loc, fstop):
 # Assets agreed with the user 2026-12-10 (sheet isdal-sectionC-assets.jpg): Poly Haven CC0 models/HDRIs used as-is,
 # placed and scaled only; cast from chars_v2; wig = CC BY scan in scene/props.
 PROPS = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'props')
-if os.environ.get('SHOTS', '').startswith('sweep:'):     # quick look-around of the photographed rooms (small, fast)
+if os.environ.get('SHOTS', '').startswith('sweep-'):     # quick look-around of the photographed rooms (small, fast)
     os.environ['SHOTS'] = os.environ['SHOTS'][6:]; os.environ['SWEEP'] = '1'; os.environ['PCT'] = '30'
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s24', 's25', 's26a', 's26b', 's28a', 's28b', 's28c', 's29a', 's29b', 's30a', 's30b']
 def need(*ks): return any(k in ONLY for k in ks)
@@ -314,8 +314,12 @@ def place(meshes, at, rotz=0.0, size=None, scale=None, axis=None, name=None):
     M = Matrix.Translation(Vector(at)) @ Matrix.Rotation(rotz, 4, 'Z') @ Matrix.Scale(s, 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)))
     out = []
     for m in meshes:
-        o = m.copy(); sc.collection.objects.link(o); o.matrix_world = M @ m.matrix_world; out.append(o)
+        o = m.copy(); sc.collection.objects.link(o); o.matrix_world = M @ m.matrix_world; o.hide_render = False; o.hide_viewport = False; out.append(o)
     bpy.context.view_layer.update(); lo2, hi2 = group_bbox(out)
+    fix = Vector((at[0] - (lo2.x + hi2.x) / 2, at[1] - (lo2.y + hi2.y) / 2, at[2] - lo2.z))     # base exactly on `at`
+    if fix.length > 1e-4:
+        for o in out: o.matrix_world = Matrix.Translation(fix) @ o.matrix_world
+        bpy.context.view_layer.update(); lo2, hi2 = group_bbox(out)
     log('placed', name or meshes[0].name, 'scale', round(s, 3), 'bbox', tuple(round(v, 2) for v in lo2), tuple(round(v, 2) for v in hi2))
     return out, lo2, hi2
 def glb(fn, hide=True):
@@ -366,7 +370,7 @@ wn.links.new(wtc.outputs['Generated'], wmp.inputs[0]); wn.links.new(wmp.outputs[
 hs = wn.nodes.new('ShaderNodeHueSaturation'); wn.links.new(env.outputs[0], hs.inputs['Color'])
 mixw = wn.nodes.new('ShaderNodeMix'); mixw.data_type = 'RGBA'; mixw.blend_type = 'MULTIPLY'; mixw.inputs['Factor'].default_value = 1.0
 wn.links.new(hs.outputs[0], mixw.inputs[6]); mixw.inputs[7].default_value = (1, 1, 1, 1); wn.links.new(mixw.outputs[2], wn.nodes['Background'].inputs['Color'])
-HDRI = {'s24': 'dresden_station_night', 's25': 'dresden_station_night', 's28a': 'reading_room', 's28b': 'old_hall', 's28c': 'entrance_hall',
+HDRI = {'s24': 'leadenhall_market', 's25': 'leadenhall_market', 's28a': 'reading_room', 's28b': 'old_hall', 's28c': 'entrance_hall',
         's29a': 'large_corridor', 's29b': 'lythwood_room', 's30a': 'entrance_hall', 's30b': 'entrance_hall', 's26a': 'old_hall', 's26b': 'old_hall'}
 # per shot: (strength, saturation, tint, rotation deg)
 WORLD = {'s24': (0.9, 0.6, 0xffffff, 0), 's25': (0.5, 0.6, 0xffffff, 0), 's28a': (0.8, 0.6, 0xffffff, 0), 's28b': (0.7, 0.55, 0xffffff, 0),
@@ -451,7 +455,7 @@ if need('s24', 's25'):
         arms_down(det, 'l', 0.2, 0.1, 0.5); arms_down(det, 'r', 0.2, 0.1, 0.5)
         ca, _ = import_cast('cop_b', (TX - 1.3, 2.3), (TX, 0), True); arms_down(ca, 'l'); arms_down(ca, 'r')
         cb, _ = import_cast('cop_a', (TX + 1.4, 2.9), (TX, 0), True); arms_down(cb, 'l'); arms_down(cb, 'r')
-        cams['s24'] = camera('s24', (TX + 1.5, -2.2, 1.5), (TX - 0.15, 0.3, 0.95), 40, (TX - 0.3, 0.05, TOP + 0.1), 2.8)
+        cams['s24'] = camera('s24', (TX + 1.9, -2.9, 1.45), (TX - 0.1, 0.35, 1.12), 40, (TX - 0.3, 0.05, TOP + 0.15), 2.2)
     cams['s25'] = camera('s25', (TX + 0.05, -0.02, TOP + 1.05), (TX + 0.05, 0.0, TOP), 32, (TX, 0, TOP + 0.05), 5.6)
     lamp('k24', (TX - 1.0, -1.2, 2.6), (TX, 0, TOP), 120, 1.2, (1.0, 0.9, 0.75))
 
@@ -490,7 +494,7 @@ if need('s29b'):
     dk, dlo, dhi = place(ph_model('ClassicConsole_01'), (HX, 0, 0), 0, size=1.3, axis=0); DT = dhi.z
     lp, llo, lhi = place(ph_model('desk_lamp_arm_01'), (HX - 0.45, 0.12, DT), math.radians(35), size=0.55, axis=2)
     place(ph_model('binder_notebook')[:1], (HX + 0.25, -0.02, DT), math.radians(-10), size=0.22)
-    NP = paper('newsprint', 0xdcd8cc, 0.06)
+    NP = flat('newsprint', lin(0xd9d4c7), 0.9)
     BODY = [['Le gouvernement annonce de nouvelles', 'mesures pour les exportations vers', "l'Europe du Nord. Les négociations"],
             ['Die Bundesregierung berät über den', 'neuen Haushalt. In Bonn erwartet man', 'eine längere Debatte im Bundestag'],
             ['The Prime Minister will meet NATO', 'ministers in Brussels next week to', 'discuss the northern flank'],
@@ -503,7 +507,7 @@ if need('s29b'):
         for ln in range(7):
             text(body[ln % len(body)], Vector((HX + cx, cy_, z + 0.0005)) + R @ Vector((-0.13, 0.035 - ln * 0.014, 0)), 0.0062, FONT_S, INK, math.radians(rot))
     # the lamp's own bulb: a small warm light inside the shade
-    lamp('bulb', (llo.x + 0.6 * (lhi.x - llo.x), llo.y + 0.5 * (lhi.y - llo.y), lhi.z - 0.08), (HX, 0, DT), 18, 0.03, (1.0, 0.72, 0.42), 'POINT')
+    lamp('bulb', (llo.x + 0.6 * (lhi.x - llo.x), llo.y + 0.5 * (lhi.y - llo.y), lhi.z - 0.16), (HX, 0, DT), 12, 0.03, (1.0, 0.72, 0.42), 'POINT')
     cams['s29b'] = camera('s29b', (HX + 1.0, -1.25, DT + 0.7), (HX - 0.15, 0.05, DT + 0.18), 40, (HX - 0.05, 0, DT), 2.8)
 
 # =================== 30a / 30b: hotel reception — clerk (blue) behind the counter ===================
