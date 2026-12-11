@@ -583,16 +583,16 @@ for k in ([] if os.environ.get('ANIM') else ONLY):
 
 # camera plan C (moves sized to be felt, never handheld; every sentence ends on a cut) - shots 24-30b
 MOVES = {
-    's24':  (4.6, dict(push=0.55)),                                  # dolly in on the detective and the two suitcases
+    's24':  (4.6, dict(push=1.3)),                                  # dolly in on the detective and the two suitcases
     's25':  (8.7, dict(right0=-0.35, right=0.7, ffollow=True)),      # slow top-down track across the contents
-    's26a': (2.1, dict(push=0.25)),                                  # push into the open drawer
-    's26b': (7.4, dict(right=0.22, push=0.08, ffollow=True)),        # drift along the registration cards
+    's26a': (2.1, dict(push=0.45)),                                  # push into the open drawer
+    's26b': (7.4, dict(right0=0.05, right=-0.12, push=0.1, ffollow=True)),        # drift along the registration cards
     's28a': (2.9, dict(orbit=8, push=0.15)),                         # three lobbies, three looks: each a short move
     's28b': (2.9, dict(right=0.4)),
-    's28c': (2.8, dict(push=0.25)),
-    's29a': (5.4, dict(fwd=0.8)),                                    # follow her down the night corridor
+    's28c': (2.8, dict(push=0.45)),
+    's29a': (5.4, dict(fwd=1.4)),                                    # follow her down the night corridor
     's29b': (3.9, dict(right=0.3, ffollow=True)),                    # slide along the desk: four languages
-    's30a': (2.8, dict(push=0.15)),                                  # the clerk looks up
+    's30a': (2.8, dict(push=0.35)),                                  # the clerk looks up
     's30b': (3.7, dict(orbit=-6, push=0.1)),                         # reverse: she has already gone
 }
 if os.environ.get('ANIM'):
