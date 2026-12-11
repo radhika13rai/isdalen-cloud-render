@@ -464,10 +464,9 @@ if need('s37'):
     cv = bpy.data.curves.new('string', 'CURVE'); cv.dimensions = '3D'; cv.bevel_depth = 0.0012; sp = cv.splines.new('POLY'); sp.points.add(len(pins) - 1)
     for i, p in enumerate(pins): sp.points[i].co = (*p, 1)
     so = bpy.data.objects.new('string', cv); sc.collection.objects.link(so); so.data.materials.append(RED)
-    det, _ = import_cast('detective', (OX - 1.05, -0.1), (OX - 0.3, 1.2), False, drop=('short04',))   # hair hidden under the hat (it poked through the coat from behind)
-    arms_down(det, 'l', 0.1, 0.1, 0.3); arms_down(det, 'r', 0.1, 0.1, 0.3)
+    # (no detective: from behind his coat and nape looked wrong; the wall carries the shot)
     lamp('k37', (OX + 1.2, -1.3, 2.4), (OX, 1.0, 1.2), 70, 0.6, (1.0, 0.82, 0.6)); lamp('r37', (OX - 2, -1, 2), (OX, 0, 1.5), 12, 1.5, (0.6, 0.7, 0.9))
-    cams['s37'] = camera('s37', (OX - 1.6, -2.4, 1.65), (OX + 0.1, 1.2, 1.4), 40, (OX, FZ, bz0), 4.0)
+    cams['s37'] = camera('s37', (OX - 0.75, -0.75, 1.62), (OX + 0.05, 1.2, 1.5), 35, (OX, FZ, bz0), 4.0)
 
 def SHOT_PREP(k):
     set_world(k)
