@@ -458,7 +458,7 @@ if need('s24', 's25'):
         ca, _ = import_cast('cop_b', (TX - 1.3, 2.3), (TX, 0), False); arms_down(ca, 'l'); arms_down(ca, 'r')
         cb, _ = import_cast('cop_a', (TX + 1.4, 2.9), (TX, 0), False); arms_down(cb, 'l'); arms_down(cb, 'r')
         cams['s24'] = camera('s24', (TX + 1.9, -2.9, 1.45), (TX - 0.1, 0.35, 1.12), 40, (TX - 0.3, 0.05, TOP + 0.15), 1.6)
-    cams['s25'] = camera('s25', (TX + 0.05, -0.02, TOP + 1.05), (TX + 0.05, 0.0, TOP), 32, (TX, 0, TOP + 0.05), 5.6)
+    cams['s25'] = camera('s25', (TX + 0.05, -0.3, TOP + 1.0), (TX + 0.05, 0.0, TOP), 32, (TX, 0, TOP + 0.05), 5.6)
     lamp('k24', (TX - 1.0, -1.2, 2.6), (TX, 0, TOP), 120, 1.2, (1.0, 0.9, 0.75))
 
 # =================== 26a / 26b: police records room — card-index cabinet, registration cards ===================
@@ -580,3 +580,20 @@ for k in ([] if os.environ.get('ANIM') else ONLY):
             WORLD[k] = (*WORLD[k][:3], rot); set_world(k); r.filepath = f'{OUT}/{k}_r{rot}.png'; bpy.ops.render.render(write_still=True)
         WORLD[k] = (*WORLD[k][:3], base); continue
     r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+
+# camera plan C (moves sized to be felt, never handheld; every sentence ends on a cut) - shots 24-30b
+MOVES = {
+    's24':  (4.6, dict(push=0.55)),                                  # dolly in on the detective and the two suitcases
+    's25':  (8.7, dict(right0=-0.35, right=0.7, ffollow=True)),      # slow top-down track across the contents
+    's26a': (2.1, dict(push=0.25)),                                  # push into the open drawer
+    's26b': (7.4, dict(right=0.22, push=0.08, ffollow=True)),        # drift along the registration cards
+    's28a': (2.9, dict(orbit=8, push=0.15)),                         # three lobbies, three looks: each a short move
+    's28b': (2.9, dict(right=0.4)),
+    's28c': (2.8, dict(push=0.25)),
+    's29a': (5.4, dict(fwd=0.8)),                                    # follow her down the night corridor
+    's29b': (3.9, dict(right=0.3, ffollow=True)),                    # slide along the desk: four languages
+    's30a': (2.8, dict(push=0.15)),                                  # the clerk looks up
+    's30b': (3.7, dict(orbit=-6, push=0.1)),                         # reverse: she has already gone
+}
+if os.environ.get('ANIM'):
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'anim_moves.py')).read())
