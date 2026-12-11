@@ -402,32 +402,31 @@ if need('s31'):
     log('suitcase parts', [(m.name, tuple(round(d, 2) for d in m.dimensions)) for m in cases])
     place(var[vk[0]], (SX, 0.12, TOP), math.radians(-6), size=0.62)
     pads = ph_model('office_notepads'); log('notepad parts', [(m.name, tuple(round(d, 3) for d in m.dimensions)) for m in pads])
-    small = min(pads, key=lambda m: max(m.dimensions))
-    place([small], (SX + 0.05, -0.14, TOP), math.radians(18), size=0.13)
+    small = [m for m in pads if m.name.endswith('note_stack')]            # a small pad of notes: her pocket notebook
+    place(small, (SX + 0.02, -0.12, TOP), math.radians(18), size=0.15)
     lamp('k31', (SX - 0.7, -0.5, TOP + 0.6), (SX, -0.1, TOP), 25, 0.25, (1.0, 0.78, 0.5))
     lamp('r31', (SX + 0.8, 0.6, TOP + 0.4), (SX, 0, TOP + 0.1), 6, 0.6, (0.7, 0.8, 1.0))
-    cams['s31'] = camera('s31', (SX + 0.18, -0.55, TOP + 0.2), (SX + 0.03, -0.1, TOP + 0.03), 85, (SX + 0.05, -0.14, TOP + 0.01), 2.0)
+    cams['s31'] = camera('s31', (SX + 0.32, -0.72, TOP + 0.3), (SX - 0.02, -0.02, TOP + 0.06), 60, (SX + 0.02, -0.12, TOP + 0.01), 2.8)
 
 # =================== 33a: 1970 cryptographer's desk — analyst (real skin), code sheets, radio, lamp ===================
 CODE = ['O 22  O 28  P 1   P 4   P 7', 'P 10  P 18  P 25  P 28  M 2', 'M 4   M 7   M 10  M 25  M 28', 'A 1   A 5   A 9   A 12  A 15',
         'G 30  G 2   G 5   G 7   G 9', 'S 3   S 6   S 16  S 19  O 21', 'B 25  B 29  O 4   O 23  N 9']
 if need('s33a'):
     CX = -20.0; floor(CX, 'fl33')
-    dk, dlo, dhi = place(ph_model('metal_office_desk'), (CX, 0, 0), 0, size=1.4, axis=0); DT = dhi.z
+    dk, dlo, dhi = place(ph_model('metal_office_desk'), (CX, 0, 0), 0, size=0.75, axis=2); DT = dhi.z
     place(ph_model('vintage_radio_transceiver'), (CX + 0.42, 0.18, DT), math.radians(-12), size=0.42, axis=0)
     lp, llo, lhi = place(ph_model('desk_lamp_arm_01'), (CX - 0.5, 0.2, DT), math.radians(30), size=0.55, axis=2)
-    place(ph_model('stationery_supplies'), (CX - 0.22, 0.22, DT), math.radians(10), size=0.3)
     for i, (dx, dy, rot) in enumerate([(-0.1, -0.08, 4), (0.08, -0.12, -7), (-0.02, 0.02, 11)]):
         sheet((CX + dx, dy, DT), 0.21, 0.297, math.radians(rot), CODE[i:] + CODE[:i], 0.0085, z=0.0006 * (i + 1))
     an, _ = import_cast('cop_b', (CX + 0.05, 0.62), (CX, -1), False, drop=('trench', 'cap'))     # analyst: shirt and tie, real skin
-    arms_down(an, 'l', 0.3, 0.1, 0.7); arms_down(an, 'r', 0.3, 0.1, 0.7)
+    arms_down(an, 'l', 0.12, 0.13, 0.35); arms_down(an, 'r', 0.12, 0.13, 0.35)
     lamp('bulb33', (llo.x + 0.6 * (lhi.x - llo.x), llo.y + 0.5 * (lhi.y - llo.y), lhi.z - 0.16), (CX, 0, DT), 14, 0.03, (1.0, 0.72, 0.42), 'POINT')
     lamp('fill33', (CX + 1.6, -1.2, 2.2), (CX, 0.3, 1.2), 18, 1.5, (0.6, 0.7, 0.9))
     cams['s33a'] = camera('s33a', (CX - 1.05, -1.35, DT + 0.65), (CX + 0.05, 0.1, DT + 0.15), 40, (CX - 0.05, -0.05, DT), 2.8)
 
 # =================== 36: grey destroyer in fog offshore ===================
 if need('s36'):
-    WX = 40.0
+    WX = 400.0
     bpy.ops.mesh.primitive_plane_add(size=1, location=(WX, 0, 0)); sea = bpy.context.object; sea.scale = (600, 600, 1)
     sm = bpy.data.materials.new('sea'); sm.use_nodes = True; nt = sm.node_tree; b = nt.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = (*lin(0x1d2428), 1); b.inputs['Roughness'].default_value = 0.12
@@ -453,24 +452,22 @@ if need('s37'):
     OX = -40.0; floor(OX, 'fl37')
     bpy.ops.mesh.primitive_plane_add(size=1, location=(OX, 1.2, 1.6)); wall = bpy.context.object; wall.scale = (8, 3.2, 1); wall.rotation_euler = (math.pi / 2, 0, 0)
     wall.data.materials.append(pbr('wall37', ph_tex('painted_plaster_wall'), 2, lin(0x8d8576)))
-    bd, blo, bhi = place(ph_model('standing_chalkboard_01'), (OX, 1.0, 0), 0, size=1.9, axis=2)
-    FZ = blo.y - 0.02                                   # just in front of the board face (board faces -Y)
-    log('board bbox', tuple(round(v, 2) for v in blo), tuple(round(v, 2) for v in bhi))
-    BW = bhi.x - blo.x; bz0 = blo.z + 0.45 * (bhi.z - blo.z); pins = []
+    FZ = 1.19                                           # cards pinned straight onto the office wall
+    BW = 2.6; bz0 = 1.45; blo = Vector((OX - 1.3, FZ, 0)); pins = []
     for i, (d, a, b_) in enumerate(TL):
-        x = blo.x + BW * (0.1 + 0.8 * i / (len(TL) - 1)); z = bz0 + (0.16 if i % 2 else -0.06) + 0.05 * math.sin(i * 1.7)
-        bpy.ops.mesh.primitive_plane_add(size=1, location=(x, FZ, z)); c = bpy.context.object; c.scale = (0.15, 0.1, 1)
+        x = blo.x + BW * (0.1 + 0.8 * i / (len(TL) - 1)); z = bz0 + (0.22 if i % 2 else -0.08) + 0.05 * math.sin(i * 1.7)
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(x, FZ, z)); c = bpy.context.object; c.scale = (0.24, 0.16, 1)
         c.rotation_euler = (math.pi / 2, math.radians(random.uniform(-4, 4)), 0); c.data.materials.append(PAPER)
-        for j, (s_, sz) in enumerate([(d, 0.02), (a, 0.011), (b_, 0.009)]):
-            t = text(s_, (x - 0.065, FZ - 0.001, z + 0.025 - j * 0.026), sz, FONT_T, RED if j == 0 else INK, 0, math.pi / 2)
-        pins.append(Vector((x, FZ - 0.004, z + 0.04)))
+        for j, (s_, sz) in enumerate([(d, 0.032), (a, 0.018), (b_, 0.014)]):
+            t = text(s_, (x - 0.105, FZ - 0.001, z + 0.04 - j * 0.04), sz, FONT_T, RED if j == 0 else INK, 0, math.pi / 2)
+        pins.append(Vector((x, FZ - 0.004, z + 0.065)))
     cv = bpy.data.curves.new('string', 'CURVE'); cv.dimensions = '3D'; cv.bevel_depth = 0.0012; sp = cv.splines.new('POLY'); sp.points.add(len(pins) - 1)
     for i, p in enumerate(pins): sp.points[i].co = (*p, 1)
     so = bpy.data.objects.new('string', cv); sc.collection.objects.link(so); so.data.materials.append(RED)
-    det, _ = import_cast('detective', (OX - 0.35, -0.55), (OX - 0.2, 1.0), False)
+    det, _ = import_cast('detective', (OX - 1.05, -0.1), (OX - 0.3, 1.2), False, drop=('short04',))   # hair hidden under the hat (it poked through the coat from behind)
     arms_down(det, 'l', 0.1, 0.1, 0.3); arms_down(det, 'r', 0.1, 0.1, 0.3)
     lamp('k37', (OX + 1.2, -1.3, 2.4), (OX, 1.0, 1.2), 70, 0.6, (1.0, 0.82, 0.6)); lamp('r37', (OX - 2, -1, 2), (OX, 0, 1.5), 12, 1.5, (0.6, 0.7, 0.9))
-    cams['s37'] = camera('s37', (OX - 1.4, -2.6, 1.6), (OX - 0.05, 1.0, 1.25), 45, (OX, FZ, bz0), 2.8)
+    cams['s37'] = camera('s37', (OX - 1.6, -2.4, 1.65), (OX + 0.1, 1.2, 1.4), 40, (OX, FZ, bz0), 4.0)
 
 def SHOT_PREP(k):
     set_world(k)
