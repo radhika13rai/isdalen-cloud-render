@@ -3,3 +3,5 @@ wig_head_papiermache.glb - "Papier-mache Dummy-Head (for Hat-Making)" by TowerDw
 wig_light_brown.glb - "Light brown hair wig" by pitchayut.kho
   https://sketchfab.com/3d-models/7a0708bcbb624eb58841ca3613a4e1e9 - licence CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
 Used unmodified (placed and scaled only) in Isdal Woman v2, shot 9.
+
+destroyer_holland.glb — "Dutch Navy Destroyer Holland" by 全斗焕 (Sketchfab, https://sketchfab.com/3d-models/b3ac63dc06d34a12bd9d934beef761f7), CC BY 4.0. Used as-is (placed and scaled only).
