@@ -5,3 +5,8 @@ wig_light_brown.glb - "Light brown hair wig" by pitchayut.kho
 Used unmodified (placed and scaled only) in Isdal Woman v2, shot 9.
 
 destroyer_holland.glb — "Dutch Navy Destroyer Holland" by 全斗焕 (Sketchfab, https://sketchfab.com/3d-models/b3ac63dc06d34a12bd9d934beef761f7), CC BY 4.0. Used as-is (placed and scaled only).
+lockers_80s.glb — "80's Soviet Auto Luggage Lockers" by roganzu, Sketchfab b9c2b7c345744c21bd5716b3357afbde, CC BY 4.0
+old_key.glb — "Old Key" by meerschaumdigital, Sketchfab dcf61f79745b47778ad10aa28199df50, CC BY 4.0
+umbrellas_classic.glb — "simple umbrellas and a classic umbrella stand" by ivan.anton.albarracin, Sketchfab 7e9ab065b38c4222a7f9e0f07284ec15, CC BY 4.0
+volvo_amazon.glb — "Volvo Amazon Wagon And Sedan" by niev, Sketchfab 029ca34ea6e24ce58954cf717a45db92, CC BY 4.0
+lungs_realistic.glb — "Realistic Human Lungs" by neshallads, Sketchfab ce09f4099a68467880f46e61eb9a3531, CC BY 4.0
