@@ -221,6 +221,11 @@ def import_cast(name, loc, face_to, blue=False, drop=()):
                 if key.startswith(k):
                     for m in o.data.materials: desat(m, sat)
         log('mesh', o.name, [(m.name, bool(pbsdf(m) and base_src(m, pbsdf(m)))) for m in o.data.materials if m])
+    try:                                  # Poly Haven CC0 scanned fabrics on every garment (user, 2026-12-13)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])))
+        import fabric_v1 as FB; FB.apply(objs, CACHE, log)
+    except Exception as e_:
+        log('fabric_v1 failed', name, e_)
     tops = [o for o in objs if o.type == 'MESH' and any(k in o.name.lower() for k in ('sweater', 'lusekofta', 'jacket', 'coat', 'turtle'))]
     pants = [o for o in objs if o.type == 'MESH' and ('pants' in o.name.lower() and 'jacket' not in o.name.lower())]
     if tops and pants:
