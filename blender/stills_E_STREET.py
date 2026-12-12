@@ -469,7 +469,7 @@ if need('s43a'):
     lro = bpy.data.objects.new('tail', LR); sc.collection.objects.link(lro); lro.visible_camera = False; lro.location = ((lo.x + hi.x) / 2, lo.y - 0.05, 0.75); lro.rotation_euler = (math.radians(90), 0, math.pi)
     lo, hi = group_bbox(CAR); px_ = PX_ if PX_ is not None else (lo.x + hi.x) / 2
     dg_e = bpy.context.evaluated_depsgraph_get(); PY_ = lo.y
-    for z_try in (0.74, 0.72, 0.70, 0.76, 0.68):                # find the original plate on the boot lid from behind and cover it exactly
+    for z_try in (0.63, 0.62, 0.64, 0.61, 0.65):                # find the original plate on the boot lid from behind and cover it exactly
         ok_, hp_, *_ = sc.ray_cast(dg_e, Vector((px_, lo.y - 2.0, z_try)), Vector((0, 1, 0)))
         if ok_ and hp_.y < (lo.y + hi.y) / 2: PZ, PY_ = z_try, hp_.y; break
     log('plate cover at', round(PZ, 3), round(PY_, 3))
