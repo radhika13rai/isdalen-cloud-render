@@ -392,13 +392,13 @@ SIGN = emis('sign', (1.0, 0.78, 0.5), 6.0)
 cu = bpy.data.curves.new('sign', 'FONT'); cu.body = 'HOTEL HORDAHEIMEN'; cu.font = FONT_S; cu.size = 0.42; cu.align_x = 'CENTER'; cu.extrude = 0.01
 sg = bpy.data.objects.new('sign', cu); sc.collection.objects.link(sg); sg.location = (FX - 0.05, DOOR_Y, 3.05); sg.rotation_euler = (math.pi / 2, 0, -math.pi / 2); sg.data.materials.append(SIGN)
 LS = bpy.data.lights.new('signlight', 'AREA'); LS.energy = 120; LS.size = 3.5; LS.color = (1.0, 0.75, 0.45)
-lso = bpy.data.objects.new('signlight', LS); sc.collection.objects.link(lso); lso.location = (FX - 0.6, DOOR_Y, 3.0); lso.rotation_euler = (0, math.radians(-90), 0)
+lso = bpy.data.objects.new('signlight', LS); sc.collection.objects.link(lso); lso.visible_camera = False; lso.location = (FX - 0.6, DOOR_Y, 3.0); lso.rotation_euler = (0, math.radians(-90), 0)
 random.seed(38)
 for fz in (4.3, 6.2):
     for wy in (-1.5, 1.0, 3.5, 6.0, 8.5, 11.0, 13.5):
         lit = random.random() < 0.55
         bpy.ops.mesh.primitive_plane_add(size=1, location=(FX - 0.01, wy, fz)); wp = bpy.context.object; wp.scale = (1.3, 0.9, 1); wp.rotation_euler = (0, math.radians(90), 0)
-        wp.data.materials.append(emis('win%d' % random.randint(0, 9999), (1.0, 0.7, 0.4) if lit else (0.05, 0.05, 0.06), 1.1 if lit else 0.2))
+        wp.data.materials.append(emis('win%d' % random.randint(0, 9999), (1.0, 0.55, 0.25) if lit else (0.03, 0.03, 0.035), 0.35 if lit else 0.1))
 
 # ---- umbrellas and passers-by (blue extras: distant only) ----
 UMB = glb_parts('umbrellas_classic.glb'); UOPEN = next(v for k, v in UMB.items() if 'opened' in k)
@@ -406,10 +406,12 @@ def with_umbrella(arm):
     aim(arm, 'upperarm_r', cdir(arm, -0.08, 0.35, -1)); aim(arm, 'lowerarm_r', cdir(arm, -0.02, 1.0, 0.55)); aim(arm, 'hand_r', cdir(arm, 0, 1, 0.9))
     hp = arm.matrix_world @ arm.pose.bones['hand_r'].tail
     place(UOPEN, (hp.x, hp.y, hp.z - 0.06), random.uniform(0, 6.28), size=0.95, axis=2)
-EXTRAS = []
+EXTRAS = []; EXTRA_OBJS = []
 def extra(nm, loc, face, drop=()):
     a, b = import_cast(nm, loc, face, True, drop=drop); arms_down(a, 'l', 0.1, 0.12, 0.3); arms_down(a, 'r', 0.05, 0.13, 0.25)
     with_umbrella(a); EXTRAS.append(a); return a
+def collect_extras():
+    EXTRA_OBJS[:] = [o for o in bpy.data.objects if (o.type == 'MESH' and o.find_armature() in EXTRAS) or (o.type == 'MESH' and o.data.materials and any(m and m.name.startswith('paraigues') for m in o.data.materials) and o.hide_render is False)]
 
 # ---- the woman (real skin, smart coat) ----
 wa, wb = import_cast('woman', (2.25, DOOR_Y), (0.5, DOOR_Y + 3), False)
@@ -418,15 +420,16 @@ cams = {}
 if need('s38'):
     cams['s38'] = camera('s38', (-2.4, 4.2, 1.35), (FX, DOOR_Y + 0.4, 2.6), 35, (FX, DOOR_Y, 2.6), 4.0)
 if need('s42', 's44'):
-    extra('detective', (0.6, 6.0), (0.7, 14))
+    extra('detective', (0.9, 7.5), (1.0, 14))
     extra('cop_a', (-0.6, 12.0), (-0.7, 2), drop=('cap',))
     extra('cop_b', (1.2, 13.5), (1.0, 20), drop=('cap',))
-    extra('father', (-1.4, 8.6), (-1.5, 2))
+    extra('father', (-1.4, 11.0), (-1.5, 2))
 if need('s42'):
     cams['s42'] = camera('s42', (-3.0, 3.8, 1.55), (FX, DOOR_Y + 0.6, 1.4), 32, (2.25, DOOR_Y, 1.3), 5.6)
 if need('s44'):
-    extra('cop_a', (0.1, 9.0), (0.2, 20), drop=('cap',)); extra('detective', (1.0, 10.5), (1.0, 20))
+    extra('cop_a', (0.0, 9.5), (0.1, 20), drop=('cap',)); extra('detective', (1.1, 10.8), (1.1, 20))
     cams['s44'] = camera('s44', (0.2, 1.2, 1.5), (0.5, 12, 1.4), 45, (0.4, 7.0, 1.3), 3.2)
+collect_extras()
 CAR = []
 if need('s43a'):
     VOL = glb_parts('volvo_amazon.glb'); key = next((k for k in VOL if 'coupe' in k.lower()), list(VOL)[0])
@@ -443,15 +446,26 @@ if need('s43a'):
             for m in o.data.materials:
                 b_ = m.node_tree.nodes.get('Principled BSDF') if m and m.use_nodes else None
                 if b_: b_.inputs['Emission Color'].default_value = (1.0, 0.05, 0.02, 1); b_.inputs['Emission Strength'].default_value = 25
+    for o in CAR:
+        for m in o.data.materials:
+            b_ = m.node_tree.nodes.get('Principled BSDF') if m and m.use_nodes else None
+            if not b_ or 'glass' in m.name.lower(): continue
+            for l in list(b_.inputs['Alpha'].links): m.node_tree.links.remove(l)
+            b_.inputs['Alpha'].default_value = 1.0; b_.inputs['Transmission Weight'].default_value = 0.0
+            try: m.blend_method = 'OPAQUE'; m.surface_render_method = 'DITHERED'
+            except Exception: pass
     lo, hi = group_bbox(CAR); log('car bbox', tuple(round(v, 2) for v in lo), tuple(round(v, 2) for v in hi))
     bpy.ops.mesh.primitive_cube_add(size=1, location=((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z + 0.08)); tx = bpy.context.object; tx.scale = (0.38, 0.14, 0.14)
-    tx.data.materials.append(emis('taxisign', (1.0, 0.85, 0.55), 3.0))
+    tx.data.materials.append(emis('taxisign', (1.0, 0.78, 0.4), 0.8))
     LR = bpy.data.lights.new('tail', 'AREA'); LR.energy = 30; LR.size = 1.4; LR.color = (1.0, 0.08, 0.04)
-    lro = bpy.data.objects.new('tail', LR); sc.collection.objects.link(lro); lro.location = ((lo.x + hi.x) / 2, lo.y - 0.05, 0.75); lro.rotation_euler = (math.radians(90), 0, math.pi)
+    lro = bpy.data.objects.new('tail', LR); sc.collection.objects.link(lro); lro.visible_camera = False; lro.location = ((lo.x + hi.x) / 2, lo.y - 0.05, 0.75); lro.rotation_euler = (math.radians(90), 0, math.pi)
     cams['s43a'] = camera('s43a', (-0.9, 1.6, 0.85), ((lo.x + hi.x) / 2, hi.y, 0.7), 50, ((lo.x + hi.x) / 2, lo.y, 0.8), 2.4)
 
 def SHOT_PREP(k):
     wn.nodes['Background'].inputs['Strength'].default_value = 1.0
+    for o in CAR: o.hide_render = k != 's43a'
+    if 'tx' in globals(): tx.hide_render = k != 's43a'
+    for o in EXTRA_OBJS: o.hide_render = k in ('s38',)
     if k == 's38': wa.location = (200, 200, 0)                                        # the building alone
     elif k == 's42': wa.location = (2.25, DOOR_Y, 0); wa.rotation_euler = (0, 0, math.atan2(-1.6, -(3.0)))   # stepping out, turning up the street
     elif k == 's44': wa.location = (0.55, 7.6, 0); wa.rotation_euler = (0, 0, math.atan2(0.1, -10))            # among them, walking away

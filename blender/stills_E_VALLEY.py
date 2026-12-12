@@ -468,7 +468,7 @@ cams = {}
 # Same approved Section A valley and cast; new camera angles only.
 # 45  callback to shot 3 from a NEW angle: low, ahead of them and off to the side, the three coming up the trail toward the boulders
 side = (-bk[1], bk[0])
-p45 = (TRAIL[0] - bk[0] * 3.2 + side[0] * 3.4, TRAIL[1] - bk[1] * 3.2 + side[1] * 3.4)
+p45 = (TRAIL[0] - bk[0] * 3.2 - side[0] * 3.4, TRAIL[1] - bk[1] * 3.2 - side[1] * 3.4)
 for o in list(scat.objects):          # nothing between the lens and the family
     if o is not blk and math.hypot(o.location.x - (p45[0] + TRAIL[0]) / 2, o.location.y - (p45[1] + TRAIL[1]) / 2) < 2.2: bpy.data.objects.remove(o)
 cams['s45'] = camera('s45', (p45[0], p45[1], H(*p45) + 1.0), (TRAIL[0] + 0.3, TRAIL[1] - 0.6, gz + 1.1), 50, (TRAIL[0], TRAIL[1], fz - 0.3), 2.8)
@@ -478,10 +478,11 @@ FAMILY = [o for o in bpy.data.objects if any(o == a or o.parent == a or (o.type 
 def SHOT_PREP(k):
     night = k == 's51b'
     for o in FAMILY: o.hide_render = night
-    wn.nodes['Background'].inputs['Strength'].default_value = 0.025 if night else 0.9
-    sun.energy = 0.25 if night else 1.2; sun.color = (0.62, 0.72, 1.0) if night else (0.92, 0.95, 1.0)
+    wn.nodes['Background'].inputs['Strength'].default_value = 0.12 if night else 0.9
+    sun.energy = 1.0 if night else 1.2; sun.color = (0.62, 0.72, 1.0) if night else (0.92, 0.95, 1.0)
     so.rotation_euler = (math.radians(70), 0, math.radians(150)) if night else (math.radians(58), 0, math.radians(-35))
     pv.inputs['Color'].default_value = (0.42, 0.5, 0.62, 1) if night else (0.82, 0.86, 0.9, 1)
+    sc.view_settings.exposure = 1.2 if night else 0.0
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
 cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8
 cy.use_adaptive_sampling = True; r.use_persistent_data = False; cy.debug_use_spatial_splits = False
@@ -498,10 +499,11 @@ sc.view_settings.view_transform = 'AgX'
 try: sc.view_settings.look = 'AgX - Medium Low Contrast'
 except Exception as e: log('look', e)
 sc.view_settings.exposure = 0.0
+EXPO = {'s51b': 1.2}
 if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s45', 's51b']
 for k in ([] if os.environ.get('ANIM') else ONLY):
-    SHOT_PREP(k); sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+    SHOT_PREP(k); sc.view_settings.exposure = EXPO.get(k, 0.0); sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
 MOVES = {
     's45':  (4.3, dict(right0=-0.3, right=0.6, ffollow=True)),     # slow lateral drift as they come up the trail
     's51b': (3.1, dict(fwd=3.0)),                                   # creep forward into the dark valley

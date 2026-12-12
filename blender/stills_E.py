@@ -401,7 +401,7 @@ ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['
 HDRI.update({'s39': 'lythwood_room', 's40': 'large_corridor', 's41': 'entrance_hall', 's43b': 'leadenhall_market', 's50': 'leadenhall_market',
              's47a': 'lythwood_room', 's48b': 'lythwood_room', 's47b': 'lythwood_room', 's52a': 'lythwood_room', 's52b': 'lythwood_room', 's51a': 'misty_pines'})
 WORLD.update({'s39': (0.06, 0.45, 0xffc080, 0), 's40': (0.12, 0.35, 0xffb070, 180), 's41': (0.7, 0.6, 0xffffff, 90), 's43b': (0.25, 0.4, 0xd8e0ff, 180),
-              's50': (0.2, 0.4, 0xd8e0ff, 180), 's47a': (0.04, 0.4, 0xffc080, 0), 's48b': (0.05, 0.4, 0xffc080, 90),
+              's50': (0.04, 0.4, 0xffc080, 0), 's47a': (0.04, 0.4, 0xffc080, 0), 's48b': (0.05, 0.4, 0xffc080, 90),
               's47b': (0.0, 0.0, 0xffffff, 0), 's52a': (0.0, 0.0, 0xffffff, 0), 's52b': (0.0, 0.0, 0xffffff, 0), 's51a': (0.12, 0.35, 0xb8c8e8, 110)})
 def catcher_at(x, y=0.0, sx=30, sy=30):
     bpy.ops.mesh.primitive_plane_add(size=1, location=(x, y, 0)); c = bpy.context.object; c.scale = (sx, sy, 1); c.is_shadow_catcher = True; return c
@@ -447,7 +447,7 @@ if need('s39'):
 if need('s40'):
     CX4 = 80.0; catcher_at(CX4, 4)
     w40, _ = woman_at((CX4, 2.6), (CX4 + 0.05, 12))
-    turn(w40, 'neck_01', Vector((0, 0, 1)), math.radians(-38)); turn(w40, 'head', Vector((0, 0, 1)), math.radians(-30))
+    turn(w40, 'spine_03', Vector((0, 0, 1)), math.radians(-22)); turn(w40, 'neck_01', Vector((0, 0, 1)), math.radians(-45)); turn(w40, 'head', Vector((0, 0, 1)), math.radians(-40))
     lamp('w40a', (CX4 - 0.6, 3.1, 2.35), (CX4, 2.6, 1.0), 70, 0.12, (1.0, 0.62, 0.32), 'POINT'); lamp('w40b', (CX4 + 0.7, 8.5, 2.2), (CX4, 8, 1.0), 35, 0.15, (1.0, 0.62, 0.32), 'POINT')
     hz_ = bone(w40, 'head')
     cams['s40'] = camera('s40', (CX4 + 0.45, -0.6, 1.5), (hz_.x, hz_.y, hz_.z - 0.1), 65, tuple(hz_), 2.0)
@@ -469,7 +469,7 @@ if need('s41'):
     w41, _ = woman_at((RX - 0.02, -0.62), (RX, 0))
     hand_to(w41, 'r', (RX + 0.06, -0.2, RT + 0.02))                       # her right hand leaves the notes on the counter
     hand_to(w41, 'l', ((clo_.x + chi_.x) / 2, (clo_.y + chi_.y) / 2, chi_.z + 0.04), bend=0.1)   # left hand down to the case handle
-    cams['s41'] = camera('s41', (RX + 0.75, -1.35, RT + 0.15), (RX - 0.05, -0.35, RT - 0.25), 50, (RX + 0.05, -0.2, RT), 2.8)
+    cams['s41'] = camera('s41', (RX + 0.95, -0.55, RT + 0.32), (RX - 0.05, -0.32, RT - 0.05), 35, (RX + 0.06, -0.2, RT), 2.8)
     lamp('k41', (RX + 0.4, -0.9, 2.3), (RX, -0.3, RT), 40, 0.6, (1.0, 0.85, 0.65))
 
 # =================== 43b / 50: station left-luggage lockers — a key turns ===================
@@ -485,7 +485,23 @@ if need('s43b', 's50'):
             if b_: b_.inputs['Metallic'].default_value = 1.0; b_.inputs['Roughness'].default_value = 0.35
     lamp('k43', (LX - 0.8, FY - 1.4, 2.4), (LX, FY, 1.2), 90, 0.8, (1.0, 0.92, 0.8)); lamp('r43', (LX + 1.5, FY - 1.0, 1.6), (LX, FY, 1.2), 25, 1.0, (0.7, 0.8, 1.0))
     cams['s43b'] = camera('s43b', (KX + 0.55, FY - 0.9, 1.38), (KX, FY, KZ), 50, (KX, FY - 0.03, KZ), 2.8)
-    cams['s50'] = camera('s50', (KX + 0.12, FY - 0.2, KZ + 0.05), (KX, FY - 0.02, KZ), 85, (KX, FY - 0.03, KZ), 4.0)
+    EX = LX + 8.0; floor(EX, 'fl50')
+    tb, tblo, tbhi = place(ph_model('WoodenTable_01'), (EX, 0, 0), 0, size=0.78, axis=2); TT = tbhi.z
+    K2, k2lo, k2hi = place(key, (EX, 0, TT), math.radians(25), size=0.075, axis=None)
+    c2 = (k2lo + k2hi) / 2; Rx = Matrix.Translation(c2) @ Matrix.Rotation(math.radians(90), 4, cdir_axis := Vector((math.cos(math.radians(25)), math.sin(math.radians(25)), 0))) @ Matrix.Translation(-c2)
+    for o in K2: o.matrix_world = Rx @ o.matrix_world
+    bpy.context.view_layer.update(); k2lo, k2hi = group_bbox(K2)
+    for o in K2: o.matrix_world = Matrix.Translation((0, 0, TT - k2lo.z + 0.0002)) @ o.matrix_world
+    bpy.context.view_layer.update()
+    for o in K2:
+        for m in o.data.materials:
+            b_ = pbsdf(m)
+            if b_: b_.inputs['Metallic'].default_value = 1.0; b_.inputs['Roughness'].default_value = 0.35
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.016, depth=0.0015, location=(EX + 0.055, -0.03, TT + 0.0008)); tg = bpy.context.object
+    tg.data.materials.append(flat('brass', lin(0xb08a3a), 0.35)); tg.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 1.0
+    text('45', (EX + 0.047, -0.036, TT + 0.0018), 0.013, FONT_T, INK)
+    lamp('k50', (EX - 0.5, -0.4, TT + 0.55), (EX, 0, TT), 16, 0.2, (1.0, 0.8, 0.55)); lamp('r50', (EX + 0.6, 0.5, TT + 0.3), (EX, 0, TT), 4, 0.6, (0.7, 0.8, 1.0))
+    cams['s50'] = camera('s50', (EX + 0.16, -0.2, TT + 0.11), (EX + 0.02, -0.01, TT), 85, (EX + 0.02, -0.01, TT), 4.0)
 
 # =================== 47a: pills scattered on the desk, macro ===================
 if need('s47a'):
@@ -521,13 +537,13 @@ if need('s47b', 's52a', 's52b'):
     figure_mat(FIG, WHITE)
     # lungs inside the chest (47b only)
     LU = glb('lungs_realistic.glb'); ch3 = bone(fig, 'spine_03'); ch2 = bone(fig, 'spine_02')
-    LUN, lulo, luhi = place(LU, (FXX, ch2.y - 0.01, ch2.z - 0.04), 0, size=0.25, axis=2)
+    LUN, lulo, luhi = place(LU, (FXX, ch3.y - 0.01, ch3.z - 0.03), 0, size=0.24, axis=2)
     GLOW = bpy.data.materials.new('lung_glow'); GLOW.use_nodes = True; gb_ = GLOW.node_tree.nodes['Principled BSDF']
     gb_.inputs['Base Color'].default_value = (*lin(0x8a1a14), 1); gb_.inputs['Emission Color'].default_value = (1.0, 0.12, 0.06, 1); gb_.inputs['Emission Strength'].default_value = 6.0
     for o in LUN: o.data.materials.clear(); o.data.materials.append(GLOW)
     # the bruise: a small red glow on the right side of her neck (52a/b)
-    nk = bone(fig, 'neck_01'); right = cdir(fig, -1, 0, 0); mk = nk + right * 0.05 + Vector((0, 0, 0.03)) + cdir(fig, 0, 0.012, 0)
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.016, location=mk); bruise = bpy.context.object; bruise.scale = (1, 1, 1.5)
+    nk = bone(fig, 'neck_01'); right = cdir(fig, -1, 0, 0); mk = nk + right * 0.048 + Vector((0, 0, 0.03)) + cdir(fig, 0, 1, 0) * 0.012
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.016, location=mk); bruise = bpy.context.object; bruise.scale = (0.45, 1, 1.4)
     bruise.data.materials.append(emis := flat('bruise', lin(0x9a1410), 0.5)); emis.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1.0, 0.1, 0.05, 1)
     emis.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 8.0
     BRL = lamp('bruise_l', tuple(mk + right * 0.05), tuple(mk), 0.6, 0.02, (1.0, 0.1, 0.05), 'POINT')
@@ -535,16 +551,16 @@ if need('s47b', 's52a', 's52b'):
     RIM = lamp('rim_fig', (FXX + 1.4, 1.6, 2.2), (FXX, 0, 1.2), 160, 1.2, (0.8, 0.85, 1.0))
     REDF = lamp('red_front', (FXX, -1.8, 1.3), (FXX, 0, 1.0), 0.0, 1.4, (1.0, 0.08, 0.04))
     hz_ = bone(fig, 'head')
-    cams['s47b'] = camera('s47b', (FXX + 0.35, -1.45, ch2.z + 0.05), (FXX, 0, ch2.z - 0.02), 50, (FXX, ch2.y, ch2.z), 4.0)
+    cams['s47b'] = camera('s47b', (FXX + 0.35, -1.45, ch3.z + 0.12), (FXX, 0, ch3.z + 0.08), 50, (FXX, ch3.y, ch3.z + 0.1), 4.0)
     cams['s52a'] = camera('s52a', (FXX - 0.55, -0.55, nk.z + 0.08), tuple(mk), 85, tuple(mk), 3.2)
-    cams['s52b'] = camera('s52b', (FXX - 1.9, -2.4, 1.35), (FXX, 0, 0.95), 50, (FXX, 0, 1.0), 5.6)
+    cams['s52b'] = camera('s52b', (FXX - 2.4, -3.1, 1.3), (FXX, 0, 0.92), 45, (FXX, 0, 1.0), 5.6)
     def FIG_PREP(k):
         glass = k == 's47b'
         figure_mat(FIG, FROST if glass else WHITE)
         for o in LUN: o.hide_render = not glass
         bruise.hide_render = glass; BRL.hide_render = glass
-        REDF.data.energy = 180.0 if k == 's52b' else 0.0
-        KEY.data.energy = 60.0 if k == 's52b' else (90.0 if glass else 220.0)
+        REDF.data.energy = 70.0 if k == 's52b' else 0.0
+        KEY.data.energy = 25.0 if k == 's52b' else (90.0 if glass else 220.0)
 
 # =================== 48b: the detective closes the case file under the desk lamp ===================
 if need('s48b'):
@@ -553,10 +569,10 @@ if need('s48b'):
     lp, llo, lhi = place(ph_model('desk_lamp_arm_01'), (DX - 0.5, 0.2, DT), math.radians(30), size=0.55, axis=2)
     BF, blo, bhi = place(ph_model('binder_notebook')[:1], (DX + 0.02, -0.12, DT), math.radians(4), size=0.32)
     sheet((DX + 0.02, -0.12, bhi.z), 0.12, 0.05, math.radians(4), ['SAK: ISDALEN 1970', 'HENLAGT'], 0.008, z=0.0004)
-    det, _ = import_cast('detective', (DX + 0.02, 0.5), (DX, -1), False, drop=('hat',))
+    det, _ = import_cast('detective', (DX + 0.02, 0.36), (DX, -1), False, drop=('hat',))
     hand_to(det, 'l', (DX - 0.08, -0.16, bhi.z + 0.02), bend=0.2); hand_to(det, 'r', (DX + 0.12, -0.12, bhi.z + 0.02), bend=0.2)
     lamp('bulb48', (llo.x + 0.6 * (lhi.x - llo.x), llo.y + 0.5 * (lhi.y - llo.y), lhi.z - 0.16), (DX, 0, DT), 16, 0.03, (1.0, 0.72, 0.42), 'POINT')
-    cams['s48b'] = camera('s48b', (DX + 0.5, -0.95, DT + 0.5), (DX + 0.02, -0.1, DT + 0.03), 50, (DX + 0.02, -0.12, bhi.z), 2.8)
+    cams['s48b'] = camera('s48b', (DX + 0.75, -1.15, DT + 0.62), (DX + 0.0, 0.0, DT + 0.12), 40, (DX + 0.02, -0.12, bhi.z), 2.8)
 
 # =================== 51a: her pair of smooth-soled boots on wet, icy rock (low macro) ===================
 if need('s51a'):
