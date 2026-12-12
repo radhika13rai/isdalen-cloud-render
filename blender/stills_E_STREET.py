@@ -468,11 +468,16 @@ if need('s43a'):
     LR = bpy.data.lights.new('tail', 'AREA'); LR.energy = 30; LR.size = 1.4; LR.color = (1.0, 0.08, 0.04)
     lro = bpy.data.objects.new('tail', LR); sc.collection.objects.link(lro); lro.visible_camera = False; lro.location = ((lo.x + hi.x) / 2, lo.y - 0.05, 0.75); lro.rotation_euler = (math.radians(90), 0, math.pi)
     lo, hi = group_bbox(CAR); px_ = PX_ if PX_ is not None else (lo.x + hi.x) / 2
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(px_, lo.y - 0.006, PZ)); pl_ = bpy.context.object; pl_.scale = (0.5, 0.11, 1); pl_.rotation_euler = (math.pi / 2, 0, 0)
+    dg_e = bpy.context.evaluated_depsgraph_get(); PY_ = lo.y
+    for z_try in (0.74, 0.72, 0.70, 0.76, 0.68):                # find the original plate on the boot lid from behind and cover it exactly
+        ok_, hp_, *_ = sc.ray_cast(dg_e, Vector((px_, lo.y - 2.0, z_try)), Vector((0, 1, 0)))
+        if ok_ and hp_.y < (lo.y + hi.y) / 2: PZ, PY_ = z_try, hp_.y; break
+    log('plate cover at', round(PZ, 3), round(PY_, 3))
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(px_, PY_ - 0.006, PZ)); pl_ = bpy.context.object; pl_.scale = (0.58, 0.15, 1); pl_.rotation_euler = (math.pi / 2, 0, 0)
     PLM = bpy.data.materials.new('plate70'); PLM.use_nodes = True; PLM.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.015, 0.015, 0.018, 1); PLM.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.4
     pl_.data.materials.append(PLM)
-    cu2 = bpy.data.curves.new('pt', 'FONT'); cu2.body = 'P-41207'; cu2.font = FONT_S; cu2.size = 0.075; cu2.align_x = 'CENTER'; cu2.align_y = 'CENTER'
-    pt_ = bpy.data.objects.new('pt', cu2); sc.collection.objects.link(pt_); pt_.location = (px_, lo.y - 0.009, PZ); pt_.rotation_euler = (math.pi / 2, 0, 0)
+    cu2 = bpy.data.curves.new('pt', 'FONT'); cu2.body = 'P-41207'; cu2.size = 0.08; cu2.align_x = 'CENTER'; cu2.align_y = 'CENTER'
+    pt_ = bpy.data.objects.new('pt', cu2); sc.collection.objects.link(pt_); pt_.location = (px_, PY_ - 0.009, PZ); pt_.rotation_euler = (math.pi / 2, 0, 0)
     pt_.data.materials.append(emis('platetext', (0.85, 0.85, 0.82), 0.6)); CAR += [pl_, pt_]
     cams['s43a'] = camera('s43a', (-0.9, 1.6, 0.85), ((lo.x + hi.x) / 2, hi.y, 0.7), 50, ((lo.x + hi.x) / 2, lo.y, 0.8), 2.4)
 
