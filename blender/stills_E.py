@@ -542,8 +542,8 @@ if need('s47b', 's52a', 's52b'):
     gb_.inputs['Base Color'].default_value = (*lin(0x8a1a14), 1); gb_.inputs['Emission Color'].default_value = (1.0, 0.12, 0.06, 1); gb_.inputs['Emission Strength'].default_value = 6.0
     for o in LUN: o.data.materials.clear(); o.data.materials.append(GLOW)
     # the bruise: a small red glow on the right side of her neck (52a/b)
-    nk = bone(fig, 'neck_01'); right = cdir(fig, -1, 0, 0); mk = nk + right * 0.048 + Vector((0, 0, 0.03)) + cdir(fig, 0, 1, 0) * 0.012
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.016, location=mk); bruise = bpy.context.object; bruise.scale = (0.45, 1, 1.4)
+    nk = bone(fig, 'neck_01'); right = cdir(fig, -1, 0, 0); mk = nk + right * 0.06 + Vector((0, 0, 0.035)) + cdir(fig, 0, 1, 0) * 0.008
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.018, location=mk); bruise = bpy.context.object; bruise.scale = (0.4, 0.9, 1.25)
     bruise.data.materials.append(emis := flat('bruise', lin(0x9a1410), 0.5)); emis.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1.0, 0.1, 0.05, 1)
     emis.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 8.0
     BRL = lamp('bruise_l', tuple(mk + right * 0.05), tuple(mk), 0.6, 0.02, (1.0, 0.1, 0.05), 'POINT')

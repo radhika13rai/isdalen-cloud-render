@@ -454,18 +454,33 @@ if need('s43a'):
             b_.inputs['Alpha'].default_value = 1.0; b_.inputs['Transmission Weight'].default_value = 0.0
             try: m.blend_method = 'OPAQUE'; m.surface_render_method = 'DITHERED'
             except Exception: pass
+    PZ = 0.45; PX_ = None
+    for o in CAR:                                    # the model's own number plate carries the maker's watermark: swap in a 1970 Norwegian plate
+        names = ' '.join([m.name.lower() for m in o.data.materials if m] + [n.image.name.lower() for m in o.data.materials if m and m.use_nodes for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image])
+        if re.search('plat|licen|number|humster|logo', names):
+            l_, h_ = group_bbox([o]); log('plate mesh hidden', o.name, names[:80])
+            if (h_.z - l_.z) < 0.3: PZ = (l_.z + h_.z) / 2; PX_ = (l_.x + h_.x) / 2
+            o.hide_render = True; o.hide_viewport = True
+    CAR = [o for o in CAR if not o.hide_viewport]
     lo, hi = group_bbox(CAR); log('car bbox', tuple(round(v, 2) for v in lo), tuple(round(v, 2) for v in hi))
     bpy.ops.mesh.primitive_cube_add(size=1, location=((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z + 0.08)); tx = bpy.context.object; tx.scale = (0.38, 0.14, 0.14)
     tx.data.materials.append(emis('taxisign', (1.0, 0.78, 0.4), 0.8))
     LR = bpy.data.lights.new('tail', 'AREA'); LR.energy = 30; LR.size = 1.4; LR.color = (1.0, 0.08, 0.04)
     lro = bpy.data.objects.new('tail', LR); sc.collection.objects.link(lro); lro.visible_camera = False; lro.location = ((lo.x + hi.x) / 2, lo.y - 0.05, 0.75); lro.rotation_euler = (math.radians(90), 0, math.pi)
+    lo, hi = group_bbox(CAR); px_ = PX_ if PX_ is not None else (lo.x + hi.x) / 2
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(px_, lo.y - 0.006, PZ)); pl_ = bpy.context.object; pl_.scale = (0.5, 0.11, 1); pl_.rotation_euler = (math.pi / 2, 0, 0)
+    PLM = bpy.data.materials.new('plate70'); PLM.use_nodes = True; PLM.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.015, 0.015, 0.018, 1); PLM.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.4
+    pl_.data.materials.append(PLM)
+    cu2 = bpy.data.curves.new('pt', 'FONT'); cu2.body = 'P-41207'; cu2.font = FONT_S; cu2.size = 0.075; cu2.align_x = 'CENTER'; cu2.align_y = 'CENTER'
+    pt_ = bpy.data.objects.new('pt', cu2); sc.collection.objects.link(pt_); pt_.location = (px_, lo.y - 0.009, PZ); pt_.rotation_euler = (math.pi / 2, 0, 0)
+    pt_.data.materials.append(emis('platetext', (0.85, 0.85, 0.82), 0.6)); CAR += [pl_, pt_]
     cams['s43a'] = camera('s43a', (-0.9, 1.6, 0.85), ((lo.x + hi.x) / 2, hi.y, 0.7), 50, ((lo.x + hi.x) / 2, lo.y, 0.8), 2.4)
 
 def SHOT_PREP(k):
     wn.nodes['Background'].inputs['Strength'].default_value = 1.0
     for o in CAR: o.hide_render = k != 's43a'
     if 'tx' in globals(): tx.hide_render = k != 's43a'
-    for o in EXTRA_OBJS: o.hide_render = k in ('s38',)
+    for o in EXTRA_OBJS: o.hide_render = k in ('s38', 's43a')
     if k == 's38': wa.location = (200, 200, 0)                                        # the building alone
     elif k == 's42': wa.location = (2.25, DOOR_Y, 0); wa.rotation_euler = (0, 0, math.atan2(-1.6, -(3.0)))   # stepping out, turning up the street
     elif k == 's44': wa.location = (0.55, 7.6, 0); wa.rotation_euler = (0, 0, math.atan2(0.1, -10))            # among them, walking away
