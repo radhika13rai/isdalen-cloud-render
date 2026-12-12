@@ -469,11 +469,11 @@ if need('s43a'):
     lro = bpy.data.objects.new('tail', LR); sc.collection.objects.link(lro); lro.visible_camera = False; lro.location = ((lo.x + hi.x) / 2, lo.y - 0.05, 0.75); lro.rotation_euler = (math.radians(90), 0, math.pi)
     lo, hi = group_bbox(CAR); px_ = PX_ if PX_ is not None else (lo.x + hi.x) / 2
     dg_e = bpy.context.evaluated_depsgraph_get(); PY_ = lo.y
-    for z_try in (0.63, 0.62, 0.64, 0.61, 0.65):                # find the original plate on the boot lid from behind and cover it exactly
+    for z_try in (0.645, 0.64, 0.65, 0.635):                # find the original plate on the boot lid from behind and cover it exactly
         ok_, hp_, *_ = sc.ray_cast(dg_e, Vector((px_, lo.y - 2.0, z_try)), Vector((0, 1, 0)))
         if ok_ and hp_.y < (lo.y + hi.y) / 2: PZ, PY_ = z_try, hp_.y; break
     log('plate cover at', round(PZ, 3), round(PY_, 3))
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(px_, PY_ - 0.006, PZ)); pl_ = bpy.context.object; pl_.scale = (0.58, 0.15, 1); pl_.rotation_euler = (math.pi / 2, 0, 0)
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(px_, PY_ - 0.006, PZ)); pl_ = bpy.context.object; pl_.scale = (0.6, 0.17, 1); pl_.rotation_euler = (math.pi / 2, 0, 0)
     PLM = bpy.data.materials.new('plate70'); PLM.use_nodes = True; PLM.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.015, 0.015, 0.018, 1); PLM.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.4
     pl_.data.materials.append(PLM)
     cu2 = bpy.data.curves.new('pt', 'FONT'); cu2.body = 'P-41207'; cu2.size = 0.08; cu2.align_x = 'CENTER'; cu2.align_y = 'CENTER'
