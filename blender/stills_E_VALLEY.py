@@ -505,8 +505,8 @@ ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['
 for k in ([] if os.environ.get('ANIM') else ONLY):
     SHOT_PREP(k); sc.view_settings.exposure = EXPO.get(k, 0.0); sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
 MOVES = {
-    's45':  (4.3, dict(right0=-0.3, right=0.6, ffollow=True)),     # slow lateral drift as they come up the trail
-    's51b': (3.1, dict(fwd=3.0)),                                   # creep forward into the dark valley
+    's45':  (4.2667, dict(right0=-0.3, right=0.6, ffollow=True)),     # slow lateral drift as they come up the trail
+    's51b': (3.1000, dict(fwd=3.0)),                                   # creep forward into the dark valley
 }
 if os.environ.get('ANIM'):
     exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'anim_moves.py')).read())

@@ -512,10 +512,10 @@ for k in ([] if os.environ.get('ANIM') else ONLY):
     if k not in cams: log('skip', k); continue
     SHOT_PREP(k); sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
 MOVES = {
-    's38':  (7.9, dict(push=1.2, tilt=4)),                          # slow push up toward the lit hotel sign (stamp added in the edit)
-    's42':  (2.4, dict(right=0.5)),                                 # drift across the street as she steps out
-    's43a': (2.0, dict(push=0.5)),                                  # tail lights pull away in the rain
-    's44':  (2.2, dict(fwd=0.8)),                                   # follow into the crowd: she is gone
+    's38':  (4.4667, dict(push=1.2, tilt=4)),                          # slow push up toward the lit hotel sign (stamp added in the edit)
+    's42':  (2.3667, dict(right=0.5)),                                 # drift across the street as she steps out
+    's43a': (2.0000, dict(push=0.5)),                                  # tail lights pull away in the rain
+    's44':  (2.2667, dict(fwd=0.8)),                                   # follow into the crowd: she is gone
 }
 if os.environ.get('ANIM'):
     exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'anim_moves.py')).read())

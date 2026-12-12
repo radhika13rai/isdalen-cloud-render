@@ -400,9 +400,9 @@ def sheet(c, w_, h_, rot, lines, size, z=0.0006, lead=None, font=None, m=None):
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s39', 's40', 's41', 's43b', 's47a', 's47b', 's48b', 's50', 's51a', 's52a', 's52b']
 HDRI.update({'s39': 'lythwood_room', 's40': 'large_corridor', 's41': 'entrance_hall', 's43b': 'leadenhall_market', 's50': 'leadenhall_market',
              's47a': 'lythwood_room', 's48b': 'lythwood_room', 's47b': 'lythwood_room', 's52a': 'lythwood_room', 's52b': 'lythwood_room', 's51a': 'misty_pines'})
-WORLD.update({'s39': (0.06, 0.45, 0xffc080, 0), 's40': (0.12, 0.35, 0xffb070, 180), 's41': (0.7, 0.6, 0xffffff, 90), 's43b': (0.25, 0.4, 0xd8e0ff, 180),
-              's50': (0.04, 0.4, 0xffc080, 0), 's47a': (0.04, 0.4, 0xffc080, 0), 's48b': (0.05, 0.4, 0xffc080, 90),
-              's47b': (0.0, 0.0, 0xffffff, 0), 's52a': (0.0, 0.0, 0xffffff, 0), 's52b': (0.0, 0.0, 0xffffff, 0), 's51a': (0.12, 0.35, 0xb8c8e8, 110)})
+WORLD.update({'s39': (2.5000, 0.45, 0xffc080, 0), 's40': (6.3667, 0.35, 0xffb070, 180), 's41': (4.9333, 0.6, 0xffffff, 90), 's43b': (2.3667, 0.4, 0xd8e0ff, 180),
+              's50': (6.2667, 0.4, 0xffc080, 0), 's47a': (7.0000, 0.4, 0xffc080, 0), 's48b': (7.9333, 0.4, 0xffc080, 90),
+              's47b': (4.9667, 0.0, 0xffffff, 0), 's52a': (6.0000, 0.0, 0xffffff, 0), 's52b': (5.8333, 0.0, 0xffffff, 0), 's51a': (6.1000, 0.35, 0xb8c8e8, 110)})
 def catcher_at(x, y=0.0, sx=30, sy=30):
     bpy.ops.mesh.primitive_plane_add(size=1, location=(x, y, 0)); c = bpy.context.object; c.scale = (sx, sy, 1); c.is_shadow_catcher = True; return c
 def woman_at(loc, face):
@@ -621,17 +621,17 @@ for k in ([] if os.environ.get('ANIM') else ONLY):
 
 # camera plan E (felt moves, never handheld)
 MOVES = {
-    's39':  (2.5, dict(push=0.3)),                                  # slow push on her back at the desk
-    's40':  (6.4, dict(push=0.4)),                                  # she turns; we close in
-    's41':  (4.9, dict(right0=-0.05, right=0.12, ffollow=True)),     # slide along the counter: cash, then the case
-    's43b': (2.4, dict(push=0.25)),                                 # into the lockers, the key
-    's47a': (7.0, dict(right0=-0.04, right=0.08, ffollow=True)),     # macro slide across the tablets
-    's47b': (5.0, dict(orbit=10)),                                  # slow arc round the glowing lungs
-    's48b': (7.9, dict(push=0.3)),                                  # slow push on his hands on the closed file
-    's50':  (6.3, dict(push=0.05)),                                 # the key, close
-    's51a': (6.1, dict(right0=-0.05, right=0.1, ffollow=True)),      # low slide past the boot soles on the icy rock
-    's52a': (6.0, dict(push=0.12)),                                 # creep in on the mark on her neck
-    's52b': (5.8, dict(orbit=40)),                                  # slow orbit: front lit red, back grey
+    's39':  (2.5000, dict(push=0.3)),                                  # slow push on her back at the desk
+    's40':  (6.3667, dict(push=0.4)),                                  # she turns; we close in
+    's41':  (4.9333, dict(right0=-0.05, right=0.12, ffollow=True)),     # slide along the counter: cash, then the case
+    's43b': (2.3667, dict(push=0.25)),                                 # into the lockers, the key
+    's47a': (7.0000, dict(right0=-0.04, right=0.08, ffollow=True)),     # macro slide across the tablets
+    's47b': (4.9667, dict(orbit=10)),                                  # slow arc round the glowing lungs
+    's48b': (7.9333, dict(push=0.3)),                                  # slow push on his hands on the closed file
+    's50':  (6.2667, dict(push=0.05)),                                 # the key, close
+    's51a': (6.1000, dict(right0=-0.05, right=0.1, ffollow=True)),      # low slide past the boot soles on the icy rock
+    's52a': (6.0000, dict(push=0.12)),                                 # creep in on the mark on her neck
+    's52b': (5.8333, dict(orbit=40)),                                  # slow orbit: front lit red, back grey
 }
 if os.environ.get('ANIM'):
     exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'anim_moves.py')).read())
