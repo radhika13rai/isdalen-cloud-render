@@ -1,0 +1,26 @@
+name: blendkit-preview
+on:
+  workflow_dispatch:
+    inputs:
+      dir: {default: 'scene/props/blendkit'}
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender 4.5 LTS
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y libxi6 libxkbcommon0 libsm6 libxrender1 libgl1 libxxf86vm1 libxfixes3 libegl1 >/dev/null
+          V=$(curl -s https://download.blender.org/release/Blender4.5/ | grep -oE 'blender-4\.5\.[0-9]+-linux-x64\.tar\.xz' | sort -V | tail -1)
+          curl -sL https://download.blender.org/release/Blender4.5/$V | tar xJ; mv blender-4.5.*-linux-x64 bl
+      - name: Render one Cycles preview per GLB
+        run: |
+          mkdir -p out
+          for g in ${{ github.event.inputs.dir }}/*.glb; do
+            n=$(basename "$g" .glb)
+            timeout 900 ./bl/blender -b -noaudio -P blender/bk_preview_glb.py -- "$g" "$GITHUB_WORKSPACE/out/$n.png" 2>&1 | grep -E "\[prev\]|Error|Traceback" || true
+          done
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: {name: blendkit-preview, path: out}
