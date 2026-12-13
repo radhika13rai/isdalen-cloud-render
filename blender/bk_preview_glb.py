@@ -1,10 +1,11 @@
-# Cycles preview of one GLB:  blender -b -P blender/bk_preview_glb.py -- IN.glb OUT.png
+# Cycles preview of one GLB:  blender -b -P blender/bk_preview_glb.py -- IN.glb OUT.png [FOCUS_OBJ_SUBSTR]
 import bpy, sys, math
 from mathutils import Vector
 a = sys.argv[sys.argv.index('--') + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=a[0])
 sc = bpy.context.scene; ms = [o for o in sc.objects if o.type == 'MESH']
-pts = [o.matrix_world @ Vector(c) for o in ms for c in o.bound_box]
+fo = [o for o in ms if len(a) > 2 and a[2] and o.name.endswith(a[2])] or ms
+pts = [o.matrix_world @ Vector(c) for o in fo for c in o.bound_box]
 lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)]); ctr = (lo + hi) / 2; s = hi - lo
 flat = s.z < 0.05 * max(s.x, s.y)
 cd = bpy.data.cameras.new('c'); cd.lens = 35; cam = bpy.data.objects.new('c', cd); sc.collection.objects.link(cam); sc.camera = cam

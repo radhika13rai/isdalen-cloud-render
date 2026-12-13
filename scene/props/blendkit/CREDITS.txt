@@ -3,5 +3,5 @@ Processed on the phone (tools in the isdal-v2 working folder): visible meshes on
 (detective_desk and bld_a textures 1024 px; detective_desk geometry decimated to 40% to stay under GitHub's file limit).
 Material-only assets (cobble_*, street_*) are exported on a 4 x 4 m UV plane carrying the scanned material.
 User-approved edit (2026-12-13): painted Chinese signage hazed out of the "Old windows 03" colour map
-(used by windows_03 and brick_b). Otherwise as published.
+(used by windows_03 and brick_b), and the carved stone plaque + painted strip on windows_a (.027_baseColor). Otherwise as published.
 Not included (too heavy for the phone to convert): detective_room, bld_b.
