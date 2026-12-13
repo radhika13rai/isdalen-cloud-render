@@ -405,6 +405,97 @@ for fz in (4.3, 6.2):
         bpy.ops.mesh.primitive_plane_add(size=1, location=(FX - 0.01, wy, fz)); wp = bpy.context.object; wp.scale = (1.3, 0.9, 1); wp.rotation_euler = (0, math.radians(90), 0)
         wp.data.materials.append(emis('win%d' % random.randint(0, 9999), (1.0, 0.55, 0.25) if lit else (0.03, 0.03, 0.035), 0.35 if lit else 0.1))
 
+# ---- 2026-12-13 hotel front v2 (user disliked the yellow plaster front): real assets, placed/scaled only ----
+# BlendKit CC0 scan "brick wall with window" (scene/props/blendkit) repeated as the facade, the BlendSwap
+# "neoclassical door" portal (CGBusche, CC BY 3.0) as the hotel entrance, BlendSwap Citroen Ami 8 (jgilhutton, CC BY 3.0) at the kerb.
+HOTEL2 = os.environ.get('HOTEL2', '1') == '1'
+def blend_src(path, maxdim=5.5):
+    """append every object of a .blend, bake world transforms, keep visible meshes (hidden: sources for place())"""
+    with bpy.data.libraries.load(path, link=False) as (src, dst): dst.objects = list(src.objects)
+    objs = [o for o in dst.objects if o is not None]
+    for o in objs: sc.collection.objects.link(o)
+    bpy.context.view_layer.update(); keep = []
+    for o in objs:
+        if o.type == 'MESH' and not o.hide_render and not o.hide_get() and max(o.dimensions) <= maxdim: keep.append((o, o.matrix_world.copy()))
+    for o, mw in keep: o.parent = None; o.matrix_world = mw
+    for o in objs:
+        if o.type != 'MESH' or o not in [k for k, _ in keep]: bpy.data.objects.remove(o)
+    meshes = [k for k, _ in keep]
+    for o in meshes: o.hide_render = True; o.hide_viewport = True
+    bpy.context.view_layer.update(); log('blend', os.path.basename(path), len(meshes)); return meshes
+def rot_about(objs, ang):
+    lo, hi = group_bbox(objs); c = (lo + hi) / 2
+    R = Matrix.Translation(c) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Translation(-c)
+    for o in objs: o.matrix_world = R @ o.matrix_world
+    bpy.context.view_layer.update()
+def face_street(objs, front_world):
+    """turn a group so its front (unit vector in world, horizontal) points to -x, toward the street"""
+    a = math.atan2(-0.0, -1.0) - math.atan2(front_world.y, front_world.x); rot_about(objs, a)
+def scan_front(objs):
+    s = Vector((0, 0, 0))
+    for o in objs:
+        M = o.matrix_world.to_3x3()
+        for p in o.data.polygons: s += (M @ p.normal) * p.area
+    s.z = 0; return s.normalized()
+if HOTEL2:
+    for o in (bld,):
+        o.location.x += 0.7; o.data.materials.clear(); o.data.materials.append(pbr('plaster', T_PL, 3.5, lin(0x3a2a24)))   # dark backing, never seen through the scans
+    for o in (win, sh, dr, dg_, cnp) + tuple(o for o in bpy.data.objects if o.name.startswith('Plane') and o.data.materials and o.data.materials[0].name.startswith('win')):
+        o.hide_render = True; o.hide_viewport = True
+    for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.data.materials and o.data.materials[0] is FRAME]: o.hide_render = True
+    BKW = sum(glb_parts('blendkit/brick_windows.glb').values(), [])
+    fw = scan_front(BKW); log('brick_windows front', tuple(round(v, 2) for v in fw))
+    POR = blend_src(os.path.join(PROPS, 'blendswap', 'neoclassical_door.blend'))
+    st_ = next((o for o in POR if o.name.startswith('doorstep')), None)
+    pl_, ph_ = group_bbox(POR); pc_ = (pl_ + ph_) / 2; dims_ = ph_ - pl_
+    ax_ = 0 if dims_.x < dims_.y else 1
+    if st_:
+        sl_, sh_ = group_bbox([st_]); sgn = 1 if ((sl_ + sh_) / 2)[ax_] > pc_[ax_] else -1
+    else: sgn = 1
+    fp = Vector((sgn, 0, 0)) if ax_ == 0 else Vector((0, sgn, 0)); log('portal dims', tuple(round(v, 2) for v in dims_), 'front', tuple(fp))
+    # portal at the hotel door, true size (about 4.3 m wide, 5 m tall)
+    tmp = place(POR, (0, 0, 0)); face_street(tmp, fp)
+    lo, hi = group_bbox(tmp); PW = hi.y - lo.y; PH = hi.z - lo.z
+    for o in tmp: o.matrix_world = Matrix.Translation(Vector((FX - hi.x + 0.02, DOOR_Y - (lo.y + hi.y) / 2, -lo.z))) @ o.matrix_world
+    bpy.context.view_layer.update(); PORTAL = tmp; log('portal', round(PW, 2), round(PH, 2))
+    # brick facade modules, three floors, both sides of the portal and above it
+    def module(y, z):
+        m = place(BKW, (0, 0, 0)); face_street(m, fw); l_, h_ = group_bbox(m)
+        for o in m: o.matrix_world = Matrix.Translation(Vector((FX - h_.x + 0.02, y - (l_.y + h_.y) / 2, z - l_.z))) @ o.matrix_world
+        bpy.context.view_layer.update(); return m, h_.y - l_.y, h_.z - l_.z
+    _, MW, MH = module(-50, 0)
+    for o in _: o.hide_render = True
+    random.seed(380); ROOM = []
+    def room(y, z, lit):   # warm room / dark room behind each window opening
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(FX + 0.35, y, z + MH * 0.5)); p = bpy.context.object
+        p.scale = (MW * 0.95, MH * 0.9, 1); p.rotation_euler = (0, math.radians(90), 0)
+        p.data.materials.append(emis('room%d' % len(ROOM), (1.0, 0.56, 0.26) if lit else (0.02, 0.02, 0.022), 0.5 if lit else 0.05)); ROOM.append(p)
+    ys = [DOOR_Y - PW / 2 - MW / 2 - k * MW for k in range(5)] + [DOOR_Y + PW / 2 + MW / 2 + k * MW for k in range(2)]
+    for y in ys:
+        for fl in range(3):
+            module(y, fl * MH); room(y, fl * MH, fl > 0 and random.random() < 0.55)
+    for fl in range(2):
+        module(DOOR_Y, PH + fl * MH); room(DOOR_Y, PH + fl * MH, random.random() < 0.6)
+    # the lit sign on the brick above the portal, lamp over the doors
+    sg.location = (FX - 0.12, DOOR_Y, PH + 0.25); lso.location = (FX - 0.7, DOOR_Y, PH + 0.3)
+    LD = bpy.data.lights.new('doorlamp', 'POINT'); LD.energy = 90; LD.color = (1.0, 0.7, 0.4); LD.shadow_soft_size = 0.2
+    ldo = bpy.data.objects.new('doorlamp', LD); sc.collection.objects.link(ldo); ldo.location = (FX - 0.9, DOOR_Y, PH - 0.6)
+    # Citroen Ami 8 parked at the kerb in front of the hotel, plate blanked
+    AMI = blend_src(os.path.join(PROPS, 'blendswap', 'citroen_ami8.blend'))
+    for o in AMI:
+        for m in o.data.materials:
+            if m and m.name.startswith('Patente') and m.use_nodes:
+                b_ = pbsdf(m)
+                if b_:
+                    for l in list(b_.inputs['Base Color'].links): m.node_tree.links.remove(l)
+                    b_.inputs['Base Color'].default_value = (0.015, 0.015, 0.018, 1)
+    al, ah = group_bbox(AMI); car_ = place(AMI, (FX - 1.55, DOOR_Y - 3.6, 0))
+    al, ah = group_bbox(car_)
+    if (ah.x - al.x) > (ah.y - al.y): rot_about(car_, math.pi / 2)        # long axis along the street
+    al, ah = group_bbox(car_)
+    for o in car_: o.matrix_world = Matrix.Translation(Vector((0, 0, -al.z))) @ o.matrix_world
+    bpy.context.view_layer.update(); AMI_CAR = car_; log('ami bbox', tuple(round(v, 2) for v in al), tuple(round(v, 2) for v in ah))
+
 # ---- umbrellas and passers-by (blue extras: distant only) ----
 UMB = glb_parts('umbrellas_classic.glb'); UOPEN = next(v for k, v in UMB.items() if 'opened' in k)
 def with_umbrella(arm):
@@ -423,7 +514,8 @@ wa, wb = import_cast('woman', (2.25, DOOR_Y), (0.5, DOOR_Y + 3), False)
 arms_down(wa, 'l', 0.12, 0.12, 0.35); arms_down(wa, 'r', 0.05, 0.13, 0.25)
 cams = {}
 if need('s38'):
-    cams['s38'] = camera('s38', (-2.4, 4.2, 1.35), (FX, DOOR_Y + 0.4, 2.6), 35, (FX, DOOR_Y, 2.6), 4.0)
+    if HOTEL2: cams['s38'] = camera('s38', (-3.2, 3.4, 1.4), (FX, DOOR_Y + 0.2, 3.3), 30, (FX, DOOR_Y, 2.4), 5.6)
+    else: cams['s38'] = camera('s38', (-2.4, 4.2, 1.35), (FX, DOOR_Y + 0.4, 2.6), 35, (FX, DOOR_Y, 2.6), 4.0)
 if need('s42', 's44'):
     extra('detective', (0.9, 7.5), (1.0, 14))
     extra('cop_a', (-0.6, 12.0), (-0.7, 2), drop=('cap',))

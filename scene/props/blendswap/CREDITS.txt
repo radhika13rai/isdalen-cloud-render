@@ -1,0 +1,5 @@
+BlendSwap assets (licence as declared by the uploader on blendswap.com; licence files checked 2026-12-13). Used as-is (placed/scaled).
+neoclassical_door.blend  - "neoclassical door" (BlendSwap 21589) by CGBusche, CC BY 3.0
+citroen_ami8.blend       - "Citroen Ami 8 Club" (BlendSwap 14523) by jgilhutton, CC BY 3.0
+                           (the model's own number plate material "Patente" is blanked to a plain dark plate)
+Credit line for the film: "Neoclassical door" by CGBusche; "Citroen Ami 8 Club" by jgilhutton (BlendSwap, CC BY 3.0).
