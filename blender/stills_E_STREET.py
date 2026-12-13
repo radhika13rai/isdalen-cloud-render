@@ -441,7 +441,7 @@ def scan_front(objs):
     s.z = 0; return s.normalized()
 if HOTEL2:
     for o in (bld,):
-        o.location.x += 0.7; o.data.materials.clear(); o.data.materials.append(pbr('plaster', T_PL, 3.5, lin(0x3a2a24)))   # dark backing, never seen through the scans
+        o.location.x += 2.2; o.data.materials.clear(); o.data.materials.append(pbr('plaster', T_PL, 3.5, lin(0x3a2a24)))   # dark backing, never seen through the scans
     for o in (win, sh, dr, dg_, cnp) + tuple(o for o in bpy.data.objects if o.name.startswith('Plane') and o.data.materials and o.data.materials[0].name.startswith('win')):
         o.hide_render = True; o.hide_viewport = True
     for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.data.materials and o.data.materials[0] is FRAME]: o.hide_render = True
@@ -473,20 +473,20 @@ if HOTEL2:
     for o in _: o.hide_render = True
     random.seed(380); ROOM = []
     def room(y, z, lit):   # warm room / dark room behind each window opening
-        bpy.ops.mesh.primitive_plane_add(size=1, location=(FX + 0.35, y, z + MH * 0.5)); p = bpy.context.object
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(FX + 1.4, y, z + MH * 0.5)); p = bpy.context.object
         p.scale = (MW * 0.95, MH * 0.9, 1); p.rotation_euler = (0, math.radians(90), 0)
-        p.data.materials.append(emis('room%d' % len(ROOM), (1.0, 0.5, 0.2) if lit else (0.02, 0.02, 0.022), 2.2 if lit else 0.05)); ROOM.append(p)
+        p.data.materials.append(emis('room%d' % len(ROOM), (1.0, 0.48, 0.18) if lit else (0.015, 0.015, 0.017), 1.1 if lit else 0.03)); ROOM.append(p)
     ys = [DOOR_Y - PW / 2 - MW / 2 - k * MW for k in range(5)] + [DOOR_Y + PW / 2 + MW / 2 + k * MW for k in range(2)]
     for y in ys:
         for fl in range(3):
-            module(y, fl * MH); room(y, fl * MH, fl > 0 and random.random() < 0.55)
+            module(y, fl * MH); room(y, fl * MH, fl > 0 and random.random() < 0.35)
     for fl in range(2):
-        module(DOOR_Y, PH + fl * MH); room(DOOR_Y, PH + fl * MH, random.random() < 0.6)
+        module(DOOR_Y, PH + fl * MH); room(DOOR_Y, PH + fl * MH, random.random() < 0.4)
     # the lit sign on the brick above the portal, lamp over the doors
-    sg.location = (FX - 0.25, DOOR_Y, PH + 0.3); lso.location = (FX - 0.8, DOOR_Y, PH + 0.35)
+    sg.location = (FX - 0.25, DOOR_Y, PH + 0.3); lso.location = (FX - 0.8, DOOR_Y, PH + 0.35); LS.energy = 55
     lp.location.y = DOOR_Y - PW / 2 - 1.6; bpy.data.objects['sodium'].location.y = lp.location.y
-    LD = bpy.data.lights.new('doorlamp', 'POINT'); LD.energy = 90; LD.color = (1.0, 0.7, 0.4); LD.shadow_soft_size = 0.2
-    ldo = bpy.data.objects.new('doorlamp', LD); sc.collection.objects.link(ldo); ldo.location = (FX - 0.9, DOOR_Y, PH - 0.6)
+    LD = bpy.data.lights.new('doorlamp', 'POINT'); LD.energy = 18; LD.color = (1.0, 0.7, 0.4); LD.shadow_soft_size = 0.2
+    ldo = bpy.data.objects.new('doorlamp', LD); sc.collection.objects.link(ldo); ldo.location = (FX - 1.6, DOOR_Y - 0.8, PH - 0.4)
     # Citroen Ami 8 parked at the kerb in front of the hotel, plate blanked (off: rig breaks on append; HOTEL2_CAR=1 to try)
 if HOTEL2 and os.environ.get('HOTEL2_CAR') == '1':
     AMI = blend_src(os.path.join(PROPS, 'blendswap', 'citroen_ami8.blend'))
