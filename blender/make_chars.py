@@ -114,6 +114,35 @@ if os.environ.get('HAIRTEST'):     # test sheet: every hair asset in the pack on
     for who in ('girl1', 'father'):
       sp = dict(base[who]); sp['hair'] = [h]; sp['clothes'] = [sp['clothes'][0]]; CHARS[who + '__' + h] = sp
       FACE[who + '__' + h] = FACE[who]
+if os.environ.get('CHARSET') == 'street':   # 2026-12-14: distinct passers-by for the Section E street (user: "same old characters")
+  CHARS = {
+    'pa_m1': dict(macro=dict(gender=1.0, age=0.7, muscle=0.5, weight=0.7, height=0.55, proportions=0.55), clothes=['male_elegantsuit01', 'mens_trench_coat_elv1', 'shoes02', 'fedora01'],
+                  skin=['middleage_caucasian_male', 'old_caucasian_male'], hair=['short03', 'short01'], brows='eyebrow005'),
+    'pa_m2': dict(macro=dict(gender=1.0, age=0.4, muscle=0.5, weight=0.4, height=0.68, proportions=0.6), clothes=['male_casualsuit04', 'knitted_sweater_02', 'boots_ankle_male', 'elvs_beanie_slouch'],
+                  skin=['young_caucasian_male'], hair=['short02'], brows='eyebrow002'),
+    'pa_m3': dict(macro=dict(gender=1.0, age=0.9, muscle=0.35, weight=0.55, height=0.45, proportions=0.5), clothes=['male_worksuit01', 'sweater_fisherman', 'boots_ankle_male', 'knitted_hat_01'],
+                  skin=['old_caucasian_male'], hair=['short04'], brows='eyebrow007'),
+    'pa_f1': dict(macro=dict(gender=0.0, age=0.52, muscle=0.45, weight=0.5, height=0.5, proportions=0.6), clothes=['female_elegantsuit01', 'coat', 'botastaconbajo'],
+                  skin=['young_caucasian_female', 'middleage_caucasian_female'], hair=['bob01', 'bob02'], brows='eyebrow009'),
+    'pa_f2': dict(macro=dict(gender=0.0, age=0.82, muscle=0.35, weight=0.68, height=0.38, proportions=0.5), clothes=['female_casualsuit01', 'coat', 'boots_ankle', 'knitted_hat_01'],
+                  skin=['old_caucasian_female', 'middleage_caucasian_female'], hair=['short02', 'bob01'], brows='eyebrow012'),
+    'pa_f3': dict(macro=dict(gender=0.0, age=0.38, muscle=0.5, weight=0.42, height=0.6, proportions=0.6), clothes=['female_casualsuit02', 'knitted_sweater_02', 'boots_ankle', 'elvs_beanie_slouch'],
+                  skin=['young_caucasian_female'], hair=['long01', 'ponytail01'], brows='eyebrow010'),
+  }
+  FACE.update({
+    'pa_m1': dict(race=dict(caucasian=0.95, asian=0.02, african=0.03), t={'head-round': 0.5, 'cheek-volume-incr': 0.4, 'nose-scale-horiz-incr': 0.3, 'nose-point-up': 0.2,
+                  'chin-height-decr': 0.3, 'mouth-lowerlip-volume-incr': 0.3, 'eye-bag-incr': 0.4, 'eyebrows-trans-up': 0.2}),
+    'pa_m2': dict(race=dict(caucasian=0.9, asian=0.06, african=0.04), t={'head-oval': 0.6, 'head-scale-horiz-decr': 0.2, 'nose-scale-vert-incr': 0.25, 'nose-width1-decr': 0.3,
+                  'chin-prominent-incr': 0.3, 'cheek-bones-incr': 0.4, 'eye-trans-out': 0.2, 'mouth-scale-horiz-decr': 0.2}),
+    'pa_m3': dict(race=dict(caucasian=1.0, asian=0.0, african=0.0), t={'head-triangular': 0.4, 'nose-hump-incr': 0.4, 'nose-point-down': 0.45, 'ear-scale-incr': 0.45,
+                  'eye-scale-decr': 0.25, 'cheek-volume-decr': 0.45, 'chin-prognathism-incr': 0.3, 'eyebrows-trans-down': 0.3}),
+    'pa_f1': dict(race=dict(caucasian=0.9, asian=0.04, african=0.06), t={'head-heart': 0.5, 'nose-point-width-decr': 0.4, 'nose-scale-vert-decr': 0.2, 'eye-scale-incr': 0.25,
+                  'mouth-upperlip-volume-incr': 0.35, 'cheek-bones-incr': 0.3, 'chin-width-decr': 0.35, 'eyebrows-angle-up': 0.3}),
+    'pa_f2': dict(race=dict(caucasian=0.98, asian=0.02, african=0.0), t={'head-square': 0.4, 'cheek-volume-incr': 0.3, 'nose-scale-horiz-incr': 0.3, 'nose-curve-concave': 0.3,
+                  'eye-bag-incr': 0.5, 'mouth-scale-horiz-incr': 0.2, 'chin-height-incr': 0.2, 'ear-lobe-incr': 0.4}),
+    'pa_f3': dict(race=dict(caucasian=0.85, asian=0.1, african=0.05), t={'head-oval': 0.5, 'nose-point-up': 0.4, 'nose-scale-horiz-decr': 0.25, 'eye-trans-in': 0.15,
+                  'eye-scale-incr': 0.3, 'mouth-lowerlip-volume-incr': 0.25, 'chin-cleft-incr': 0.2, 'forehead-scale-vert-incr': 0.2}),
+  })
 report = {}
 for name, spec in CHARS.items():
   clear()
