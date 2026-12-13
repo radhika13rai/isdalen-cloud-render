@@ -478,7 +478,7 @@ if HOTEL2:
     def room(y, z, lit):   # warm room / dark room behind each window opening
         bpy.ops.mesh.primitive_plane_add(size=1, location=(FX + 1.4, y, z + MH * 0.5)); p = bpy.context.object
         p.scale = (MW * 0.95, MH * 0.9, 1); p.rotation_euler = (0, math.radians(90), 0)
-        p.data.materials.append(emis('room%d' % len(ROOM), (1.0, 0.48, 0.18) if lit else (0.015, 0.015, 0.017), 1.1 if lit else 0.03)); ROOM.append(p)
+        p.data.materials.append(emis('room%d' % len(ROOM), (1.0, 0.45, 0.16) if lit else (0.015, 0.015, 0.017), 0.55 if lit else 0.03)); ROOM.append(p)
     ys = [DOOR_Y - PW / 2 - MW / 2 - k * MW for k in range(5)] + [DOOR_Y + PW / 2 + MW / 2 + k * MW for k in range(2)]
     for y in ys:
         for fl in range(3):
