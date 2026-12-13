@@ -417,6 +417,8 @@ def blend_src(path, maxdim=5.5):
     objs = [o for o in dst.objects if o is not None]
     for o in objs: sc.collection.objects.link(o)
     bpy.context.view_layer.update(); keep = []
+    global BS_CAM
+    BS_CAM = next((o.matrix_world.translation.copy() for o in objs if o.type == 'CAMERA'), None)   # the author's camera looks at the front
     for o in objs:
         if o.type == 'MESH' and not o.hide_render and not o.hide_get() and max(o.dimensions) <= maxdim: keep.append((o, o.matrix_world.copy()))
     for o, mw in keep: o.parent = None; o.matrix_world = mw
@@ -451,7 +453,8 @@ if HOTEL2:
     st_ = next((o for o in POR if o.name.startswith('doorstep')), None)
     pl_, ph_ = group_bbox(POR); pc_ = (pl_ + ph_) / 2; dims_ = ph_ - pl_
     ax_ = 0 if dims_.x < dims_.y else 1
-    if st_:
+    if BS_CAM is not None: sgn = 1 if BS_CAM[ax_] > pc_[ax_] else -1
+    elif st_:
         sl_, sh_ = group_bbox([st_]); sgn = 1 if ((sl_ + sh_) / 2)[ax_] > pc_[ax_] else -1
     else: sgn = 1
     fp = Vector((sgn, 0, 0)) if ax_ == 0 else Vector((0, sgn, 0)); log('portal dims', tuple(round(v, 2) for v in dims_), 'front', tuple(fp))
