@@ -185,9 +185,17 @@ TINTS = {'sweater_fisherman': (0xb8ab92, 0.5), 'turtle_neck': (0x3b3a3f, 0.5), '
          'mens_trench_coat': (0x9a8264, 0.78), 'uniform_jacket': (0x262c3a, 0.45), 'uniform_pants': (0x262c3a, 0.45), 'uniform_cap': (0x262c3a, 0.45),
          'ponytail': (0x2a1e18, 0.3), 'bob0': (0x2a1e18, 0.3)}
 DESAT = {'jacket_tie_pants': 0.12, 'knitted_hat': 0.6}
+# 2026-12-14 street passers-by: each their own colours, none matching the woman's brown coat or the detective's trench
+CHAR_TINTS = {'pa_m1': {'mens_trench_coat': (0x34363a, 0.6), 'fedora': (0x2a2622, 0.4)},
+              'pa_m2': {'knitted_sweater': (0x4a5a48, 0.5), 'male_casualsuit': (0x2c3036, 0.5)},
+              'pa_m3': {'sweater_fisherman': (0x6a6458, 0.5), 'male_worksuit': (0x3a3328, 0.5)},
+              'pa_f1': {'coat': (0x24304a, 0.5), 'female_elegantsuit': (0x2a2a2e, 0.5), 'bob0': (0x8a6a4a, 0.4)},
+              'pa_f2': {'coat': (0x5a5048, 0.5), 'female_casualsuit': (0x4a3a40, 0.5)},
+              'pa_f3': {'knitted_sweater': (0x8a3a2e, 0.5), 'female_casualsuit': (0x2e3440, 0.5), 'long0': (0xb08a5a, 0.4)}}
 SKIN_SAT = {'woman': 0.82}
 def import_cast(name, loc, face_to, blue=False, drop=()):
-    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/{name}.glb')
+    path_ = name; name = os.path.basename(name)          # '../chars_street/pa_m1' -> lookups by 'pa_m1'
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/{path_}.glb')
     objs = [o for o in bpy.data.objects if o not in before]
     for o in [o for o in objs if o.type == 'MESH' and any(k in o.name.lower() for k in drop)]:
         objs.remove(o); bpy.data.objects.remove(o)
@@ -214,7 +222,7 @@ def import_cast(name, loc, face_to, blue=False, drop=()):
         elif 'boot' in nm or 'shoe' in nm or 'botas' in nm:
             o.data.materials.clear(); o.data.materials.append(SHOE)
         else:
-            for k, (c, lo) in TINTS.items():
+            for k, (c, lo) in {**TINTS, **CHAR_TINTS.get(name, {})}.items():
                 if key.startswith(k):
                     for m in o.data.materials: tint_mat(m, lin(c), lo, 1.0)
             for k, sat in DESAT.items():
@@ -514,8 +522,8 @@ def with_umbrella(arm):
     hp = arm.matrix_world @ arm.pose.bones['hand_r'].tail
     place(UOPEN, (hp.x, hp.y, hp.z - 0.06), random.uniform(0, 6.28), size=0.95, axis=2)
 EXTRAS = []; EXTRA_OBJS = []
-def extra(nm, loc, face, drop=()):
-    a, b = import_cast(nm, loc, face, True, drop=drop); arms_down(a, 'l', 0.1, 0.12, 0.3); arms_down(a, 'r', 0.05, 0.13, 0.25)
+def extra(nm, loc, face, drop=(), blue=False):      # 2026-12-14: distinct passers-by with real skin (scene/chars_street)
+    a, b = import_cast(nm if '/' in nm or not nm.startswith('pa_') else '../chars_street/' + nm, loc, face, blue, drop=drop); arms_down(a, 'l', 0.1, 0.12, 0.3); arms_down(a, 'r', 0.05, 0.13, 0.25)
     with_umbrella(a); EXTRAS.append(a); return a
 def collect_extras():
     EXTRA_OBJS[:] = [o for o in bpy.data.objects if (o.type == 'MESH' and o.find_armature() in EXTRAS) or (o.type == 'MESH' and o.data.materials and any(m and m.name.startswith('paraigues') for m in o.data.materials) and o.hide_render is False)]
@@ -528,14 +536,14 @@ if need('s38'):
     if HOTEL2: cams['s38'] = camera('s38', (-3.4, 3.6, 1.4), (FX, DOOR_Y + 0.3, 3.5), 28, (FX, DOOR_Y, 2.6), 5.6)
     else: cams['s38'] = camera('s38', (-2.4, 4.2, 1.35), (FX, DOOR_Y + 0.4, 2.6), 35, (FX, DOOR_Y, 2.6), 4.0)
 if need('s42', 's44'):
-    extra('detective', (0.9, 7.5), (1.0, 14))
-    extra('cop_a', (-0.6, 12.0), (-0.7, 2), drop=('cap',))
-    extra('cop_b', (1.2, 13.5), (1.0, 20), drop=('cap',))
-    extra('father', (-1.4, 11.0), (-1.5, 2))
+    extra('pa_m1', (0.9, 7.5), (1.0, 14))
+    extra('pa_f1', (-0.6, 12.0), (-0.7, 2))
+    extra('pa_m2', (1.2, 13.5), (1.0, 20))
+    extra('pa_f2', (-1.4, 11.0), (-1.5, 2))
 if need('s42'):
     cams['s42'] = camera('s42', (-3.0, 3.8, 1.55), (FX, DOOR_Y + 0.6, 1.4), 32, (2.25, DOOR_Y, 1.3), 5.6)
 if need('s44'):
-    extra('cop_a', (0.0, 9.5), (0.1, 20), drop=('cap',)); extra('detective', (1.1, 10.8), (1.1, 20))
+    extra('pa_m3', (0.0, 9.5), (0.1, 20)); extra('pa_f3', (1.1, 10.8), (1.1, 20))
     cams['s44'] = camera('s44', (0.2, 1.2, 1.5), (0.5, 12, 1.4), 45, (0.4, 7.0, 1.3), 3.2)
 collect_extras()
 CAR = []
