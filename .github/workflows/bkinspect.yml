@@ -1,0 +1,29 @@
+name: blendkit-inspect
+on:
+  workflow_dispatch:
+    inputs:
+      names: {default: 'all'}
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender 4.5 LTS
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost; df -h / | tail -1
+          sudo apt-get -qq update && sudo apt-get -qq install -y libxi6 libxkbcommon0 libsm6 libxrender1 libgl1 libxxf86vm1 libxfixes3 libegl1 >/dev/null
+          V=$(curl -s https://download.blender.org/release/Blender4.5/ | grep -oE 'blender-4\.5\.[0-9]+-linux-x64\.tar\.xz' | sort -V | tail -1)
+          curl -sL https://download.blender.org/release/Blender4.5/$V | tar xJ; mv blender-4.5.*-linux-x64 bl
+      - name: Inspect each asset (download, measure, dump colour textures, preview; then delete the .blend)
+        run: |
+          N="${{ github.event.inputs.names }}"
+          [ "$N" = all ] && N=$(python3 -c "import sys; sys.path.insert(0,'blender'); import ast,re; src=open('blender/blendkit_v1.py').read(); d=ast.literal_eval(re.search(r'DL = (\{.*?\n\})', src, re.S).group(1)); print(','.join(d))")
+          for n in ${N//,/ }; do
+            echo "=== $n"
+            timeout 2400 ./bl/blender -b -noaudio --disable-autoexec -P blender/bk_inspect.py -- "$GITHUB_WORKSPACE/out" "$GITHUB_WORKSPACE/cache" "$n" 2>&1 | grep -E "\[isd\]|Error|rror:|Traceback|Saved" || true
+            rm -rf cache/blendkit; df -h / | tail -1
+          done
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: {name: blendkit-inspect, path: out}
