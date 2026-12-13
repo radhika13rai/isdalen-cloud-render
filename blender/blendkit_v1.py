@@ -24,8 +24,11 @@ def path(name, cache):
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     for _ in range(5):
         try:
-            j = json.loads(subprocess.run(['curl', '-4', '-s', '-m', '60', f'https://www.blendkit.com/api/v1/downloads/{DL[name]}/?scene_uuid={uuid.uuid4()}'],
-                                          capture_output=True, text=True).stdout)
+            r = subprocess.run(['curl', '-4', '-s', '-m', '60', '-w', '\n%{http_code}', '-A', 'blenderkit/3.12 (Blender 4.5)',
+                                f'https://www.blendkit.com/api/v1/downloads/{DL[name]}/?scene_uuid={uuid.uuid4()}'], capture_output=True, text=True).stdout
+            body, code = r.rsplit('\n', 1)
+            if code != '200': print('[isd] blendkit http', code, body[:300].replace('\n', ' '), flush=True)
+            j = json.loads(body)
             if subprocess.run(['curl', '-4', '-s', '-f', '-m', '900', '-o', dst + '.part', j['filePath']]).returncode == 0:
                 os.replace(dst + '.part', dst); return dst
         except Exception as e:
