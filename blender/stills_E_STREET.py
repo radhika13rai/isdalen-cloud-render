@@ -519,6 +519,7 @@ if HOTEL2 and os.environ.get('HOTEL2_CAR') == '1':
 UMB = glb_parts('umbrellas_classic.glb'); UOPEN = next(v for k, v in UMB.items() if 'opened' in k)
 def with_umbrella(arm):
     aim(arm, 'upperarm_r', cdir(arm, -0.08, 0.35, -1)); aim(arm, 'lowerarm_r', cdir(arm, -0.02, 1.0, 0.55)); aim(arm, 'hand_r', cdir(arm, 0, 1, 0.9))
+    bpy.context.view_layer.update()                     # pose must be evaluated, or the umbrella lands where the hand was
     hp = arm.matrix_world @ arm.pose.bones['hand_r'].tail
     place(UOPEN, (hp.x, hp.y, hp.z - 0.06), random.uniform(0, 6.28), size=0.95, axis=2)
 EXTRAS = []; EXTRA_OBJS = []
