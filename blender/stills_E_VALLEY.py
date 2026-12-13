@@ -509,6 +509,7 @@ if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s45', 's51b']
 for k in ([] if os.environ.get('ANIM') else ONLY):
     SHOT_PREP(k); sc.view_settings.exposure = EXPO.get(k, 0.0); sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+CALM = True; HANDLE = 5          # user 2026-12-13: no abrupt zooms; 5-frame handles for 10-frame dissolves at every cut
 MOVES = {
     's45':  (4.2667, dict(right0=-0.3, right=0.6, ffollow=True)),     # slow lateral drift as they come up the trail
     's51b': (3.1000, dict(fwd=3.0)),                                   # creep forward into the dark valley

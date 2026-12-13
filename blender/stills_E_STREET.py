@@ -516,6 +516,7 @@ if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
 for k in ([] if os.environ.get('ANIM') else ONLY):
     if k not in cams: log('skip', k); continue
     SHOT_PREP(k); sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+CALM = True; HANDLE = 5          # user 2026-12-13: no abrupt zooms; 5-frame handles for 10-frame dissolves at every cut
 MOVES = {
     's38':  (4.4667, dict(push=1.2, tilt=4)),                          # slow push up toward the lit hotel sign (stamp added in the edit)
     's42':  (2.3667, dict(right=0.5)),                                 # drift across the street as she steps out

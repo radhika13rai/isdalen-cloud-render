@@ -17,19 +17,35 @@ for a_ in [o for o in bpy.data.objects if o.type == 'ARMATURE']:
     for bn in ('spine_03', 'spine_02', 'neck_01'):
         pb_ = a_.pose.bones.get(bn)
         if pb_: _BONES.append((pb_, pb_.matrix_basis.copy(), {'spine_03': 1.2, 'spine_02': 0.7, 'neck_01': -0.6}[bn], random.uniform(0, 6.28), random.uniform(0.26, 0.32)))
+# CALM (user, 2026-12-13: Section E "cuts and zooms abruptly"): constant-speed moves (no lurch from rest), speeds capped relative to
+# the subject distance, and HANDLE extra frames before/after each shot so the edit can dissolve across every cut.
+CALM = bool(globals().get('CALM') or os.environ.get('CALM'))
+H = int(os.environ.get('HANDLE', globals().get('HANDLE', 0)))
+def _calm(mv, D, dur):
+    mv = dict(mv); D = max(D, 0.3)
+    z = abs(mv.get('push', 0)) + abs(mv.get('fwd', 0)); cap = 0.03 * D * dur        # approach <= 3 % of the subject distance per second
+    if z > cap:
+        for kk in ('push', 'fwd'): mv[kk] = mv.get(kk, 0) * cap / z
+    for kk in ('right', 'up', 'dz'):
+        cap = 0.025 * D * dur
+        if abs(mv.get(kk, 0)) > cap: mv[kk] = math.copysign(cap, mv[kk])
+    if abs(mv.get('orbit', 0)) > 2.5 * dur: mv['orbit'] = math.copysign(2.5 * dur, mv['orbit'])
+    if abs(mv.get('tilt', 0)) > 0.6 * dur: mv['tilt'] = math.copysign(0.6 * dur, mv['tilt'])
+    return mv
 for k in ONLY:
     if k not in MOVES: log('no move for', k); continue
-    dur, mv = MOVES[k]; nf = int(round(dur * FPS)); fa, fb = 1, nf
+    dur, mv = MOVES[k]; nf = int(round(dur * FPS)) + 2 * H; fa, fb = 1, nf
     if os.environ.get('FRAMES'): fa, fb = [int(x) for x in os.environ['FRAMES'].split('-')]; fb = min(fb, nf)
     if 'SHOT_PREP' in globals(): SHOT_PREP(k)
     for h_ in globals().get('ANIM_SETUP', []): h_(k)
     cam = cams[k]; sc.camera = cam; bpy.context.view_layer.update()
     L0 = cam.matrix_world.to_translation(); fwd = (cam.matrix_world.to_3x3() @ Vector((0, 0, -1))).normalized()
     D0 = cam.data.dof.focus_distance; K0 = L0 + fwd * D0; F0 = K0.copy()
+    if CALM: mv2 = _calm(mv, D0, dur); log('calm', k, 'D', round(D0, 2), {kk: round(vv, 3) for kk, vv in mv2.items() if isinstance(vv, (int, float))}); mv = mv2
     rgt = fwd.cross(Vector((0, 0, 1))).normalized(); upv = rgt.cross(fwd).normalized()
     os.makedirs(f'{OUT}/{k}', exist_ok=True)
     for f in range(fa, fb + 1):
-        t = (f - 1) / FPS; u = _ease(t, dur)
+        t = (f - 1 - H) / FPS; u = t / dur if CALM else _ease(t, dur)
         if mv.get('cuts'):                       # hard cuts: each segment drifts its own way, starting from the rest frame
             n, amp = mv['cuts']; seg = min(n - 1, int(t / (dur / n))); us = (t - seg * dur / n) / (dur / n)
             sl = (amp if seg % 2 == 0 else -amp) * (us - 0.5) + (seg - (n - 1) / 2) * amp * 0.6

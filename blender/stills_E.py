@@ -625,6 +625,7 @@ for k in ([] if os.environ.get('ANIM') else ONLY):
     r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
 
 # camera plan E (felt moves, never handheld)
+CALM = True; HANDLE = 5          # user 2026-12-13: no abrupt zooms; 5-frame handles for 10-frame dissolves at every cut
 MOVES = {
     's39':  (2.5000, dict(push=0.3)),                                  # slow push on her back at the desk
     's40':  (6.3667, dict(push=0.4)),                                  # she turns; we close in
