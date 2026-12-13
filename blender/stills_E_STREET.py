@@ -411,7 +411,9 @@ for fz in (4.3, 6.2):
 HOTEL2 = os.environ.get('HOTEL2', '1') == '1'
 def blend_src(path, maxdim=5.5):
     """append every object of a .blend, bake world transforms, keep visible meshes (hidden: sources for place())"""
-    with bpy.data.libraries.load(path, link=False) as (src, dst): dst.objects = list(src.objects)
+    with bpy.data.libraries.load(path, link=False) as (src, dst): names = list(src.objects); dst.objects = list(names)
+    for nm, o in zip(names, dst.objects):
+        if o is not None: o['bs_name'] = nm          # names get suffixed on append when the scene already has one
     objs = [o for o in dst.objects if o is not None]
     for o in objs: sc.collection.objects.link(o)
     bpy.context.view_layer.update(); keep = []
@@ -454,7 +456,7 @@ if HOTEL2:
     else: sgn = 1
     fp = Vector((sgn, 0, 0)) if ax_ == 0 else Vector((0, sgn, 0)); log('portal dims', tuple(round(v, 2) for v in dims_), 'front', tuple(fp))
     # portal at the hotel door, scaled so its cream wall ('Plane', 5.04 m in the file) stands 4.4 m: a believable hotel entrance
-    iref = next(i for i, o in enumerate(POR) if o.name == 'Plane')
+    iref = next(i for i, o in enumerate(POR) if o.get('bs_name') == 'Plane')
     rl, rh = group_bbox([POR[iref]]); gl, gh = group_bbox(POR); k_ = 4.4 / (rh.z - rl.z)
     tmp = place(POR, (0, 0, 0), size=(gh.z - gl.z) * k_, axis=2); face_street(tmp, fp)
     lo, hi = group_bbox([tmp[iref]]); PW = hi.y - lo.y
