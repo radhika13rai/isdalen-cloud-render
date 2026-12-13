@@ -453,11 +453,15 @@ if HOTEL2:
         sl_, sh_ = group_bbox([st_]); sgn = 1 if ((sl_ + sh_) / 2)[ax_] > pc_[ax_] else -1
     else: sgn = 1
     fp = Vector((sgn, 0, 0)) if ax_ == 0 else Vector((0, sgn, 0)); log('portal dims', tuple(round(v, 2) for v in dims_), 'front', tuple(fp))
-    # portal at the hotel door, true size (about 4.3 m wide, 5 m tall)
-    tmp = place(POR, (0, 0, 0)); face_street(tmp, fp)
-    lo, hi = group_bbox(tmp); PW = hi.y - lo.y; PH = hi.z - lo.z
-    for o in tmp: o.matrix_world = Matrix.Translation(Vector((FX - hi.x + 0.02, DOOR_Y - (lo.y + hi.y) / 2, -lo.z))) @ o.matrix_world
-    bpy.context.view_layer.update(); PORTAL = tmp; log('portal', round(PW, 2), round(PH, 2))
+    # portal at the hotel door, scaled so its cream wall ('Plane', 5.04 m in the file) stands 4.4 m: a believable hotel entrance
+    iref = next(i for i, o in enumerate(POR) if o.name == 'Plane')
+    rl, rh = group_bbox([POR[iref]]); gl, gh = group_bbox(POR); k_ = 4.4 / (rh.z - rl.z)
+    tmp = place(POR, (0, 0, 0), size=(gh.z - gl.z) * k_, axis=2); face_street(tmp, fp)
+    lo, hi = group_bbox([tmp[iref]]); PW = hi.y - lo.y
+    glo, ghi = group_bbox(tmp)
+    for o in tmp: o.matrix_world = Matrix.Translation(Vector((FX - hi.x + 0.02, DOOR_Y - (lo.y + hi.y) / 2, -glo.z))) @ o.matrix_world
+    bpy.context.view_layer.update(); PORTAL = tmp; glo, ghi = group_bbox(tmp); PH = ghi.z
+    log('portal wall width', round(PW, 2), 'top', round(PH, 2), 'group', tuple(round(v, 2) for v in glo), tuple(round(v, 2) for v in ghi))
     # brick facade modules, three floors, both sides of the portal and above it
     def module(y, z):
         m = place(BKW, (0, 0, 0)); face_street(m, fw); l_, h_ = group_bbox(m)
@@ -469,7 +473,7 @@ if HOTEL2:
     def room(y, z, lit):   # warm room / dark room behind each window opening
         bpy.ops.mesh.primitive_plane_add(size=1, location=(FX + 0.35, y, z + MH * 0.5)); p = bpy.context.object
         p.scale = (MW * 0.95, MH * 0.9, 1); p.rotation_euler = (0, math.radians(90), 0)
-        p.data.materials.append(emis('room%d' % len(ROOM), (1.0, 0.56, 0.26) if lit else (0.02, 0.02, 0.022), 0.5 if lit else 0.05)); ROOM.append(p)
+        p.data.materials.append(emis('room%d' % len(ROOM), (1.0, 0.5, 0.2) if lit else (0.02, 0.02, 0.022), 2.2 if lit else 0.05)); ROOM.append(p)
     ys = [DOOR_Y - PW / 2 - MW / 2 - k * MW for k in range(5)] + [DOOR_Y + PW / 2 + MW / 2 + k * MW for k in range(2)]
     for y in ys:
         for fl in range(3):
@@ -477,10 +481,12 @@ if HOTEL2:
     for fl in range(2):
         module(DOOR_Y, PH + fl * MH); room(DOOR_Y, PH + fl * MH, random.random() < 0.6)
     # the lit sign on the brick above the portal, lamp over the doors
-    sg.location = (FX - 0.12, DOOR_Y, PH + 0.25); lso.location = (FX - 0.7, DOOR_Y, PH + 0.3)
+    sg.location = (FX - 0.25, DOOR_Y, PH + 0.3); lso.location = (FX - 0.8, DOOR_Y, PH + 0.35)
+    lp.location.y = DOOR_Y - PW / 2 - 1.6; bpy.data.objects['sodium'].location.y = lp.location.y
     LD = bpy.data.lights.new('doorlamp', 'POINT'); LD.energy = 90; LD.color = (1.0, 0.7, 0.4); LD.shadow_soft_size = 0.2
     ldo = bpy.data.objects.new('doorlamp', LD); sc.collection.objects.link(ldo); ldo.location = (FX - 0.9, DOOR_Y, PH - 0.6)
-    # Citroen Ami 8 parked at the kerb in front of the hotel, plate blanked
+    # Citroen Ami 8 parked at the kerb in front of the hotel, plate blanked (off: rig breaks on append; HOTEL2_CAR=1 to try)
+if HOTEL2 and os.environ.get('HOTEL2_CAR') == '1':
     AMI = blend_src(os.path.join(PROPS, 'blendswap', 'citroen_ami8.blend'))
     for o in AMI:
         for m in o.data.materials:
@@ -514,7 +520,7 @@ wa, wb = import_cast('woman', (2.25, DOOR_Y), (0.5, DOOR_Y + 3), False)
 arms_down(wa, 'l', 0.12, 0.12, 0.35); arms_down(wa, 'r', 0.05, 0.13, 0.25)
 cams = {}
 if need('s38'):
-    if HOTEL2: cams['s38'] = camera('s38', (-3.2, 3.4, 1.4), (FX, DOOR_Y + 0.2, 3.3), 30, (FX, DOOR_Y, 2.4), 5.6)
+    if HOTEL2: cams['s38'] = camera('s38', (-3.4, 3.6, 1.4), (FX, DOOR_Y + 0.3, 3.5), 28, (FX, DOOR_Y, 2.6), 5.6)
     else: cams['s38'] = camera('s38', (-2.4, 4.2, 1.35), (FX, DOOR_Y + 0.4, 2.6), 35, (FX, DOOR_Y, 2.6), 4.0)
 if need('s42', 's44'):
     extra('detective', (0.9, 7.5), (1.0, 14))
