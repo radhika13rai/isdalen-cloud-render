@@ -525,7 +525,7 @@ def with_umbrella(arm):
 EXTRAS = []; EXTRA_OBJS = []
 def extra(nm, loc, face, drop=(), blue=False):      # 2026-12-14: distinct passers-by with real skin (scene/chars_street)
     a, b = import_cast(nm if '/' in nm or not nm.startswith('pa_') else '../chars_street/' + nm, loc, face, blue, drop=drop); arms_down(a, 'l', 0.1, 0.12, 0.3); arms_down(a, 'r', 0.05, 0.13, 0.25)
-    with_umbrella(a); EXTRAS.append(a); return a
+    EXTRAS.append(a); return a                      # user 2026-12-14: no umbrellas on passers-by (they floated); hats instead
 def collect_extras():
     EXTRA_OBJS[:] = [o for o in bpy.data.objects if (o.type == 'MESH' and o.find_armature() in EXTRAS) or (o.type == 'MESH' and o.data.materials and any(m and m.name.startswith('paraigues') for m in o.data.materials) and o.hide_render is False)]
 
