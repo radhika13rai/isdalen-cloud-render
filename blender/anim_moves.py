@@ -12,6 +12,7 @@ if not os.environ.get('PCT'): r.resolution_percentage = 100
 def _ease(s, dur, T=0.4):
     d = (lambda x: x * x / (2 * T) if x < T else x - T / 2)
     return d(min(max(s, 0), dur)) / d(dur)
+random.seed(20261214)     # same breathing phases in every 24-frame chunk (a fresh Blender per chunk must not re-roll them)
 _BONES = []
 for a_ in [o for o in bpy.data.objects if o.type == 'ARMATURE']:
     for bn in ('spine_03', 'spine_02', 'neck_01'):
@@ -68,7 +69,7 @@ for k in ONLY:
         cam.data.dof.focus_distance = fd
         for pb_, base, amp, ph_, fr in _BONES: pb_.matrix_basis = base.copy()
         for h_ in globals().get('ANIM_HOOKS', []): h_(k, t)          # fog drift, grass sway, mocap
-        for pb_, base, amp, ph_, fr in _BONES:                         # breathing on top
+        for pb_, base, amp, ph_, fr in ([] if k in globals().get('NO_BREATH', ()) else _BONES):   # breathing on top (off where hands rest on things)
             pb_.matrix_basis = pb_.matrix_basis @ Matrix.Rotation(math.radians(amp) * math.sin(2 * math.pi * fr * t + ph_), 4, 'X')
         r.filepath = f'{OUT}/{k}/{f:04d}.png'; bpy.ops.render.render(write_still=True); log('frame', k, f, '/', nf)
     log('done', k)

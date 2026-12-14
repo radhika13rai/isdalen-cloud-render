@@ -1,6 +1,6 @@
 # Isdalen Cycles test still — Blender 4.5, run headless:  blender -b -P scene.py -- OUT CHARS CACHE
 import bpy, bmesh, math, random, sys, os, re, json, urllib.request
-from mathutils import Vector, Matrix, Quaternion, noise
+from mathutils import Vector, Matrix, Quaternion, Euler, noise
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, CHARS, CACHE = argv[0], argv[1], argv[2]
@@ -186,7 +186,8 @@ TINTS = {'sweater_fisherman': (0xb8ab92, 0.5), 'turtle_neck': (0x3b3a3f, 0.5), '
          'ponytail': (0x2a1e18, 0.3), 'bob0': (0x2a1e18, 0.3)}
 DESAT = {'jacket_tie_pants': 0.12, 'knitted_hat': 0.6}
 SKIN_SAT = {'woman': 0.82}
-def import_cast(name, loc, face_to, blue=False, drop=()):
+HANDRX = r'^(hand|index|middle|ring|pinky|thumb)_'
+def import_cast(name, loc, face_to, blue=False, drop=(), hands=False):
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{CHARS}/{name}.glb')
     objs = [o for o in bpy.data.objects if o not in before]
     for o in [o for o in objs if o.type == 'MESH' and any(k in o.name.lower() for k in drop)]:
@@ -259,7 +260,15 @@ def import_cast(name, loc, face_to, blue=False, drop=()):
         dg = bpy.context.evaluated_depsgraph_get(); trees = [BVHTree.FromObject(o, dg) for o in cloth]
         Mi = [o.matrix_world.inverted() for o in cloth]; M = body.matrix_world; N3 = M.to_3x3()
         bm = bmesh.new(); bm.from_mesh(body.data); bm.normal_update(); dead = []
+        hg_ = {g.index for g in body.vertex_groups if re.match(HANDRX, g.name)}; dlb = bm.verts.layers.deform.verify()
+        if hands:                     # user 2026-12-14 (s41 'her hands morph'): sleeves end at the wrist, real hand skin is kept
+            for o in cloth:
+                hc_ = {g.index for g in o.vertex_groups if re.match(HANDRX, g.name)}; bc = bmesh.new(); bc.from_mesh(o.data); dlc = bc.verts.layers.deform.verify()
+                cut_ = [v for v in bc.verts if sum(w for gi, w in v[dlc].items() if gi in hc_) > 0.25]
+                bmesh.ops.delete(bc, geom=cut_, context='VERTS'); bc.to_mesh(o.data); bc.free(); log('sleeve trimmed', o.name, len(cut_))
+            dg = bpy.context.evaluated_depsgraph_get(); trees = [BVHTree.FromObject(o, dg) for o in cloth]
         for v in bm.verts:
+            if hands and sum(w for gi, w in v[dlb].items() if gi in hg_) > 0.3: continue
             pw = M @ v.co; nw = (N3 @ v.normal).normalized()
             for t, mi in zip(trees, Mi):
                 po = mi @ (pw - nw * 0.002); no = (mi.to_3x3() @ nw).normalized()
@@ -403,21 +412,27 @@ def sheet(c, w_, h_, rot, lines, size, z=0.0006, lead=None, font=None, m=None):
 # Poly Haven CC0 models/HDRIs placed and scaled only; CC BY Sketchfab props in scene/props (CREDITS.txt):
 # lockers_80s (roganzu), old_key (meerschaumdigital), lungs_realistic (neshallads).
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s39', 's40', 's41', 's43b', 's47a', 's47b', 's48b', 's50', 's51a', 's52a', 's52b']
-HDRI.update({'s39': 'lythwood_room', 's40': 'large_corridor', 's41': 'entrance_hall', 's43b': 'leadenhall_market', 's50': 'leadenhall_market',
+HDRI.update({'s39': 'lythwood_room', 's40': 'large_corridor', 's41': 'entrance_hall', 's43b': 'dresden_station_night', 's50': 'leadenhall_market',
              's47a': 'lythwood_room', 's48b': 'lythwood_room', 's47b': 'lythwood_room', 's52a': 'lythwood_room', 's52b': 'lythwood_room', 's51a': 'misty_pines'})
-WORLD.update({'s39': (0.06, 0.45, 0xffc080, 0), 's40': (0.12, 0.35, 0xffb070, 180), 's41': (0.7, 0.6, 0xffffff, 90), 's43b': (0.25, 0.4, 0xd8e0ff, 180),
+WORLD.update({'s39': (0.06, 0.45, 0xffc080, 0), 's40': (0.12, 0.35, 0xffb070, 180), 's41': (0.7, 0.6, 0xffffff, 90), 's43b': (float(os.environ.get('ST_STR', '0.9')), 0.55, 0xe8ecff, float(os.environ.get('ST_ROT', '0'))),
               's50': (0.04, 0.4, 0xffc080, 0), 's47a': (0.04, 0.4, 0xffc080, 0), 's48b': (0.05, 0.4, 0xffc080, 90),
               's47b': (0.0, 0.0, 0xffffff, 0), 's52a': (0.0, 0.0, 0xffffff, 0), 's52b': (0.0, 0.0, 0xffffff, 0), 's51a': (0.12, 0.35, 0xb8c8e8, 110)})
 def catcher_at(x, y=0.0, sx=30, sy=30):
     bpy.ops.mesh.primitive_plane_add(size=1, location=(x, y, 0)); c = bpy.context.object; c.scale = (sx, sy, 1); c.is_shadow_catcher = True; return c
-def woman_at(loc, face):
-    a, b = import_cast('woman', loc, face, False); arms_down(a, 'l', 0.1, 0.12, 0.3); arms_down(a, 'r', 0.05, 0.13, 0.25); return a, b
+def woman_at(loc, face, hands=False):
+    a, b = import_cast('woman', loc, face, False, hands=hands); arms_down(a, 'l', 0.1, 0.12, 0.3); arms_down(a, 'r', 0.05, 0.13, 0.25); return a, b
 def hand_to(arm, side, target, bend=0.35):
     """reach one hand toward a world point: upper arm toward it (partly), forearm and hand straight at it"""
     sh = arm.matrix_world @ arm.pose.bones[f'upperarm_{side}'].head; d = (Vector(target) - sh).normalized()
     aim(arm, f'upperarm_{side}', (d + Vector((0, 0, -bend))).normalized())
     el = arm.matrix_world @ arm.pose.bones[f'lowerarm_{side}'].head; aim(arm, f'lowerarm_{side}', (Vector(target) - el).normalized())
     wr = arm.matrix_world @ arm.pose.bones[f'hand_{side}'].head; aim(arm, f'hand_{side}', ((Vector(target) - wr).normalized() + Vector((0, 0, -0.4))).normalized())
+def curl_fingers(arm, side, deg, thumb=0.0):
+    """curl each finger joint about its own X (MPFB game rig: +X curls toward the palm)"""
+    for pb in arm.pose.bones:
+        m = re.match(r'^(index|middle|ring|pinky|thumb)_0([123])_' + side + '$', pb.name)
+        if m: pb.matrix_basis = pb.matrix_basis @ Matrix.Rotation(math.radians(thumb if m.group(1) == 'thumb' else deg * (0.7 if m.group(2) == '1' else 1.0)), 4, 'X')
+    bpy.context.view_layer.update()
 def bone(arm, b, tail=False): return arm.matrix_world @ (arm.pose.bones[b].tail if tail else arm.pose.bones[b].head)
 def figure_mat(objs, m):
     for o in objs:
@@ -471,15 +486,16 @@ if need('s41'):
         text('KRONER', Vector((RX + dx, dy, RT + 0.0006 * (i + 1) + 0.0003)) + R @ Vector((-0.065, -0.025, 0)), 0.011, FONT_T, INK, math.radians(rot))
     cases = ph_model('vintage_suitcase'); var = variants(cases, r'suitcase_(\d+)'); vk = sorted(var)
     cs_, clo_, chi_ = place(var[vk[0]], (RX - 0.42, -0.62, 0), math.radians(90), size=0.62)
-    w41, _ = woman_at((RX - 0.02, -0.62), (RX, 0))
+    w41, _ = woman_at((RX - 0.02, -0.62), (RX, 0), hands=True)
     hand_to(w41, 'r', (RX + 0.06, -0.2, RT + 0.02))                       # her right hand leaves the notes on the counter
     hand_to(w41, 'l', ((clo_.x + chi_.x) / 2, (clo_.y + chi_.y) / 2, chi_.z + 0.04), bend=0.1)   # left hand down to the case handle
+    curl_fingers(w41, 'r', 12, 5); curl_fingers(w41, 'l', 55, 25)
     cams['s41'] = camera('s41', (RX + 0.95, -0.55, RT + 0.32), (RX - 0.05, -0.32, RT - 0.05), 35, (RX + 0.06, -0.2, RT), 2.8)
     lamp('k41', (RX + 0.4, -0.9, 2.3), (RX, -0.3, RT), 40, 0.6, (1.0, 0.85, 0.65))
 
 # =================== 43b / 50: station left-luggage lockers — a key turns ===================
 if need('s43b', 's50'):
-    LX = -80.0; floor(LX, 'fl43')
+    LX = -80.0; catcher_at(LX, 0, 12, 12)          # user 2026-12-14 'show train station, suitcases': the station hall itself is the floor/background
     lk = glb('lockers_80s.glb'); L_, llo_, lhi_ = place(lk, (LX, 0, 0), 0, size=2.0, axis=2)
     log('lockers bbox', tuple(round(v, 2) for v in llo_), tuple(round(v, 2) for v in lhi_))
     KX, KZ = LX + 0.22 * (lhi_.x - llo_.x) / 2, 1.22; FY = llo_.y
@@ -489,7 +505,14 @@ if need('s43b', 's50'):
             b_ = pbsdf(m)
             if b_: b_.inputs['Metallic'].default_value = 1.0; b_.inputs['Roughness'].default_value = 0.35
     lamp('k43', (LX - 0.8, FY - 1.4, 2.4), (LX, FY, 1.2), 90, 0.8, (1.0, 0.92, 0.8)); lamp('r43', (LX + 1.5, FY - 1.0, 1.6), (LX, FY, 1.2), 25, 1.0, (0.7, 0.8, 1.0))
-    cams['s43b'] = camera('s43b', (KX + 0.55, FY - 0.9, 1.38), (KX, FY, KZ), 50, (KX, FY - 0.03, KZ), 2.8)
+    # her at the locker, key in hand, the two suitcases at her feet; Dresden station hall (Poly Haven CC0) all round
+    w43, _ = woman_at((KX - 0.05, FY - 0.42), (KX - 0.05, FY + 1))
+    hand_to(w43, 'r', (KX, FY - 0.04, KZ), bend=0.15); curl_fingers(w43, 'r', 40, 20)
+    cs43 = ph_model('vintage_suitcase'); v43 = variants(cs43, r'suitcase_(\d+)'); k43 = sorted(v43)
+    place(v43[k43[0]], (KX + 0.42, FY - 0.42, 0), math.radians(80), size=0.62)
+    if len(k43) > 1: place(v43[k43[1]], (KX + 0.40, FY - 0.82, 0), math.radians(100), size=0.55)
+    lamp('st43', (KX + 1.2, FY - 2.2, 3.2), (KX, FY - 0.4, 0.9), 120, 1.5, (0.85, 0.92, 1.0))
+    cams['s43b'] = camera('s43b', (KX + 1.9, FY - 2.9, 1.45), (KX - 0.1, FY - 0.2, 1.0), 35, (KX, FY - 0.42, 1.1), 4.0)
     EX = LX + 8.0; floor(EX, 'fl50')
     tb, tblo, tbhi = place(ph_model('WoodenTable_01'), (EX, 0, 0), 0, size=0.78, axis=2); TT = tbhi.z
     K2, k2lo, k2hi = place(key, (EX, 0, TT), math.radians(25), size=0.075, axis=None)
@@ -532,7 +555,7 @@ if need('s47b', 's52a', 's52b'):
     bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=0.55, depth=0.06, location=(FXX, 0, 0.03)); pl = bpy.context.object
     pl.data.materials.append(flat('plinth', lin(0x1e1e22), 0.6))
     bpy.ops.mesh.primitive_plane_add(size=1, location=(FXX, 0, 0)); bg = bpy.context.object; bg.scale = (40, 40, 1); bg.data.materials.append(flat('studio', lin(0x0c0c0e), 0.8))
-    fig, fbody = import_cast('woman', (FXX, 0.0), (FXX, -1), False)
+    fig, fbody = import_cast('woman', (FXX, 0.0), (FXX, -1), False, drop=('turtle',))   # user 2026-12-14: no collar line on the neck
     arms_down(fig, 'l', 0.05, 0.12, 0.15); arms_down(fig, 'r', 0.05, 0.12, 0.15)
     fig.location.z += 0.06; bpy.context.view_layer.update()
     FIG = objs_of(fig)
@@ -546,12 +569,44 @@ if need('s47b', 's52a', 's52b'):
     GLOW = bpy.data.materials.new('lung_glow'); GLOW.use_nodes = True; gb_ = GLOW.node_tree.nodes['Principled BSDF']
     gb_.inputs['Base Color'].default_value = (*lin(0x8a1a14), 1); gb_.inputs['Emission Color'].default_value = (1.0, 0.12, 0.06, 1); gb_.inputs['Emission Strength'].default_value = 6.0
     for o in LUN: o.data.materials.clear(); o.data.materials.append(GLOW)
-    # the bruise: a small red glow on the right side of her neck (52a/b)
-    nk = bone(fig, 'neck_01'); right = cdir(fig, -1, 0, 0); mk = nk + right * 0.06 + Vector((0, 0, 0.035)) + cdir(fig, 0, 1, 0) * 0.008
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.018, location=mk); bruise = bpy.context.object; bruise.scale = (0.4, 0.9, 1.25)
-    bruise.data.materials.append(emis := flat('bruise', lin(0x9a1410), 0.5)); emis.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1.0, 0.1, 0.05, 1)
-    emis.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 8.0
-    BRL = lamp('bruise_l', tuple(mk + right * 0.05), tuple(mk), 0.6, 0.02, (1.0, 0.1, 0.05), 'POINT')
+    # the bruises (user 2026-12-14): small red patches on the skin of the right side of her neck, appearing one by one in 52a
+    from mathutils.bvhtree import BVHTree
+    nk = bone(fig, 'neck_01'); hd = bone(fig, 'head'); right = cdir(fig, -1, 0, 0); fwd_ = cdir(fig, 0, 1, 0)
+    dgb = bpy.context.evaluated_depsgraph_get(); fe = fbody.evaluated_get(dgb); fm = fe.to_mesh(); fm.transform(fbody.matrix_world)
+    btree = BVHTree.FromPolygons([v.co.copy() for v in fm.vertices], [tuple(p.vertices) for p in fm.polygons]); fe.to_mesh_clear()
+    BR = []
+    for i_, (zf, ff, r_, ar) in enumerate([(0.30, 0.55, 0.0085, 1.35), (0.50, 0.25, 0.0075, 1.2), (0.62, 0.70, 0.0065, 1.4), (0.40, -0.05, 0.007, 1.25)]):
+        p0 = nk.lerp(hd, zf) + right * 0.09 + fwd_ * 0.03 * ff
+        co_, no_, _, _ = btree.find_nearest(p0)
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=10, y_subdivisions=10, size=1, location=co_ + no_ * 0.0012); pt = bpy.context.object
+        pt.rotation_mode = 'QUATERNION'; pt.rotation_quaternion = no_.to_track_quat('Z', 'Y') @ Euler((0, 0, math.radians(20 * i_ - 25))).to_quaternion()
+        pt.scale = (2 * r_ * ar, 2 * r_, 1)
+        sw = pt.modifiers.new('sw', 'SHRINKWRAP'); sw.target = fbody; sw.wrap_method = 'NEAREST_SURFACEPOINT'; sw.wrap_mode = 'OUTSIDE_SURFACE'; sw.offset = 0.0006
+        m = bpy.data.materials.new(f'bruise{i_}'); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']
+        bs.inputs['Base Color'].default_value = (*lin(0x8c1c1c), 1); bs.inputs['Roughness'].default_value = 0.6
+        bs.inputs['Emission Color'].default_value = (0.9, 0.08, 0.05, 1); bs.inputs['Emission Strength'].default_value = 0.6
+        tc = nt.nodes.new('ShaderNodeTexCoord'); vm = nt.nodes.new('ShaderNodeVectorMath'); vm.operation = 'SUBTRACT'; vm.inputs[1].default_value = (0.5, 0.5, 0)
+        ln_ = nt.nodes.new('ShaderNodeVectorMath'); ln_.operation = 'LENGTH'
+        nz_ = nt.nodes.new('ShaderNodeTexNoise'); nz_.inputs['Scale'].default_value = 7.0; nz_.inputs['Detail'].default_value = 4.0
+        ad = nt.nodes.new('ShaderNodeMath'); ad.operation = 'MULTIPLY_ADD'; ad.inputs[1].default_value = 0.22
+        mr = nt.nodes.new('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = 0.22; mr.inputs['From Max'].default_value = 0.52
+        mr.inputs['To Min'].default_value = 1.0; mr.inputs['To Max'].default_value = 0.0
+        fv = nt.nodes.new('ShaderNodeValue'); fv.name = 'fade'; fv.outputs[0].default_value = 1.0
+        mu = nt.nodes.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; mu.use_clamp = True
+        nt.links.new(tc.outputs['UV'], vm.inputs[0]); nt.links.new(vm.outputs[0], ln_.inputs[0])
+        nt.links.new(nz_.outputs['Fac'], ad.inputs[0]); nt.links.new(ln_.outputs['Value'], ad.inputs[2])
+        nt.links.new(ad.outputs[0], mr.inputs['Value']); nt.links.new(mr.outputs['Result'], mu.inputs[0]); nt.links.new(fv.outputs[0], mu.inputs[1])
+        nt.links.new(mu.outputs[0], bs.inputs['Alpha'])
+        pt.data.materials.append(m); BR.append((pt, m))
+    bpy.context.view_layer.update()
+    for pt, m in BR: pt.visible_shadow = False
+    mk = sum((pt.matrix_world.translation for pt, m in BR), Vector()) / len(BR)
+    def bruise_fade(k, t):
+        for i_, (pt, m) in enumerate(BR):
+            u = 1.0 if k != 's52a' else min(1.0, max(0.0, (t - (0.5 + 0.8 * i_)) / 1.6)); u = u * u * (3 - 2 * u)
+            m.node_tree.nodes['fade'].outputs[0].default_value = u
+            m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0.6 * u
+    ANIM_HOOKS = globals().get('ANIM_HOOKS', []) + [bruise_fade]
     KEY = lamp('key_fig', (FXX - 1.6, -2.0, 2.6), (FXX, 0, 1.0), 220, 1.6, (0.9, 0.92, 1.0))
     RIM = lamp('rim_fig', (FXX + 1.4, 1.6, 2.2), (FXX, 0, 1.2), 160, 1.2, (0.8, 0.85, 1.0))
     REDF = lamp('red_front', (FXX, -1.8, 1.3), (FXX, 0, 1.0), 0.0, 1.4, (1.0, 0.08, 0.04))
@@ -563,7 +618,7 @@ if need('s47b', 's52a', 's52b'):
         glass = k == 's47b'
         figure_mat(FIG, FROST if glass else WHITE)
         for o in LUN: o.hide_render = not glass
-        bruise.hide_render = glass; BRL.hide_render = glass
+        for pt, m in BR: pt.hide_render = glass
         REDF.data.energy = 70.0 if k == 's52b' else 0.0
         KEY.data.energy = 25.0 if k == 's52b' else (90.0 if glass else 220.0)
 
@@ -574,8 +629,9 @@ if need('s48b'):
     lp, llo, lhi = place(ph_model('desk_lamp_arm_01'), (DX - 0.5, 0.2, DT), math.radians(30), size=0.55, axis=2)
     BF, blo, bhi = place(ph_model('binder_notebook')[:1], (DX + 0.02, -0.12, DT), math.radians(4), size=0.32)
     sheet((DX + 0.02, -0.12, bhi.z), 0.12, 0.05, math.radians(4), ['SAK: ISDALEN 1970', 'HENLAGT'], 0.008, z=0.0004)
-    det, _ = import_cast('detective', (DX + 0.02, 0.36), (DX, -1), False, drop=('hat',))
+    det, _ = import_cast('detective', (DX + 0.02, 0.36), (DX, -1), False, drop=('hat',), hands=True)
     hand_to(det, 'l', (DX - 0.08, -0.16, bhi.z + 0.02), bend=0.2); hand_to(det, 'r', (DX + 0.12, -0.12, bhi.z + 0.02), bend=0.2)
+    curl_fingers(det, 'l', 18, 8); curl_fingers(det, 'r', 18, 8)
     lamp('bulb48', (llo.x + 0.6 * (lhi.x - llo.x), llo.y + 0.5 * (lhi.y - llo.y), lhi.z - 0.16), (DX, 0, DT), 16, 0.03, (1.0, 0.72, 0.42), 'POINT')
     cams['s48b'] = camera('s48b', (DX + 0.75, -1.15, DT + 0.62), (DX + 0.0, 0.0, DT + 0.12), 40, (DX + 0.02, -0.12, bhi.z), 2.8)
 
@@ -625,12 +681,13 @@ for k in ([] if os.environ.get('ANIM') else ONLY):
     r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
 
 # camera plan E (felt moves, never handheld)
+NO_BREATH = ('s41', 's48b', 's43b', 's52a')   # user 2026-12-14: hands resting on things must not slide/morph
 CALM = True; HANDLE = 5          # user 2026-12-13: no abrupt zooms; 5-frame handles for 10-frame dissolves at every cut
 MOVES = {
     's39':  (2.5000, dict(push=0.3)),                                  # slow push on her back at the desk
     's40':  (6.3667, dict(push=0.4)),                                  # she turns; we close in
     's41':  (4.9333, dict(right0=-0.05, right=0.12, ffollow=True)),     # slide along the counter: cash, then the case
-    's43b': (2.3667, dict(push=0.25)),                                 # into the lockers, the key
+    's43b': (2.3667, dict(push=0.25)),                                 # station hall: slow push on her at the locker, cases at her feet
     's47a': (7.0000, dict(right0=-0.04, right=0.08, ffollow=True)),     # macro slide across the tablets
     's47b': (4.9667, dict(orbit=10)),                                  # slow arc round the glowing lungs
     's48b': (7.9333, dict(push=0.3)),                                  # slow push on his hands on the closed file
