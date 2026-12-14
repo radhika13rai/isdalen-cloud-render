@@ -201,7 +201,7 @@ def import_cast(name, loc, face_to, blue=False, drop=(), hands=False):
         if o.type != 'MESH': continue
         nm = o.name.lower(); key = nm.split('.', 1)[-1]
         for p in o.data.polygons: p.use_smooth = True
-        if nm.endswith('body'):
+        if re.search(r'body(\.\d+)?$', nm):       # '.001' when the same character is imported again
             body = o
             for m in o.data.materials:
                 skin_up(m, False, 1.0)        # base settings (roughness, SSS radius)
