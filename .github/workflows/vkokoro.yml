@@ -1,0 +1,25 @@
+name: vkokoro
+on:
+  workflow_dispatch:
+    inputs:
+      lines: {default: 'call_lines.json'}
+      speed: {default: '0.92'}
+jobs:
+  k:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y espeak-ng
+          pip -q install torch --index-url https://download.pytorch.org/whl/cpu
+          pip -q install kokoro soundfile
+      - env: {K: '${{ secrets.VOICE_KEY }}', SPEED: '${{ github.event.inputs.speed }}'}
+        run: |
+          mkdir -p in; openssl enc -d -aes-256-cbc -pbkdf2 -in voice_enc/${{ github.event.inputs.lines }}.enc -out in/lines.json -pass env:K
+          python tools_voice/tts_kokoro.py in/lines.json out
+          tar cf - out | openssl enc -aes-256-cbc -pbkdf2 -salt -out k.tar.enc -pass env:K; rm -rf in out
+      - uses: actions/upload-artifact@v4
+        with: {name: kokoro, path: k.tar.enc}
