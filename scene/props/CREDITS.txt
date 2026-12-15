@@ -10,3 +10,12 @@ old_key.glb — "Old Key" by meerschaumdigital, Sketchfab dcf61f79745b47778ad10a
 umbrellas_classic.glb — "simple umbrellas and a classic umbrella stand" by ivan.anton.albarracin, Sketchfab 7e9ab065b38c4222a7f9e0f07284ec15, CC BY 4.0
 volvo_amazon.glb — "Volvo Amazon Wagon And Sedan" by niev, Sketchfab 029ca34ea6e24ce58954cf717a45db92, CC BY 4.0
 lungs_realistic.glb — "Realistic Human Lungs" by neshallads, Sketchfab ce09f4099a68467880f46e61eb9a3531, CC BY 4.0
+
+Section F (added 2026-12-16), licence CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/):
+jaw_mandible.glb — "Mandible" by jagake, Sketchfab 2667ab0d436840f58a82da7cefb8b5be, CC Attribution 4.0
+gravestone_pack.glb — "gravestone pack" by Tardis121, Sketchfab 915174119a454fa7b2573a9e3bddac8b, CC Attribution 4.0
+tombstone_old_english.glb — "Old English Tombstone, XIX century" by Mikhail Volkov, Sketchfab 5410c00f7765459cbd93cda80b995793, CC Attribution 4.0
+coffin_plain.glb — "Coffin" by h8pitts, Sketchfab ea500776d6ff4a84957cece3023f91b9, CC Attribution 4.0
+crucifix_standing.glb — "Crucifix" by The Hunt Museum, Sketchfab 9e5f9a61cf914e649dec44041affe1d2, CC Attribution 4.0
+tooth_molar.glb — "Mandibular Second Molar" by University of Dundee, School of Dentistry, Sketchfab b77dcbc5052e4740b87cdb1964649742, CC Attribution 4.0
+Changes (agreed with the director): jaw_mandible — gold crowns/bridge and metal fillings painted on teeth to match the real case evidence; coffin_plain — dull grey zinc material. All others placed and scaled only.
