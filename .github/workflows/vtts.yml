@@ -1,0 +1,41 @@
+name: vtts
+on:
+  workflow_dispatch:
+    inputs:
+      lines: {default: 'lines_the_call.json', description: 'encrypted lines file in voice_enc/ (without .enc)'}
+      shards: {default: '[0]'}
+      nshards: {default: '1'}
+      only: {default: ''}
+      exaggeration: {default: '0.6'}
+      cfg: {default: '0.5'}
+      takes: {default: '1'}
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix: {shard: '${{ fromJSON(github.event.inputs.shards) }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg
+          pip -q install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip -q install chatterbox-tts
+      - env:
+          K: ${{ secrets.VOICE_KEY }}
+          SHARD: ${{ matrix.shard }}
+          NSHARDS: ${{ github.event.inputs.nshards }}
+          ONLY: ${{ github.event.inputs.only }}
+          EXAG: ${{ github.event.inputs.exaggeration }}
+          CFG: ${{ github.event.inputs.cfg }}
+          TAKES: ${{ github.event.inputs.takes }}
+        run: |
+          mkdir -p in; openssl enc -d -aes-256-cbc -pbkdf2 -in voice_enc/reference.wav.enc -out in/reference.wav -pass env:K
+          openssl enc -d -aes-256-cbc -pbkdf2 -in voice_enc/${{ github.event.inputs.lines }}.enc -out in/lines.json -pass env:K
+          python tools_voice/tts_chatterbox.py in/lines.json out
+          tar cf - out | openssl enc -aes-256-cbc -pbkdf2 -salt -out tts.tar.enc -pass env:K; rm -rf in out
+      - uses: actions/upload-artifact@v4
+        with: {name: 'tts-${{ matrix.shard }}', path: tts.tar.enc}
