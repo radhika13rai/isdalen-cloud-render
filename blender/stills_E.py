@@ -630,10 +630,11 @@ if need('s48b'):
     BY = min(0.08, dhi.y - 0.2)
     BF, blo, bhi = place(ph_model('binder_notebook')[:1], (DX + 0.02, BY, DT), math.radians(4), size=0.32)
     sheet((DX + 0.02, BY, bhi.z), 0.12, 0.05, math.radians(4), ['SAK: ISDALEN 1970', 'HENLAGT'], 0.008, z=0.0004)
-    det, _ = import_cast('detective', (DX + 0.02, 0.36), (DX, -1), False, drop=('hat',), hands=True)
-    turn(det, 'spine_01', Vector((1, 0, 0)), math.radians(14)); turn(det, 'spine_02', Vector((1, 0, 0)), math.radians(12))   # leans over the desk
-    hand_to(det, 'l', (DX - 0.08, BY - 0.02, bhi.z + 0.012), bend=0.1); hand_to(det, 'r', (DX + 0.12, BY + 0.02, bhi.z + 0.012), bend=0.1)
-    curl_fingers(det, 'l', 8, 4); curl_fingers(det, 'r', 8, 4); log('48b reach', tuple(round(v, 3) for v in bone(det, 'hand_l')), tuple(round(v, 3) for v in bone(det, 'hand_r')), 'target z', round(bhi.z, 3), 'BY', round(BY, 3))
+    if os.environ.get('DET48', '0') == '1':        # user 2026-12-14 hands feedback: no hands in 48b, the closed file alone under the lamp
+        det, _ = import_cast('detective', (DX + 0.02, 0.36), (DX, -1), False, drop=('hat',), hands=True)
+        turn(det, 'spine_01', Vector((1, 0, 0)), math.radians(14)); turn(det, 'spine_02', Vector((1, 0, 0)), math.radians(12))   # leans over the desk
+        hand_to(det, 'l', (DX - 0.08, BY - 0.02, bhi.z + 0.012), bend=0.1); hand_to(det, 'r', (DX + 0.12, BY + 0.02, bhi.z + 0.012), bend=0.1)
+        curl_fingers(det, 'l', 8, 4); curl_fingers(det, 'r', 8, 4); log('48b reach', tuple(round(v, 3) for v in bone(det, 'hand_l')), tuple(round(v, 3) for v in bone(det, 'hand_r')), 'target z', round(bhi.z, 3), 'BY', round(BY, 3))
     lamp('bulb48', (llo.x + 0.6 * (lhi.x - llo.x), llo.y + 0.5 * (lhi.y - llo.y), lhi.z - 0.16), (DX, 0, DT), 16, 0.03, (1.0, 0.72, 0.42), 'POINT')
     cams['s48b'] = camera('s48b', (DX + 0.75, BY - 1.27, DT + 0.62), (DX + 0.0, BY + 0.12, DT + 0.12), 40, (DX + 0.02, BY, bhi.z), 2.8)
 
