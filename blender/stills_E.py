@@ -414,7 +414,7 @@ def sheet(c, w_, h_, rot, lines, size, z=0.0006, lead=None, font=None, m=None):
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s39', 's40', 's41', 's43b', 's47a', 's47b', 's48b', 's50', 's51a', 's52a', 's52b']
 HDRI.update({'s39': 'lythwood_room', 's40': 'large_corridor', 's41': 'entrance_hall', 's43b': 'dresden_station_night', 's50': 'leadenhall_market',
              's47a': 'lythwood_room', 's48b': 'lythwood_room', 's47b': 'lythwood_room', 's52a': 'lythwood_room', 's52b': 'lythwood_room', 's51a': 'misty_pines'})
-WORLD.update({'s39': (0.06, 0.45, 0xffc080, 0), 's40': (0.12, 0.35, 0xffb070, 180), 's41': (0.7, 0.6, 0xffffff, 90), 's43b': (float(os.environ.get('ST_STR', '0.9')), 0.55, 0xe8ecff, float(os.environ.get('ST_ROT', '0'))),
+WORLD.update({'s39': (0.06, 0.45, 0xffc080, 0), 's40': (0.12, 0.35, 0xffb070, 180), 's41': (0.7, 0.6, 0xffffff, 90), 's43b': (float(os.environ.get('ST_STR', '0.9')), 0.55, 0xe8ecff, float(os.environ.get('ST_ROT', '90'))),
               's50': (0.04, 0.4, 0xffc080, 0), 's47a': (0.04, 0.4, 0xffc080, 0), 's48b': (0.05, 0.4, 0xffc080, 90),
               's47b': (0.0, 0.0, 0xffffff, 0), 's52a': (0.0, 0.0, 0xffffff, 0), 's52b': (0.0, 0.0, 0xffffff, 0), 's51a': (0.12, 0.35, 0xb8c8e8, 110)})
 def catcher_at(x, y=0.0, sx=30, sy=30):
@@ -512,7 +512,7 @@ if need('s43b', 's50'):
     place(v43[k43[0]], (KX + 0.42, FY - 0.42, 0), math.radians(80), size=0.62)
     if len(k43) > 1: place(v43[k43[1]], (KX + 0.40, FY - 0.82, 0), math.radians(100), size=0.55)
     lamp('st43', (KX + 1.2, FY - 2.2, 3.2), (KX, FY - 0.4, 0.9), 120, 1.5, (0.85, 0.92, 1.0))
-    cams['s43b'] = camera('s43b', (KX + 1.9, FY - 2.9, 1.45), (KX - 0.1, FY - 0.2, 1.0), 35, (KX, FY - 0.42, 1.1), 4.0)
+    cams['s43b'] = camera('s43b', (KX + 1.9, FY - 2.9, 1.2), (KX - 0.1, FY - 0.2, 0.92), 50, (KX, FY - 0.42, 1.1), 2.0)   # cabinet sign (Cyrillic) kept above frame
     EX = LX + 8.0; floor(EX, 'fl50')
     tb, tblo, tbhi = place(ph_model('WoodenTable_01'), (EX, 0, 0), 0, size=0.78, axis=2); TT = tbhi.z
     K2, k2lo, k2hi = place(key, (EX, 0, TT), math.radians(25), size=0.075, axis=None)
@@ -575,8 +575,8 @@ if need('s47b', 's52a', 's52b'):
     dgb = bpy.context.evaluated_depsgraph_get(); fe = fbody.evaluated_get(dgb); fm = fe.to_mesh(); fm.transform(fbody.matrix_world)
     btree = BVHTree.FromPolygons([v.co.copy() for v in fm.vertices], [tuple(p.vertices) for p in fm.polygons]); fe.to_mesh_clear()
     BR = []
-    for i_, (zf, ff, r_, ar) in enumerate([(0.30, 0.55, 0.0085, 1.35), (0.50, 0.25, 0.0075, 1.2), (0.62, 0.70, 0.0065, 1.4), (0.40, -0.05, 0.007, 1.25)]):
-        p0 = nk.lerp(hd, zf) + right * 0.09 + fwd_ * 0.03 * ff
+    for i_, (zf, ff, r_, ar) in enumerate([(0.36, 0.9, 0.012, 1.35), (0.50, 0.6, 0.011, 1.2), (0.58, 1.1, 0.0095, 1.4), (0.44, 1.35, 0.010, 1.25)]):
+        p0 = nk.lerp(hd, zf) + right * 0.09 + fwd_ * (0.01 + 0.025 * ff)
         co_, no_, _, _ = btree.find_nearest(p0)
         bpy.ops.mesh.primitive_grid_add(x_subdivisions=10, y_subdivisions=10, size=1, location=co_ + no_ * 0.0012); pt = bpy.context.object
         pt.rotation_mode = 'QUATERNION'; pt.rotation_quaternion = no_.to_track_quat('Z', 'Y') @ Euler((0, 0, math.radians(20 * i_ - 25))).to_quaternion()
@@ -612,7 +612,7 @@ if need('s47b', 's52a', 's52b'):
     REDF = lamp('red_front', (FXX, -1.8, 1.3), (FXX, 0, 1.0), 0.0, 1.4, (1.0, 0.08, 0.04))
     hz_ = bone(fig, 'head')
     cams['s47b'] = camera('s47b', (FXX + 0.35, -1.45, ch3.z + 0.12), (FXX, 0, ch3.z + 0.08), 50, (FXX, ch3.y, ch3.z + 0.1), 4.0)
-    cams['s52a'] = camera('s52a', (FXX - 0.55, -0.55, nk.z + 0.08), tuple(mk), 85, tuple(mk), 3.2)
+    cams['s52a'] = camera('s52a', tuple(mk + right * 0.30 + fwd_ * 0.30 + Vector((0, 0, 0.06))), tuple(mk + Vector((0, 0, 0.012))), 85, tuple(mk), 3.2)
     cams['s52b'] = camera('s52b', (FXX - 2.4, -3.1, 1.3), (FXX, 0, 0.92), 45, (FXX, 0, 1.0), 5.6)
     def FIG_PREP(k):
         glass = k == 's47b'
@@ -627,13 +627,15 @@ if need('s48b'):
     DX = -140.0; floor(DX, 'fl48')
     dk, dlo, dhi = place(ph_model('metal_office_desk'), (DX, 0, 0), 0, size=0.75, axis=2); DT = dhi.z
     lp, llo, lhi = place(ph_model('desk_lamp_arm_01'), (DX - 0.5, 0.2, DT), math.radians(30), size=0.55, axis=2)
-    BF, blo, bhi = place(ph_model('binder_notebook')[:1], (DX + 0.02, -0.12, DT), math.radians(4), size=0.32)
-    sheet((DX + 0.02, -0.12, bhi.z), 0.12, 0.05, math.radians(4), ['SAK: ISDALEN 1970', 'HENLAGT'], 0.008, z=0.0004)
+    BY = min(0.08, dhi.y - 0.2)
+    BF, blo, bhi = place(ph_model('binder_notebook')[:1], (DX + 0.02, BY, DT), math.radians(4), size=0.32)
+    sheet((DX + 0.02, BY, bhi.z), 0.12, 0.05, math.radians(4), ['SAK: ISDALEN 1970', 'HENLAGT'], 0.008, z=0.0004)
     det, _ = import_cast('detective', (DX + 0.02, 0.36), (DX, -1), False, drop=('hat',), hands=True)
-    hand_to(det, 'l', (DX - 0.08, -0.16, bhi.z + 0.02), bend=0.2); hand_to(det, 'r', (DX + 0.12, -0.12, bhi.z + 0.02), bend=0.2)
-    curl_fingers(det, 'l', 18, 8); curl_fingers(det, 'r', 18, 8)
+    turn(det, 'spine_01', Vector((1, 0, 0)), math.radians(14)); turn(det, 'spine_02', Vector((1, 0, 0)), math.radians(12))   # leans over the desk
+    hand_to(det, 'l', (DX - 0.08, BY - 0.02, bhi.z + 0.012), bend=0.1); hand_to(det, 'r', (DX + 0.12, BY + 0.02, bhi.z + 0.012), bend=0.1)
+    curl_fingers(det, 'l', 8, 4); curl_fingers(det, 'r', 8, 4); log('48b reach', tuple(round(v, 3) for v in bone(det, 'hand_l')), tuple(round(v, 3) for v in bone(det, 'hand_r')), 'target z', round(bhi.z, 3), 'BY', round(BY, 3))
     lamp('bulb48', (llo.x + 0.6 * (lhi.x - llo.x), llo.y + 0.5 * (lhi.y - llo.y), lhi.z - 0.16), (DX, 0, DT), 16, 0.03, (1.0, 0.72, 0.42), 'POINT')
-    cams['s48b'] = camera('s48b', (DX + 0.75, -1.15, DT + 0.62), (DX + 0.0, 0.0, DT + 0.12), 40, (DX + 0.02, -0.12, bhi.z), 2.8)
+    cams['s48b'] = camera('s48b', (DX + 0.75, BY - 1.27, DT + 0.62), (DX + 0.0, BY + 0.12, DT + 0.12), 40, (DX + 0.02, BY, bhi.z), 2.8)
 
 # =================== 51a: her pair of smooth-soled boots on wet, icy rock (low macro) ===================
 if need('s51a'):
