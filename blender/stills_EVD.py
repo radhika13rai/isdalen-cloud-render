@@ -262,16 +262,22 @@ for i in range(6):
 cams['s10'] = camera('s10', (NX - 0.02, -0.16, 0.15), (NX - 0.045, 0.02, 0.004), 80, (NX - 0.05, 0.025, 0.004), 5.6)
 
 # ---- Section F (2026-12-16): the evidence laid out together at the wig table — her suitcase, nine passports, the coded notebook ----
-def put(ms, at, rotz, size):
+def put(ms, at, rotz, scale, rx=0.0):
+    """place a group: turned rx about X (lay it down) then rotz, uniform scale, resting on the desk at `at`"""
     pts = [m.matrix_world @ Vector(c) for m in ms for c in m.bound_box]
     lo_ = Vector([min(q[i] for q in pts) for i in range(3)]); hi_ = Vector([max(q[i] for q in pts) for i in range(3)])
-    s_ = size / max(hi_ - lo_)
-    M = Matrix.Translation(Vector(at)) @ Matrix.Rotation(rotz, 4, 'Z') @ Matrix.Scale(s_, 4) @ Matrix.Translation(-Vector(((lo_.x + hi_.x) / 2, (lo_.y + hi_.y) / 2, lo_.z)))
+    M = Matrix.Rotation(rotz, 4, 'Z') @ Matrix.Rotation(rx, 4, 'X') @ Matrix.Scale(scale, 4) @ Matrix.Translation(-(lo_ + hi_) / 2)
+    out = []
     for m in ms:
-        o = m.copy(); sc.collection.objects.link(o); o.matrix_world = M @ m.matrix_world; o.hide_render = False; o.hide_viewport = False
+        o = m.copy(); sc.collection.objects.link(o); o.matrix_world = M @ m.matrix_world; o.hide_render = False; o.hide_viewport = False; out.append(o)
     bpy.context.view_layer.update()
-SC_ = ph_model('vintage_suitcase'); vks = sorted({re.search(r'suitcase_(\d+)', m.name).group(1) for m in SC_ if re.search(r'suitcase_(\d+)', m.name)})
-put([m for m in SC_ if re.search(r'suitcase_' + vks[0] + r'\b', m.name)] or SC_, (WX - 0.26, -0.12, 0), math.radians(86), 0.85)
+    pts = [o.matrix_world @ Vector(c) for o in out for c in o.bound_box]; zmin = min(q.z for q in pts)
+    for o in out: o.matrix_world = Matrix.Translation(Vector((at[0], at[1], -zmin + 0.0005))) @ o.matrix_world
+    bpy.context.view_layer.update(); return out
+SC_ = ph_model('vintage_suitcase')
+CASE1 = [m for m in SC_ if 'suitcase_01' in m.name]; CASE2 = [m for m in SC_ if 'suitcase_02' in m.name]
+put(CASE1, (WX - 0.55, -0.1), math.radians(86), 0.75)                            # one standing upright, facing the room
+put(CASE2, (WX - 0.25, -0.3), math.radians(64), 0.75, rx=math.radians(-90))     # the other laid flat in front of it, over the case folder
 # open notebook with the travel code (same hand as shot 10)
 FX_, FY_, FR_ = WX + 0.42, 0.06, math.radians(-12); Rf = Matrix.Rotation(FR_, 3, 'Z')
 for sx in (-1, 1):
