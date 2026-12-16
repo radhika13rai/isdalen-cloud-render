@@ -17,7 +17,7 @@ HDRI.update({'s54': 'abandoned_workshop', 's55a': 'abandoned_workshop', 's56a': 
 WORLD.update({'s54': (0.03, 0.3, 0xc8d8ff, 0), 's55a': (0.03, 0.3, 0xc8d8ff, 0), 's56a': (0.03, 0.3, 0xc8d8ff, 0),
               's55b': (0.8, 0.45, 0xe0e8ff, 0), 's55c': (0.45, 0.45, 0xe0e8ff, 40), 's59b': (0.6, 0.45, 0xe0e8ff, 200),
               's56b': (0.02, 0.2, 0xd0e0ff, 0), 's57a': (0.02, 0.2, 0xd0e0ff, 0), 's58a': (0.0, 0.0, 0xffffff, 0),
-              's58c': (0.7, 0.35, 0xd8e0f0, 0), 's59a': (0.003, 0.2, 0xd0e0ff, 0)})
+              's58c': (0.7, 0.35, 0xd8e0f0, 110), 's59a': (0.003, 0.2, 0xd0e0ff, 0)})
 
 def emis(name, rgb, strength):
     m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
@@ -201,7 +201,7 @@ if need('s56b', 's57a'):
     lamp('lab_rim', (X - 0.5, 0.5, DZ + 0.35), (X, -0.1, DZ), 9, 0.3, (0.55, 0.75, 1.0))
     fl.data.materials[0] = flat('labfloor', lin(0x3a3f45), 0.4)
     cams['s56b'] = camera('s56b', (X + 0.22, -0.55, DZ + 0.17), (X - 0.03, 0.2, DZ + 0.17), 28, TC, 4.0)
-    cams['s57a'] = camera('s57a', (X + 0.05, -0.26, DZ + 0.075), (TC.x - 0.01, TC.y + 0.05, TC.z + 0.01), 85, TC, 11)
+    cams['s57a'] = camera('s57a', (X + 0.05, -0.26, DZ + 0.075), (TC.x - 0.004, TC.y + 0.025, TC.z + 0.002), 85, TC, 11)
 
 # =================== 58a: her lower jaw — gold crowns and bridge catching the light (as the Kripos photo) ===================
 if need('s58a'):
