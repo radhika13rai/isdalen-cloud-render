@@ -271,7 +271,7 @@ def put(ms, at, rotz, size):
         o = m.copy(); sc.collection.objects.link(o); o.matrix_world = M @ m.matrix_world; o.hide_render = False; o.hide_viewport = False
     bpy.context.view_layer.update()
 SC_ = ph_model('vintage_suitcase'); vks = sorted({re.search(r'suitcase_(\d+)', m.name).group(1) for m in SC_ if re.search(r'suitcase_(\d+)', m.name)})
-put([m for m in SC_ if re.search(r'suitcase_' + vks[0] + r'\b', m.name)] or SC_, (WX - 0.3, -0.02, 0), math.radians(18), 0.6)
+put([m for m in SC_ if re.search(r'suitcase_' + vks[0] + r'\b', m.name)] or SC_, (WX - 0.22, -0.47, 0), math.radians(55), 0.6)
 # open notebook with the travel code (same hand as shot 10)
 FX_, FY_, FR_ = WX + 0.42, 0.06, math.radians(-12); Rf = Matrix.Rotation(FR_, 3, 'Z')
 for sx in (-1, 1):
