@@ -722,6 +722,21 @@ c21 = (blk.location.x - 2.6, blk.location.y - 3.6, H(blk.location.x - 2.6, blk.l
 cams['s21a'] = camera('s21a', c21, (blk.location.x, blk.location.y, blk.location.z + 0.5), 28, (blk.location.x, blk.location.y, blk.location.z + 0.5), 5.6)
 # 21b wide: the valley in fog, high and pulled back
 cams['s21b'] = camera('s21b', (SITE[0] + 6, SITE[1] - 10, sz + 3.2), (SITE[0] - 1, SITE[1] + 4, sz + 1.0), 24, (SITE[0], SITE[1], sz), 11)
+# ---- Section F (2026-12-16) ----
+# 53: two unreadable silhouettes standing up the slope in the fog, at the top of her footprints (only in s53)
+SIL = mat('silhouette', (0.008, 0.008, 0.01), 0.95); S53 = []
+for nm_, d_, sd_ in (('cop_a', 9.0, -0.45), ('father', 9.5, 0.55)):
+    px_ = FP0[0] + UPH.x * d_ + UPH.y * sd_; py_ = FP0[1] + UPH.y * d_ - UPH.x * sd_
+    a_, _ = import_cast(nm_, (px_, py_), (FP0[0], FP0[1]), False); arms_down(a_, 'l', 0.1, 0.13, 0.3); arms_down(a_, 'r', 0.1, 0.13, 0.3)
+    kids_ = [o for o in bpy.data.objects if o.parent == a_]
+    for o in kids_:
+        if o.type == 'MESH': o.data.materials.clear(); o.data.materials.append(SIL)
+    S53 += [a_] + kids_
+c53_ = (FP0[0] - UPH.x * 0.6, FP0[1] - UPH.y * 0.6); t53_ = (FP0[0] + UPH.x * 9.25, FP0[1] + UPH.y * 9.25)
+cams['s53'] = camera('s53', (c53_[0], c53_[1], GZ(*c53_) + 0.45), (t53_[0], t53_[1], GZ(*t53_) + 1.0), 50, (t53_[0], t53_[1], GZ(*t53_) + 1.0), 4.0)
+# 61b: the empty boulder in fog, camera pulls back (still: start of the move)
+c61_ = (blk.location.x + 1.6, blk.location.y - 4.6)
+cams['s61b'] = camera('s61b', (c61_[0], c61_[1], H(*c61_) + 1.3), (blk.location.x, blk.location.y, blk.location.z + 0.6), 32, (blk.location.x, blk.location.y, blk.location.z + 0.6), 5.6)
 # pose check cameras (not part of the film): side and front of the kneeling detective
 sdx = Vector((-fw.y, fw.x, 0))
 cams['chk_det_side'] = camera('chk_det_side', (DET[0] + sdx.x * 3.6, DET[1] + sdx.y * 3.6, GZ(*DET) + 0.8), (DET[0], DET[1], GZ(*DET) + 0.6), 35, (DET[0], DET[1], GZ(*DET) + 0.5), 8)
@@ -733,7 +748,7 @@ for nm_, a_ in (('chk_copa', copa), ('chk_copb', copb)):
 PEOPLE = [o for o in bpy.data.objects if o.parent in (det, copa, copb)] + [det, copa, copb]
 MARKOBJ = [o for o in bpy.data.objects if o.name.startswith(('mk', 'nt'))] + [o for o in bpy.data.objects if o.parent in mks]
 VIS = {'chk_copa': (True, False), 'chk_copb': (True, False), 'chk_det_side': (True, False), 'chk_det_front': (True, False), 's13a': (True, True), 's13b': (True, True), 's14a': (True, True), 's14b': (True, True),
-       's16a': (False, False), 's16b': (False, False), 's17': (False, False), 's18': (False, True), 's21a': (False, False), 's21b': (False, False)}
+       's16a': (False, False), 's16b': (False, False), 's17': (False, False), 's18': (False, True), 's21a': (False, False), 's21b': (False, False), 's53': (False, False), 's61b': (False, False)}
 
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
 cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8
@@ -762,6 +777,7 @@ def prep_shot(k):
     for o in PEOPLE: o.hide_render = not ppl
     for o in MARKOBJ: o.hide_render = not mkv
     for o in CLR13: o.hide_render = (k == 's13b')
+    for o in S53: o.hide_render = (k != 's53')
 for k in ([] if os.environ.get('ANIM') else ONLY):
     prep_shot(k)
     sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
@@ -795,6 +811,8 @@ if os.environ.get('ANIM'):
         's20c': (2.2, dict(push=0.13, tilt=-6)),
         's21a': (3.2, dict(fwd=1.0)),                                 # ground-level dolly toward the boulder
         's21b': (3.0, dict(fwd=-8.0, dz=5.0)),                        # big crane back and up: the release
+        's53':  (4.39, dict(push=0.5)),                               # F: slow push on the two silhouettes in the fog
+        's61b': (6.6, dict(fwd=-3.0, dz=1.0)),                        # F: pull back from the empty boulder
     }
     def ease(s, dur, T=0.4):
         d = (lambda x: x * x / (2 * T) if x < T else x - T / 2)

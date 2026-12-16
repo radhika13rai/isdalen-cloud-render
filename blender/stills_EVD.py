@@ -243,6 +243,7 @@ gm = bpy.data.materials.new('mag_glass'); gm.use_nodes = True; gb = gm.node_tree
 bpy.ops.mesh.primitive_cylinder_add(radius=0.006, depth=0.1, location=(WX + 0.42, -0.02, 0.006)); hd_ = bpy.context.object; hd_.rotation_euler = (0, math.radians(90), math.radians(20)); hd_.data.materials.append(WD)
 bpy.ops.mesh.primitive_cylinder_add(radius=0.0035, depth=0.17, vertices=6, location=(WX - 0.08, -0.36, 0.0035)); pc_ = bpy.context.object; pc_.rotation_euler = (0, math.radians(90), math.radians(-12)); pc_.data.materials.append(flat('pencil', lin(0xc8a020), 0.5))
 cams['s09'] = camera('s09', (WX + 0.58, -0.95, 0.45), (WX + 0.06, -0.12, 0.12), 42, (WX + 0.05, -0.1, 0.18), 5.6)
+cams['s61a'] = camera('s61a', (WX - 0.75, -0.7, 0.28), (WX + 0.05, -0.05, 0.14), 35, (WX, -0.05, 0.15), 5.6)   # Section F
 lamp('k9', (WX - 0.5, -0.45, 0.7), (WX, 0, 0.15), 70, 0.35, (1.0, 0.86, 0.68)); lamp('r9', (WX + 0.2, 0.6, 0.5), (WX, 0, 0.2), 30, 0.3, (0.7, 0.8, 1.0))
 
 # ---- 10: the coded diary: letter/number travel code, shallow focus ----

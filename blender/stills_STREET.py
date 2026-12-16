@@ -378,11 +378,15 @@ def shot(k):
         # she walks along the shop front just out of frame; the glass catches her profile
         wa.location = (1.2, 5.7, 0); wa.rotation_euler = (0, 0, math.pi)   # behind the camera: only her reflection shows; bpy.context.view_layer.update()
         cams['s12'] = camera('s12', (1.75, 2.0, 1.45), (2.88, 3.3, 1.4), 70, (2.88, 3.3, 1.45), 2.8)
+    if k == 's58b':  # Section F: under the lamp, turned three-quarters toward us, face half in shadow
+        wa.location = S11B_AT; wa.rotation_euler = (0, 0, math.radians(-60)); bpy.context.view_layer.update()
+        h_ = wa.matrix_world @ wa.pose.bones['head'].head
+        cams['s58b'] = camera('s58b', (h_.x - 1.9, h_.y - 0.75, h_.z - 0.02), (h_.x, h_.y, h_.z + 0.02), 85, (h_.x, h_.y, h_.z + 0.05), 2.0)
     return cams[k]
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['s11a', 's11b', 's12']
 def SHOT_PREP(k):
     # 11b: sky fill down so the lamp behind her leaves her face in shadow with a rim of light (motion plan)
-    wn.nodes['Background'].inputs['Strength'].default_value = 0.12 if k == 's11b' else 1.0
+    wn.nodes['Background'].inputs['Strength'].default_value = 0.12 if k in ('s11b', 's58b') else 1.0
     if k == 's11a': wa.location = (0.6, 4.2, 0); wa.rotation_euler = (0, 0, math.atan2(0.3, -7.8)); bpy.context.view_layer.update()
     if k == 's11b': wa.location = S11B_AT; wa.rotation_euler = (0, 0, 0); bpy.context.view_layer.update()
     shot(k)

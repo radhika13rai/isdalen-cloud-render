@@ -214,6 +214,8 @@ sp.rotation_euler = (0, 0, math.radians(35)); sp.data.materials.append(flat('ste
 text('THE ISDAL WOMAN', (TX, 0.95, 0.3), 0.11, bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/ofl/oswald/Oswald%5Bwght%5D.ttf', f'{CACHE}/fonts/Oswald.ttf')), flat('title', (0.85, 0.85, 0.85), 0.5), 0, align='CENTER').rotation_euler = (math.radians(80), 0, 0)
 lamp('kT', (TX - 1.2, -1.0, 1.6), (TX, 0, 0), 160, 1.2, (0.8, 0.88, 1.0)); lamp('rT', (TX + 1.0, 1.4, 0.8), (TX, 0, 0), 90, 0.8, (1.0, 0.85, 0.7))
 cams['title'] = camera('title', (TX + 0.05, -1.75, 0.62), (TX, 0.3, 0.12), 40, (TX, 0.0, 0.05), 5.6)
+cams['s60'] = camera('s60', (TX + 0.95, -0.95, 0.26), (TX - 0.08, 0.08, 0.03), 45, (TX + 0.2, -0.05, 0.01), 4.0)   # Section F
+TITLE_TXT = [o for o in sc.objects if o.type == 'FONT' and o.data.body == 'THE ISDAL WOMAN']
 for o in sc.objects:
     if o.type == 'LIGHT': o.visible_glossy = False
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
@@ -238,6 +240,7 @@ sc.view_settings.exposure = 0.0
 if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else list(cams)
 for k in ([] if os.environ.get('ANIM') else ONLY):
+    for o in TITLE_TXT: o.hide_render = (k == 's60')
     sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
 
 # camera plan A (/root/isdal-v2/CAMERA_PLAN_A.md, approved 2026-12-09)
