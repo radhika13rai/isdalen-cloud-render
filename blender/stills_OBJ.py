@@ -214,7 +214,7 @@ sp.rotation_euler = (0, 0, math.radians(35)); sp.data.materials.append(flat('ste
 text('THE ISDAL WOMAN', (TX, 0.95, 0.3), 0.11, bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/ofl/oswald/Oswald%5Bwght%5D.ttf', f'{CACHE}/fonts/Oswald.ttf')), flat('title', (0.85, 0.85, 0.85), 0.5), 0, align='CENTER').rotation_euler = (math.radians(80), 0, 0)
 lamp('kT', (TX - 1.2, -1.0, 1.6), (TX, 0, 0), 160, 1.2, (0.8, 0.88, 1.0)); lamp('rT', (TX + 1.0, 1.4, 0.8), (TX, 0, 0), 90, 0.8, (1.0, 0.85, 0.7))
 cams['title'] = camera('title', (TX + 0.05, -1.75, 0.62), (TX, 0.3, 0.12), 40, (TX, 0.0, 0.05), 5.6)
-cams['s60'] = camera('s60', (TX + 0.95, -0.95, 0.26), (TX - 0.08, 0.08, 0.03), 45, (TX + 0.2, -0.05, 0.01), 4.0)   # Section F
+cams['s60'] = camera('s60', (TX - 0.35, -1.45, 0.34), (TX + 0.05, 0.05, 0.04), 35, (TX + 0.05, -0.05, 0.02), 5.6)   # Section F
 TITLE_TXT = [o for o in sc.objects if o.type == 'FONT' and o.data.body == 'THE ISDAL WOMAN']
 for o in sc.objects:
     if o.type == 'LIGHT': o.visible_glossy = False
