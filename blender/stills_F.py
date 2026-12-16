@@ -298,17 +298,45 @@ exec(compile(_tail, 'stills_E_tail', 'exec'))
 NO_BREATH = ('s55b',)
 CALM = True; HANDLE = 5
 MOVES = {
-    's54':  (3.4500, dict(push=0.35)),            # creep down the aisle to the ISDAL 1970 box
-    's55a': (4.3100, dict(push=0.15)),            # over the SECRET folders (drawer slides shut in the motion pass)
-    's55b': (5.3600, dict(right0=-0.3, right=0.6)),   # long wide, slow slide past the funeral
-    's55c': (5.0300, dict(push=0.2)),             # candle and crucifix, snow falling
-    's56a': (6.7300, dict(orbit=12)),             # slow arc round the box on the desk
-    's56b': (4.3600, dict(push=0.2)),             # the lab, push to the tooth
-    's57a': (5.5700, dict(right0=-0.02, right=0.04, ffollow=True)),   # macro slide on the tooth, passports soft behind
-    's58a': (3.8300, dict(right0=-0.015, right=0.03, ffollow=True)),  # macro slide along the gold bridge
-    's58c': (7.1700, dict(push=0.5)),             # follow the girl down the snowy street
-    's59a': (5.8500, dict(push=0.25)),            # slow push on the screen
-    's59b': (3.7700, dict(right0=-0.4, right=0.8)),   # low drift across the snow to the stone
+    's54':  (103 / 30, dict(push=0.35)),            # creep down the aisle to the ISDAL 1970 box
+    's55a': (129 / 30, dict(push=0.15)),            # over the SECRET folders (drawer slides shut in the motion pass)
+    's55b': (161 / 30, dict(right0=-0.3, right=0.6)),   # long wide, slow slide past the funeral
+    's55c': (151 / 30, dict(push=0.2)),             # candle and crucifix, snow falling
+    's56a': (202 / 30, dict(orbit=12)),             # slow arc round the box on the desk
+    's56b': (131 / 30, dict(push=0.2)),             # the lab, push to the tooth
+    's57a': (167 / 30, dict(right0=-0.02, right=0.04, ffollow=True)),   # macro slide on the tooth, passports soft behind
+    's58a': (115 / 30, dict(right0=-0.015, right=0.03, ffollow=True)),  # macro slide along the gold bridge
+    's58c': (215 / 30, dict(push=0.5)),             # follow the girl down the snowy street
+    's59a': (176 / 30, dict(push=0.25)),            # slow push on the screen
+    's59b': (113 / 30, dict(right0=-0.4, right=0.8)),   # low drift across the snow to the stone
 }
+# motion-pass life: the drawer in 55a slides slowly shut (folders ride inside it); snow keeps falling (a stacked copy refills the top)
+SNOW_OF = {'s55b': 'snow55b', 's55c': 'snow55c', 's59b': 'snow59b', 's58c': 'snow58c'}
+_LIFE = {}
+def f_setup(k):
+    if k == 's55a' and 'dout' in globals():
+        bpy.context.view_layer.update(); x0, y0, z0 = dlo.x - 0.01, dlo.y - 0.01, dlo.z - 0.01; x1, y1 = dhi.x + 0.01, dhi.y + 0.01
+        ride = list(dout)
+        for o in bpy.data.objects:
+            if o in ride or o.type not in ('MESH', 'CURVE', 'FONT') or o.parent: continue
+            c = o.matrix_world.to_translation()
+            if x0 < c.x < x1 and y0 < c.y < y1 and z0 < c.z < dhi.z + 0.08: ride.append(o)
+        _LIFE['drawer'] = [(o, o.location.copy()) for o in ride if not o.parent]; log('drawer rides', len(_LIFE['drawer']))
+    em = bpy.data.objects.get(SNOW_OF.get(k, ''))
+    if em:
+        hz = max(v.co.z for v in em.data.vertices)
+        if not bpy.data.objects.get(em.name + '_top'):
+            top = em.copy(); top.name = em.name + '_top'; sc.collection.objects.link(top)
+            fl = [c for c in em.children][0].copy(); sc.collection.objects.link(fl); fl.parent = top; fl.location = (0, 0, 0)
+        top = bpy.data.objects[em.name + '_top']
+        _LIFE['snow'] = [(em, em.location.copy()), (top, em.location.copy() + Vector((0, 0, hz)))]
+def f_hook(k, t):
+    if k == 's55a' and 'drawer' in _LIFE:
+        u = min(max((t + 0.2) / (129 / 30 + 0.4), 0), 1); d = 0.16 * u * u * (3 - 2 * u)       # 16 cm, gentle start and stop
+        for o, l0 in _LIFE['drawer']: o.location = l0 + Vector((0, d, 0))
+    if k in SNOW_OF and 'snow' in _LIFE:
+        for o, l0 in _LIFE['snow']: o.location = l0 + Vector((0.08 * t, 0.03 * t, -0.5 * t))
+ANIM_SETUP = globals().get('ANIM_SETUP', []) + [f_setup]
+ANIM_HOOKS = globals().get('ANIM_HOOKS', []) + [f_hook]
 if os.environ.get('ANIM'):
     exec(open(os.path.join(_here, 'anim_moves.py')).read())

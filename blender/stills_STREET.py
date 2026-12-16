@@ -395,12 +395,14 @@ for k in ([] if os.environ.get('ANIM') else ONLY):
     sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
 # camera plan A (/root/isdal-v2/CAMERA_PLAN_A.md, approved 2026-12-09)
 MOVES = {
+    's58b': (43 / 30, dict(push=0.06)),                 # Section F: she has turned to us under the lamp
     's11a': (4.2, dict(fwd=1.2)),                                   # follow behind her down the street
     's11b': (3.5, dict(orbit0=35, orbit=-35)),                      # arc from behind round to her profile (face in shadow)
     's12':  (7.2, dict(push=0.35)),                                 # slow push on the shop window
 }
 
 
+if any(k_ in ('s58b', 's60', 's61a') for k_ in ONLY): CALM = True; HANDLE = 5     # Section F: calm moves + dissolve handles
 if os.environ.get('ANIM') and not os.environ.get('NOPASS2'):
     ANIM_HOOKS = []; ANIM_SETUP = []
     exec(open(os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1])), 'pass2_A.py')).read())

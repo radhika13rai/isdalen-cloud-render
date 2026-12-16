@@ -811,8 +811,8 @@ if os.environ.get('ANIM'):
         's20c': (2.2, dict(push=0.13, tilt=-6)),
         's21a': (3.2, dict(fwd=1.0)),                                 # ground-level dolly toward the boulder
         's21b': (3.0, dict(fwd=-8.0, dz=5.0)),                        # big crane back and up: the release
-        's53':  (4.39, dict(push=0.5)),                               # F: slow push on the two silhouettes in the fog
-        's61b': (6.6, dict(fwd=-3.0, dz=1.0)),                        # F: pull back from the empty boulder
+        's53':  (132 / 30, dict(push=0.35)),                              # F: slow push on the two silhouettes in the fog
+        's61b': (198 / 30, dict(fwd=-1.2, dz=0.5)),                       # F: pull back from the empty boulder
     }
     def ease(s, dur, T=0.4):
         d = (lambda x: x * x / (2 * T) if x < T else x - T / 2)
@@ -825,7 +825,7 @@ if os.environ.get('ANIM'):
     RINGS_A = globals().get('RINGS15', [])
     for k in ONLY:
         if k not in MOVES: log('no move for', k); continue
-        dur, mv = MOVES[k]; nf = int(round(dur * FPS))
+        dur, mv = MOVES[k]; HF = 5 if k in ('s53', 's61b') else 0; nf = int(round(dur * FPS)) + 2 * HF     # Section F: 5-frame handles
         fa, fb = 1, nf
         if os.environ.get('FRAMES'): fa, fb = [int(x) for x in os.environ['FRAMES'].split('-')]; fb = min(fb, nf)
         if 'prep_shot' in globals(): prep_shot(k)
@@ -836,7 +836,7 @@ if os.environ.get('ANIM'):
         if 'rack' in mv: F1 = Vector((SITE[0], SITE[1], GZ(*SITE) + 0.1)) if mv['rack'][1] == 'SITE' else Vector(mv['rack'][1])
         os.makedirs(f'{OUT}/{k}', exist_ok=True)
         for f in range(fa, fb + 1):
-            t = (f - 1) / FPS; u = ease(t, dur)
+            t = (f - 1 - HF) / FPS; u = t / dur if HF else ease(t, dur)          # Section F: constant speed
             sl = mv.get('right0', 0) + mv.get('right', 0) * u          # lateral slide (start offset + travel)
             loc = L0 + fwd * (mv.get('fwd', 0) * u + mv.get('push', 0) * u) + rgt * sl + upv * mv.get('up', 0) * u + Vector((0, 0, mv.get('dz', 0) * u))
             look = K0 + upv * mv.get('up', 0) * u + rgt * sl + fwd * mv.get('fwd', 0) * u   # 'push' moves only the camera
