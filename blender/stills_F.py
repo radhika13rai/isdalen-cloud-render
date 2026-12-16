@@ -130,7 +130,7 @@ if need('s55b', 's55c', 's59b'):
         for c_ in range(7):
             v = GV[rnd.randrange(len(GV))]
             place([v], (X - 9 + c_ * 3.0 + rnd.uniform(-0.4, 0.4), 6 + r_ * 4.0 + rnd.uniform(-0.3, 0.3), -0.04), math.radians(rnd.uniform(-6, 6)), size=1.0 + rnd.uniform(-0.15, 0.3), axis=2)
-    CF = glb('coffin_plain.glb'); ZINC = noisy('zinc', (0.42, 0.44, 0.46), (0.2, 0.21, 0.22), 0.5, 4, 0.5)
+    CF = glb('coffin_plain.glb'); ZINC = noisy('zinc', (0.24, 0.25, 0.27), (0.1, 0.1, 0.11), 0.42, 4, 0.55)
     ZINC.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0.85
     for o in CF:
         for i, m in enumerate(o.data.materials):
@@ -145,8 +145,9 @@ if need('s55b', 's55c', 's59b'):
     box('earth', (X, 2.1, 0.12), (2.4, 0.6, 0.24), noisy('earth', lin(0x3a2c22), lin(0x15100c), 0.95, 8, 0.6))
     # the funeral: a priest in black and a few mourners (distant, blue skin) in a half circle
     pr, _ = import_cast('detective', (X - 1.6, -0.2), (X, 0, 0), False); dark_figure(pr); arms_down(pr, 'l', 0.15, 0.1, 0.4); arms_down(pr, 'r', 0.15, 0.1, 0.4)
+    FIG55_ = [pr] + objs_of(pr)
     for nm, p in (('cop_a', (X + 1.7, -0.9)), ('cop_b', (X + 2.3, 0.4)), ('father', (X + 0.6, -1.5))):
-        a_, _ = import_cast(nm, p, (X, 0, 0), True); arms_down(a_, 'l'); arms_down(a_, 'r')
+        a_, _ = import_cast(nm, p, (X, 0, 0), True); arms_down(a_, 'l'); arms_down(a_, 'r'); FIG55_ += [a_] + objs_of(a_)
     lamp('cem_sky', (X - 6, -10, 12), (X, 0, 0), 200, 8, (0.85, 0.9, 1.0))
     snowfall('snow55b', (X + 2, -2, 0), (24, 18, 8), 9000, 0.012, 1)
     cams['s55b'] = camera('s55b', (X + 7.5, -11.0, 2.3), (X + 0.3, 0.6, 0.6), 50, (X, 0, 0.8), 5.6)
@@ -199,8 +200,8 @@ if need('s56b', 's57a'):
     lamp('lab_top', (X + 0.1, -0.25, DZ + 0.9), (X, -0.1, DZ), 14, 0.35, (0.85, 0.92, 1.0), 'SPOT').data.spot_size = math.radians(45)
     lamp('lab_rim', (X - 0.5, 0.5, DZ + 0.35), (X, -0.1, DZ), 9, 0.3, (0.55, 0.75, 1.0))
     fl.data.materials[0] = flat('labfloor', lin(0x3a3f45), 0.4)
-    cams['s56b'] = camera('s56b', (X + 0.3, -0.62, DZ + 0.2), (X - 0.02, 0.25, DZ + 0.16), 40, TC, 2.8)
-    cams['s57a'] = camera('s57a', (X + 0.06, -0.24, DZ + 0.05), (TC.x - 0.004, TC.y, TC.z + 0.006), 100, TC, 3.2)
+    cams['s56b'] = camera('s56b', (X + 0.22, -0.55, DZ + 0.17), (X - 0.03, 0.2, DZ + 0.17), 28, TC, 4.0)
+    cams['s57a'] = camera('s57a', (X + 0.05, -0.26, DZ + 0.04), (TC.x - 0.01, TC.y + 0.05, TC.z + 0.01), 85, TC, 11)
 
 # =================== 58a: her lower jaw — gold crowns and bridge catching the light (as the Kripos photo) ===================
 if need('s58a'):
@@ -248,6 +249,8 @@ if need('s58c'):
     lamp('st_sun', (X + 4, -3, 6), (X, 3.2, 0.6), 80, 3, (0.85, 0.9, 1.0))
     snowfall('snow58c', (X, 3, 0), (8, 10, 5), 6000, 0.006, 4)
     cams['s58c'] = camera('s58c', (X + 0.25, -0.6, 0.95), (X, 3.2, 0.72), 35, (X, 3.2, 0.7), 2.0)
+    for v_, rot_ in (('s58cA', 110), ('s58cB', 250)):
+        HDRI[v_] = HDRI['s58c']; WORLD[v_] = WORLD['s58c'][:3] + (rot_,); cams[v_] = cams['s58c']
 
 # =================== 59a: a DNA profile on a computer screen in a dark room ===================
 if need('s59a'):
@@ -283,7 +286,13 @@ if need('s59a'):
     lamp('dna_rim', (X - 0.8, 0.9, DZ + 0.8), sc_c, 4, 0.5, (0.4, 0.55, 1.0))
     cams['s59a'] = camera('s59a', (X + 0.28, -0.72, DZ + 0.36), sc_c, 50, sc_c, 2.8)
 
-exec(compile(_src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')], 'stills_E_tail', 'exec'))
+def F_PREP(k):
+    for o in FIG55: o.hide_render = (k == 's55c')       # the funeral figures stay out of the candle close-up
+FIG55 = globals().get('FIG55_', [])
+_tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
+_tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_PREP(k)")
+assert 'F_PREP(k)' in _tail
+exec(compile(_tail, 'stills_E_tail', 'exec'))
 
 # camera plan F (calm, constant speed; 5-frame handles for the 10-frame dissolves)
 NO_BREATH = ('s55b',)
