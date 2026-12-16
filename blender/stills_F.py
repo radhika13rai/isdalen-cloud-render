@@ -78,13 +78,13 @@ if need('s54', 's56a', 's55a'):
         p.rotation_euler = (math.radians(90), 0, face_rot); p.data.materials.append(PAPER)
         R = p.rotation_euler.to_matrix(); nrm = R @ Vector((0, 0, 1))
         t1 = text(txt_big, Vector((x, y, z)) + R @ Vector((-0.088, 0.005, 0)) + nrm * 0.0008, 0.042, FONT_T, INK, face_rot, math.radians(90))
-        t2 = text(txt_small, Vector((x, y, z)) + R @ Vector((-0.088, -0.04, 0)) + nrm * 0.0008, 0.018, FONT_T, INK, face_rot, math.radians(90))
+        t2 = text(txt_small, Vector((x, y, z)) + R @ Vector((-0.088, -0.04, 0)) + nrm * 0.0008, 0.0135, FONT_T, INK, face_rot, math.radians(90))
         return p
     label(HX, HYc, HZc, math.radians(90), 'ISDAL 1970', 'BERGEN POLITIKAMMER  ·  SAK 2/70')
     # cold practical lights over the aisle + thin dust in the air
     for i in range(3):
-        lamp(f'aisle{i}', (0, -0.2 + i * 2.4, 2.75), (0, -0.2 + i * 2.4, 0), 70, 0.5, (0.82, 0.9, 1.0))
-    lamp('arch_key', (0.3, 1.3, 2.3), (HX, HYc, HZc), 25, 0.3, (0.95, 0.92, 0.85), 'SPOT').data.spot_size = math.radians(35)
+        lamp(f'aisle{i}', (0, -0.2 + i * 2.4, 2.75), (0, -0.2 + i * 2.4, 0), 22, 0.5, (0.82, 0.9, 1.0))
+    lamp('arch_key', (0.3, 1.3, 2.3), (HX, HYc, HZc), 14, 0.3, (0.95, 0.92, 0.85), 'SPOT').data.spot_size = math.radians(35)
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 2.4, 1.5)); du = bpy.context.object; du.scale = (3.2, 8.5, 3.0); du.name = 'dust'
     vm = bpy.data.materials.new('dust'); vm.use_nodes = True; vn = vm.node_tree; vn.nodes.remove(vn.nodes['Principled BSDF'])
     vs = vn.nodes.new('ShaderNodeVolumePrincipled'); vs.inputs['Density'].default_value = 0.035; vs.inputs['Color'].default_value = (0.8, 0.85, 0.95, 1)
@@ -144,9 +144,9 @@ if need('s55b', 's55c', 's59b'):
     box('grave_pit', (X, 1.15, 0.002), (2.2, 0.95, 0.004), flat('pit', lin(0x0c0907), 1.0))
     box('earth', (X, 2.1, 0.12), (2.4, 0.6, 0.24), noisy('earth', lin(0x3a2c22), lin(0x15100c), 0.95, 8, 0.6))
     # the funeral: a priest in black and a few mourners (distant, blue skin) in a half circle
-    pr, _ = import_cast('detective', (X - 1.6, -0.2, 0), (X, 0, 0), False); dark_figure(pr); arms_down(pr, 'l', 0.15, 0.1, 0.4); arms_down(pr, 'r', 0.15, 0.1, 0.4)
+    pr, _ = import_cast('detective', (X - 1.6, -0.2), (X, 0, 0), False); dark_figure(pr); arms_down(pr, 'l', 0.15, 0.1, 0.4); arms_down(pr, 'r', 0.15, 0.1, 0.4)
     for nm, p in (('cop_a', (X + 1.7, -0.9)), ('cop_b', (X + 2.3, 0.4)), ('father', (X + 0.6, -1.5))):
-        a_, _ = import_cast(nm, (*p, 0), (X, 0, 0), True); arms_down(a_, 'l'); arms_down(a_, 'r')
+        a_, _ = import_cast(nm, p, (X, 0, 0), True); arms_down(a_, 'l'); arms_down(a_, 'r')
     lamp('cem_sky', (X - 6, -10, 12), (X, 0, 0), 200, 8, (0.85, 0.9, 1.0))
     snowfall('snow55b', (X + 2, -2, 0), (24, 18, 8), 9000, 0.012, 1)
     cams['s55b'] = camera('s55b', (X + 7.5, -11.0, 2.3), (X + 0.3, 0.6, 0.6), 50, (X, 0, 0.8), 5.6)
@@ -175,7 +175,7 @@ if need('s56b', 's57a'):
     place(ph_model('industrial_microscope', '2k'), (X - 0.5, 0.12, DZ), math.radians(25), scale=1.0)
     CS = ph_model('chemistry_set', '2k'); place([m for m in CS if 'beaker' in m.name or 'test_tube' in m.name], (X + 0.62, 0.22, DZ), math.radians(-10), scale=0.8)
     box('tray', (X, -0.1, DZ + 0.002), (0.3, 0.22, 0.004), flat('tray', (0.85, 0.87, 0.9), 0.35))
-    GL = flat('glass', (0.95, 0.97, 1.0), 0.02); GL.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value = 1.0
+    GL = flat('glass', (0.85, 0.92, 1.0), 0.06); GL.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value = 1.0
     bpy.ops.mesh.primitive_cylinder_add(radius=0.045, depth=0.012, location=(X, -0.1, DZ + 0.01)); dish = bpy.context.object; dish.data.materials.append(GL)
     bm = bmesh.new(); bm.from_mesh(dish.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z > 0.9], context='FACES'); bm.to_mesh(dish.data); bm.free()
     sm = dish.modifiers.new('sol', 'SOLIDIFY'); sm.thickness = 0.0012
@@ -194,18 +194,19 @@ if need('s56b', 's57a'):
     # her passports, stacked behind the dish
     cols = (0x5a1f24, 0x1f3a2c, 0x1d2840, 0x2a2622, 0x4a1c1c)
     for i, c_ in enumerate(cols):
-        p_ = box(f'pass{i}', (X - 0.02 + random.uniform(-0.012, 0.012), 0.16 + random.uniform(-0.01, 0.01), DZ + 0.003 + i * 0.0055), (0.088, 0.125, 0.005), noisy(f'pcov{i}', lin(c_), lin(0x0a0808), 0.7, 40, 0.3), math.radians(random.uniform(-9, 9)))
+        p_ = box(f'pass{i}', (X - 0.075 + random.uniform(-0.012, 0.012), 0.09 + random.uniform(-0.01, 0.01), DZ + 0.003 + i * 0.0055), (0.088, 0.125, 0.005), noisy(f'pcov{i}', lin(c_), lin(0x0a0808), 0.7, 40, 0.3), math.radians(random.uniform(-9, 9)))
     Rp = Matrix.Rotation(p_.rotation_euler.z, 3, 'Z'); text('PASS', p_.location + Rp @ Vector((-0.028, 0.025, 0)) + Vector((0, 0, 0.0029)), 0.016, FONT_S, metal('gold_emb', lin(0xc9a050), 0.3), p_.rotation_euler.z)
-    lamp('lab_top', (X, -0.1, DZ + 1.3), (X, -0.1, DZ), 90, 0.8, (0.85, 0.92, 1.0))
-    lamp('lab_rim', (X - 0.6, 0.6, DZ + 0.5), (X, -0.1, DZ), 25, 0.4, (0.6, 0.8, 1.0))
-    cams['s56b'] = camera('s56b', (X + 0.42, -0.82, DZ + 0.42), (X, -0.06, DZ + 0.06), 50, TC, 2.8)
-    cams['s57a'] = camera('s57a', (X + 0.07, -0.27, DZ + 0.07), (TC.x, TC.y, TC.z + 0.002), 100, TC, 3.2)
+    lamp('lab_top', (X + 0.1, -0.25, DZ + 0.9), (X, -0.1, DZ), 14, 0.35, (0.85, 0.92, 1.0), 'SPOT').data.spot_size = math.radians(45)
+    lamp('lab_rim', (X - 0.5, 0.5, DZ + 0.35), (X, -0.1, DZ), 9, 0.3, (0.55, 0.75, 1.0))
+    fl.data.materials[0] = flat('labfloor', lin(0x3a3f45), 0.4)
+    cams['s56b'] = camera('s56b', (X + 0.3, -0.62, DZ + 0.2), (X - 0.02, 0.25, DZ + 0.16), 40, TC, 2.8)
+    cams['s57a'] = camera('s57a', (X + 0.06, -0.24, DZ + 0.05), (TC.x - 0.004, TC.y, TC.z + 0.006), 100, TC, 3.2)
 
 # =================== 58a: her lower jaw — gold crowns and bridge catching the light (as the Kripos photo) ===================
 if need('s58a'):
     X = 230.0
     JW = glb('jaw_mandible.glb')
-    BONE = noisy('bone', lin(0xd2b98a), lin(0x8a6a3e), 0.6, 45, 0.45); EN = noisy('enamel_j', lin(0xeee4cc), lin(0xc4ab7c), 0.32, 80, 0.25)
+    BONE = noisy('bone', lin(0xc2a26a), lin(0x7a5a30), 0.65, 45, 0.5); EN = noisy('enamel_j', lin(0xeee4cc), lin(0xc4ab7c), 0.32, 80, 0.25)
     GOLD = metal('gold', lin(0xf0c060), 0.2); STEEL = metal('steel_crown', (0.42, 0.42, 0.44), 0.28)
     # tooth centres (scan mm, measured from a top-down height map), crown tops, and what the photo shows on each
     TEETH = {'LM2': (-22.5, -43.8, -38.6, 'g'), 'LM1': (-19.0, -54.6, -40.4, 'g'), 'LPM2': (-16.2, -65.1, -41.4, 'g'), 'LPM1': (-13.6, -71.8, -41.2, 's'),
@@ -243,7 +244,7 @@ if need('s58a'):
 if need('s58c'):
     X = 300.0
     catcher_at(X, 0, 40, 40)
-    g_, _ = import_cast('girl1', (X, 3.2, 0), (X + 0.1, 12, 0), True); arms_down(g_, 'l', 0.05, 0.1, 0.2); arms_down(g_, 'r', 0.05, 0.1, 0.2)
+    g_, _ = import_cast('girl1', (X, 3.2), (X + 0.1, 12, 0), True); arms_down(g_, 'l', 0.05, 0.1, 0.2); arms_down(g_, 'r', 0.05, 0.1, 0.2)
     lamp('st_sun', (X + 4, -3, 6), (X, 3.2, 0.6), 80, 3, (0.85, 0.9, 1.0))
     snowfall('snow58c', (X, 3, 0), (8, 10, 5), 6000, 0.006, 4)
     cams['s58c'] = camera('s58c', (X + 0.25, -0.6, 0.95), (X, 3.2, 0.72), 35, (X, 3.2, 0.7), 2.0)
