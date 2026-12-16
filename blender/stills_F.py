@@ -130,7 +130,7 @@ if need('s55b', 's55c', 's59b'):
         for c_ in range(7):
             v = GV[rnd.randrange(len(GV))]
             place([v], (X - 9 + c_ * 3.0 + rnd.uniform(-0.4, 0.4), 6 + r_ * 4.0 + rnd.uniform(-0.3, 0.3), -0.04), math.radians(rnd.uniform(-6, 6)), size=1.0 + rnd.uniform(-0.15, 0.3), axis=2)
-    CF = glb('coffin_plain.glb'); ZINC = noisy('zinc', (0.24, 0.25, 0.27), (0.1, 0.1, 0.11), 0.42, 4, 0.55)
+    CF = glb('coffin_plain.glb'); ZINC = noisy('zinc', (0.16, 0.17, 0.18), (0.07, 0.07, 0.08), 0.62, 4, 0.55)
     ZINC.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0.85
     for o in CF:
         for i, m in enumerate(o.data.materials):
@@ -155,13 +155,13 @@ if need('s55b', 's55c', 's59b'):
     if need('s55c'):
         CH = ph_model('brass_candleholders', '2k')
         hy = (clo.y + chi.y) / 2
-        place([m for m in CH if m.name.endswith('_02')], (clo.x - 0.25, hy - 0.35, 0.0), 0, scale=1.0)
+        place([m for m in CH if m.name.endswith('_03')], (clo.x - 0.05, hy - 0.62, 0.0), 0, scale=1.0)
         for m in bpy.data.materials:
             if 'flame' in m.name: m.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1.0, 0.55, 0.18, 1); m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 25
-        lamp('flame55c', (clo.x - 0.25, hy - 0.35, 0.47), (clo.x - 0.25, hy - 0.35, 0), 6, 0.02, (1.0, 0.6, 0.25), 'POINT')
+        lamp('flame55c', (clo.x - 0.05, hy - 0.62, 0.9), (clo.x, hy, 0), 8, 0.02, (1.0, 0.6, 0.25), 'POINT')
         CR = glb('crucifix_standing.glb'); place(CR, (clo.x + 0.22, hy, chi.z), math.radians(90), size=0.5, axis=2)
         snowfall('snow55c', (clo.x + 0.2, hy - 1.5, 0), (3.5, 3.5, 2.5), 2500, 0.004, 2)
-        cams['s55c'] = camera('s55c', (clo.x - 1.05, hy - 1.65, 0.78), (clo.x - 0.05, hy - 0.1, 0.5), 65, (clo.x - 0.25, hy - 0.35, 0.42), 2.8)
+        cams['s55c'] = camera('s55c', (clo.x - 0.95, hy - 1.35, 1.1), (clo.x + 0.3, hy - 0.1, chi.z + 0.12), 50, (clo.x + 0.22, hy, chi.z + 0.2), 2.8)
     # 59b: her grave, unmarked weathered stone, camera low across the snow
     if need('s59b'):
         TS = glb('tombstone_old_english.glb'); tout, tlo, thi = place(TS, (X + 18, 8, -0.03), 0, size=1.0, axis=2)
@@ -176,7 +176,7 @@ if need('s56b', 's57a'):
     place(ph_model('industrial_microscope', '2k'), (X - 0.5, 0.12, DZ), math.radians(25), scale=1.0)
     CS = ph_model('chemistry_set', '2k'); place([m for m in CS if 'beaker' in m.name or 'test_tube' in m.name], (X + 0.62, 0.22, DZ), math.radians(-10), scale=0.8)
     box('tray', (X, -0.1, DZ + 0.002), (0.3, 0.22, 0.004), flat('tray', (0.85, 0.87, 0.9), 0.35))
-    GL = flat('glass', (0.85, 0.92, 1.0), 0.06); GL.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value = 1.0
+    GL = flat('glass', (0.85, 0.92, 1.0), 0.0); GL.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value = 1.0
     bpy.ops.mesh.primitive_cylinder_add(radius=0.045, depth=0.012, location=(X, -0.1, DZ + 0.01)); dish = bpy.context.object; dish.data.materials.append(GL)
     bm = bmesh.new(); bm.from_mesh(dish.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z > 0.9], context='FACES'); bm.to_mesh(dish.data); bm.free()
     sm = dish.modifiers.new('sol', 'SOLIDIFY'); sm.thickness = 0.0012
@@ -201,7 +201,7 @@ if need('s56b', 's57a'):
     lamp('lab_rim', (X - 0.5, 0.5, DZ + 0.35), (X, -0.1, DZ), 9, 0.3, (0.55, 0.75, 1.0))
     fl.data.materials[0] = flat('labfloor', lin(0x3a3f45), 0.4)
     cams['s56b'] = camera('s56b', (X + 0.22, -0.55, DZ + 0.17), (X - 0.03, 0.2, DZ + 0.17), 28, TC, 4.0)
-    cams['s57a'] = camera('s57a', (X + 0.05, -0.26, DZ + 0.04), (TC.x - 0.01, TC.y + 0.05, TC.z + 0.01), 85, TC, 11)
+    cams['s57a'] = camera('s57a', (X + 0.05, -0.26, DZ + 0.075), (TC.x - 0.01, TC.y + 0.05, TC.z + 0.01), 85, TC, 11)
 
 # =================== 58a: her lower jaw — gold crowns and bridge catching the light (as the Kripos photo) ===================
 if need('s58a'):
@@ -242,7 +242,7 @@ if need('s58a'):
     cams['s58a'] = camera('s58a', (tgt.x - 0.115, tgt.y - 0.105, tgt.z + 0.07), tgt, 100, tgt, 6.3)
 
 # =================== 58c: imagined 1940s German street in winter, a little girl (blue) seen from behind ===================
-if need('s58c'):
+if need('s58c', 's58cA', 's58cB'):
     X = 300.0
     catcher_at(X, 0, 40, 40)
     g_, _ = import_cast('girl1', (X, 3.2), (X + 0.1, 12, 0), True); arms_down(g_, 'l', 0.05, 0.1, 0.2); arms_down(g_, 'r', 0.05, 0.1, 0.2)
