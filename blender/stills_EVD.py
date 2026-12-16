@@ -291,7 +291,7 @@ for i, c_ in enumerate(PCOL):
     q = Matrix.Rotation(-a_, 3, 'Z') @ Vector((-0.028, 0.04, 0)); text('PASS', (px + q.x, py + q.y, 0.0058 + i * 0.0052), 0.013, FONT_T, GOLD_, -a_)
 lamp('kF', (WX + 0.35, -0.45, 0.95), (WX + 0.2, -0.05, 0.0), 30, 0.5, (1.0, 0.9, 0.78))
 cams['s60'] = camera('s60', (WX + 0.78, -0.78, 0.55), (WX + 0.38, -0.08, 0.02), 40, (WX + 0.48, -0.2, 0.02), 4.0)
-cams['s61a'] = camera('s61a', (WX + 0.9, -0.55, 0.22), (WX - 0.3, 0.15, 0.15), 35, (WX + 0.1, 0.0, 0.12), 5.6)
+cams['s61a'] = camera('s61a', (WX + 0.95, -0.6, 0.26), (WX - 0.35, 0.05, 0.22), 28, (WX - 0.1, -0.05, 0.15), 5.6)
 lamp('k10', (NX - 0.35, -0.2, 0.4), (NX, 0, 0), 25, 0.2, (1.0, 0.86, 0.68)); lamp('f10', (NX + 0.4, 0.3, 0.3), (NX, 0, 0), 4, 0.5, (0.75, 0.82, 1.0))
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
 cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8
