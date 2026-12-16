@@ -243,7 +243,6 @@ gm = bpy.data.materials.new('mag_glass'); gm.use_nodes = True; gb = gm.node_tree
 bpy.ops.mesh.primitive_cylinder_add(radius=0.006, depth=0.1, location=(WX + 0.42, -0.02, 0.006)); hd_ = bpy.context.object; hd_.rotation_euler = (0, math.radians(90), math.radians(20)); hd_.data.materials.append(WD)
 bpy.ops.mesh.primitive_cylinder_add(radius=0.0035, depth=0.17, vertices=6, location=(WX - 0.08, -0.36, 0.0035)); pc_ = bpy.context.object; pc_.rotation_euler = (0, math.radians(90), math.radians(-12)); pc_.data.materials.append(flat('pencil', lin(0xc8a020), 0.5))
 cams['s09'] = camera('s09', (WX + 0.58, -0.95, 0.45), (WX + 0.06, -0.12, 0.12), 42, (WX + 0.05, -0.1, 0.18), 5.6)
-cams['s61a'] = camera('s61a', (WX - 0.75, -0.7, 0.28), (WX + 0.05, -0.05, 0.14), 35, (WX, -0.05, 0.15), 5.6)   # Section F
 lamp('k9', (WX - 0.5, -0.45, 0.7), (WX, 0, 0.15), 70, 0.35, (1.0, 0.86, 0.68)); lamp('r9', (WX + 0.2, 0.6, 0.5), (WX, 0, 0.2), 30, 0.3, (0.7, 0.8, 1.0))
 
 # ---- 10: the coded diary: letter/number travel code, shallow focus ----
@@ -261,6 +260,38 @@ for i, ln in enumerate(lines):
 for i in range(6):
     text(random.choice(lines), (NX + 0.008, 0.058 - i * 0.0145, 0.0041), 0.0105, FONT_H, BLUE_INK, random.uniform(-0.02, 0.02))
 cams['s10'] = camera('s10', (NX - 0.02, -0.16, 0.15), (NX - 0.045, 0.02, 0.004), 80, (NX - 0.05, 0.025, 0.004), 5.6)
+
+# ---- Section F (2026-12-16): the evidence laid out together at the wig table — her suitcase, nine passports, the coded notebook ----
+def put(ms, at, rotz, size):
+    pts = [m.matrix_world @ Vector(c) for m in ms for c in m.bound_box]
+    lo_ = Vector([min(q[i] for q in pts) for i in range(3)]); hi_ = Vector([max(q[i] for q in pts) for i in range(3)])
+    s_ = size / max(hi_ - lo_)
+    M = Matrix.Translation(Vector(at)) @ Matrix.Rotation(rotz, 4, 'Z') @ Matrix.Scale(s_, 4) @ Matrix.Translation(-Vector(((lo_.x + hi_.x) / 2, (lo_.y + hi_.y) / 2, lo_.z)))
+    for m in ms:
+        o = m.copy(); sc.collection.objects.link(o); o.matrix_world = M @ m.matrix_world; o.hide_render = False; o.hide_viewport = False
+    bpy.context.view_layer.update()
+SC_ = ph_model('vintage_suitcase'); vks = sorted({re.search(r'suitcase_(\d+)', m.name).group(1) for m in SC_ if re.search(r'suitcase_(\d+)', m.name)})
+put([m for m in SC_ if re.search(r'suitcase_' + vks[0] + r'\b', m.name)] or SC_, (WX - 0.5, 0.24, 0), math.radians(18), 0.6)
+# open notebook with the travel code (same hand as shot 10)
+FX_, FY_, FR_ = WX + 0.42, 0.06, math.radians(-12); Rf = Matrix.Rotation(FR_, 3, 'Z')
+for sx in (-1, 1):
+    c_ = Rf @ Vector((sx * 0.052, 0, 0)); card((FX_ + c_.x, FY_ + c_.y), 0.1, 0.15, FR_, PG, 0.0036)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(FX_, FY_, 0.0015)); cvF = bpy.context.object; cvF.scale = (0.214, 0.156, 0.003); cvF.rotation_euler = (0, 0, FR_); cvF.data.materials.append(CV)
+for i, ln in enumerate(lines[:9]):
+    for sx, ofs in ((-1, -0.096), (1, 0.008)):
+        if sx == 1 and i > 5: continue
+        q = Rf @ Vector((ofs, 0.058 - i * 0.0145, 0)); text(ln if sx < 0 else lines[(i + 3) % 9], (FX_ + q.x, FY_ + q.y, 0.0041), 0.0105, FONT_H, BLUE_INK, FR_ + random.uniform(-0.02, 0.02))
+# nine passports fanned out: nine identities
+PCOL = (0x5a1f24, 0x1f3a2c, 0x1d2840, 0x2a2622, 0x4a1c1c, 0x23324a, 0x3a2a1a, 0x1c2c26, 0x50242a)
+GOLD_ = flat('gold_emb', lin(0xc9a050), 0.3)
+for i, c_ in enumerate(PCOL):
+    a_ = math.radians(-48 + i * 12); px = WX + 0.5 + math.sin(a_) * 0.09; py = -0.27 + math.cos(a_) * 0.09 - 0.09
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(px, py, 0.003 + i * 0.0052)); pp_ = bpy.context.object; pp_.scale = (0.088, 0.125, 0.005); pp_.rotation_euler = (0, 0, -a_)
+    pp_.data.materials.append(flat(f'pcov{i}', lin(c_), 0.65))
+    q = Matrix.Rotation(-a_, 3, 'Z') @ Vector((-0.028, 0.04, 0)); text('PASS', (px + q.x, py + q.y, 0.0058 + i * 0.0052), 0.013, FONT_T, GOLD_, -a_)
+lamp('kF', (WX + 0.35, -0.45, 0.95), (WX + 0.2, -0.05, 0.0), 30, 0.5, (1.0, 0.9, 0.78))
+cams['s60'] = camera('s60', (WX + 0.78, -0.78, 0.55), (WX + 0.38, -0.08, 0.02), 40, (WX + 0.48, -0.2, 0.02), 4.0)
+cams['s61a'] = camera('s61a', (WX + 0.9, -0.55, 0.22), (WX - 0.3, 0.15, 0.15), 35, (WX + 0.1, 0.0, 0.12), 5.6)
 lamp('k10', (NX - 0.35, -0.2, 0.4), (NX, 0, 0), 25, 0.2, (1.0, 0.86, 0.68)); lamp('f10', (NX + 0.4, 0.3, 0.3), (NX, 0, 0), 4, 0.5, (0.75, 0.82, 1.0))
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080; r.film_transparent = False
 cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.volume_step_rate = 4; cy.max_bounces = 8
