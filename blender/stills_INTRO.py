@@ -185,7 +185,7 @@ hn.links.new(vs.outputs[0], hn.nodes['Material Output'].inputs['Volume']); hz.da
 
 # ---------- sixteen officers in two loose rows behind the grave, facing it; the photographer front right ----------
 CHARS = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'chars_funeral')
-VAR = ['pol_1', 'pol_2', 'pol_3', 'pol_4', 'pol_5', 'pol_6']
+VAR = [f'pol_{i}' for i in range(1, 17)]                  # sixteen different men (user 2026-12-18)
 SRC = {}
 def officer(name, at, face_to):
     a_, _ = import_cast(name, at, face_to, False)
@@ -195,7 +195,7 @@ def officer(name, at, face_to):
             if any(k in m.name.lower() for k in ('cap', 'coat', 'uniform', 'jacket')): snowcap(m, lo=0.9, hi=0.99, amt=0.25)
     return a_
 OFF = []
-order = [0, 1, 2, 3, 4, 5, 2, 0, 5, 3, 1, 4, 0, 4, 2, 5]
+order = [0, 7, 2, 10, 4, 13, 6, 15, 8, 1, 11, 3, 14, 5, 9, 12]     # mix the builds along each row
 spots = []
 for i in range(8): spots.append((-3.5 + i * 1.0 + rnd.uniform(-0.08, 0.08), 2.75 + 0.25 * ((i - 3.5) / 3.5) ** 2 + rnd.uniform(-0.06, 0.06)))
 for i in range(8): spots.append((-3.0 + i * 0.86 + rnd.uniform(-0.08, 0.08), 3.75 + 0.3 * ((i - 3.5) / 3.5) ** 2 + rnd.uniform(-0.06, 0.06)))
