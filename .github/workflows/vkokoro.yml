@@ -15,7 +15,7 @@ jobs:
         with: {python-version: '3.11'}
       - run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y espeak-ng
-          pip -q install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip -q install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip -q install kokoro soundfile
       - env: {K: '${{ secrets.VOICE_KEY }}', SPEED: '${{ github.event.inputs.speed }}', MV: '${{ github.event.inputs.mv }}'}
         run: |
