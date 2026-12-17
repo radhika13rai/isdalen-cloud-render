@@ -114,6 +114,37 @@ if os.environ.get('HAIRTEST'):     # test sheet: every hair asset in the pack on
     for who in ('girl1', 'father'):
       sp = dict(base[who]); sp['hair'] = [h]; sp['clothes'] = [sp['clothes'][0]]; CHARS[who + '__' + h] = sp
       FACE[who + '__' + h] = FACE[who]
+if os.environ.get('CHARSET') == 'funeral':  # 2026-12-18: new opening - sixteen Bergen police officers at her funeral (Feb 1971), their photographer, the hotel witness
+  U, T = ['uniform_jacket', 'uniform_pants', 'boots_ankle_male', 'uniform_cap'], ['jacket_tie_pants', 'mens_trench_coat_elv1', 'boots_ankle_male', 'uniform_cap']
+  CHARS = {
+    'pol_1': dict(macro=dict(gender=1.0, age=0.5, muscle=0.6, weight=0.55, height=0.66, proportions=0.6), clothes=U, skin=['young_caucasian_male'], hair=['short02'], brows='eyebrow002'),
+    'pol_2': dict(macro=dict(gender=1.0, age=0.78, muscle=0.45, weight=0.72, height=0.52, proportions=0.55), clothes=T, skin=['old_caucasian_male', 'middleage_caucasian_male'], hair=['short04'], brows='eyebrow007'),
+    'pol_3': dict(macro=dict(gender=1.0, age=0.62, muscle=0.55, weight=0.6, height=0.6, proportions=0.6), clothes=U, skin=['middleage_caucasian_male'], hair=['short01'], brows='eyebrow005'),
+    'pol_4': dict(macro=dict(gender=1.0, age=0.42, muscle=0.5, weight=0.45, height=0.7, proportions=0.62), clothes=T, skin=['young_caucasian_male'], hair=['short03'], brows='eyebrow001'),
+    'pol_5': dict(macro=dict(gender=1.0, age=0.7, muscle=0.5, weight=0.66, height=0.56, proportions=0.55), clothes=U, skin=['middleage_caucasian_male', 'old_caucasian_male'], hair=['short02'], brows='eyebrow003'),
+    'pol_6': dict(macro=dict(gender=1.0, age=0.55, muscle=0.62, weight=0.58, height=0.63, proportions=0.6), clothes=T, skin=['middleage_caucasian_male'], hair=['short03'], brows='eyebrow002'),
+    'photog': dict(macro=dict(gender=1.0, age=0.58, muscle=0.5, weight=0.6, height=0.6, proportions=0.6), clothes=['jacket_tie_pants', 'mens_trench_coat_elv1', 'boots_ankle_male', 'fedora01'],
+                   skin=['middleage_caucasian_male'], hair=['short01'], brows='eyebrow005'),
+    'witness': dict(macro=dict(gender=1.0, age=0.6, muscle=0.5, weight=0.62, height=0.58, proportions=0.6), clothes=['male_elegantsuit01', 'shoes02'],
+                    skin=['middleage_caucasian_male'], hair=['short04', 'short01'], brows='eyebrow001'),
+  }
+  FACE.update({
+    'pol_1': dict(race=dict(caucasian=0.95, asian=0.03, african=0.02), t={'head-oval': 0.5, 'nose-scale-vert-incr': 0.3, 'nose-width1-decr': 0.25, 'chin-prominent-incr': 0.35,
+                  'cheek-bones-incr': 0.35, 'eye-trans-out': 0.15, 'mouth-scale-horiz-decr': 0.2, 'ear-scale-decr': 0.2}),
+    'pol_2': dict(race=dict(caucasian=1.0, asian=0.0, african=0.0), t={'head-square': 0.55, 'cheek-volume-incr': 0.35, 'nose-scale-horiz-incr': 0.35, 'nose-flaring-incr': 0.3,
+                  'eye-bag-incr': 0.6, 'chin-height-decr': 0.3, 'mouth-lowerlip-volume-incr': 0.25, 'eyebrows-trans-down': 0.35, 'ear-scale-incr': 0.35}),
+    'pol_3': dict(race=dict(caucasian=0.92, asian=0.05, african=0.03), t={'head-rectangular': 0.45, 'nose-hump-incr': 0.45, 'nose-point-down': 0.3, 'chin-width-incr': 0.35,
+                  'eye-scale-decr': 0.2, 'mouth-upperlip-volume-decr': 0.3, 'forehead-scale-vert-incr': 0.25}),
+    'pol_4': dict(race=dict(caucasian=0.9, asian=0.04, african=0.06), t={'head-invertedtriangular': 0.45, 'head-scale-horiz-decr': 0.2, 'nose-point-up': 0.3, 'nose-scale-vert-decr': 0.2,
+                  'eye-scale-incr': 0.2, 'cheek-volume-decr': 0.35, 'chin-cleft-incr': 0.4, 'eyebrows-angle-up': 0.25, 'ear-flap-incr': 0.35}),
+    'pol_5': dict(race=dict(caucasian=0.97, asian=0.0, african=0.03), t={'head-round': 0.5, 'cheek-volume-incr': 0.25, 'nose-curve-concave': 0.3, 'nose-scale-horiz-incr': 0.2,
+                  'eye-bag-incr': 0.45, 'mouth-scale-horiz-incr': 0.3, 'chin-prognathism-incr': 0.25, 'eyebrows-trans-up': 0.25}),
+    'pol_6': dict(race=dict(caucasian=0.93, asian=0.02, african=0.05), t={'head-triangular': 0.35, 'nose-greek-incr': 0.4, 'nose-scale-vert-incr': 0.2, 'cheek-bones-incr': 0.45,
+                  'eye-trans-in': 0.2, 'eye-height2-decr': 0.2, 'mouth-lowerlip-volume-decr': 0.25, 'chin-height-incr': 0.3}),
+    'photog': dict(race=dict(caucasian=0.96, asian=0.02, african=0.02), t={'head-oval': 0.4, 'nose-hump-incr': 0.3, 'eye-scale-decr': 0.15, 'cheek-volume-decr': 0.2, 'chin-width-decr': 0.2}),
+    'witness': dict(race=dict(caucasian=0.95, asian=0.03, african=0.02), t={'head-rectangular': 0.4, 'nose-scale-horiz-incr': 0.25, 'nose-point-down': 0.25, 'eye-bag-incr': 0.35,
+                  'eyebrows-trans-down': 0.3, 'mouth-scale-horiz-incr': 0.2, 'chin-prominent-incr': 0.25, 'cheek-volume-incr': 0.2, 'ear-scale-incr': 0.2}),
+  })
 if os.environ.get('CHARSET') == 'street':   # 2026-12-14: distinct passers-by for the Section E street (user: "same old characters")
   CHARS = {
     'pa_m1': dict(macro=dict(gender=1.0, age=0.7, muscle=0.5, weight=0.7, height=0.55, proportions=0.55), clothes=['male_elegantsuit01', 'mens_trench_coat_elv1', 'shoes02', 'fedora01'],

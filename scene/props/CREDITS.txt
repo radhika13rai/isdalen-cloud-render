@@ -19,3 +19,10 @@ coffin_plain.glb — "Coffin" by h8pitts, Sketchfab ea500776d6ff4a84957cece3023f
 crucifix_standing.glb — "Crucifix" by The Hunt Museum, Sketchfab 9e5f9a61cf914e649dec44041affe1d2, CC Attribution 4.0
 tooth_molar.glb — "Mandibular Second Molar" by University of Dundee, School of Dentistry, Sketchfab b77dcbc5052e4740b87cdb1964649742, CC Attribution 4.0
 Changes (agreed with the director): jaw_mandible — gold crowns/bridge and metal fillings painted on teeth to match the real case evidence; coffin_plain — dull grey zinc material. All others placed and scaled only.
+
+New opening (added 2026-12-18):
+tree_bare_waffen.glb — "Tree Without Leaves 01" by waffen2009, Sketchfab c60e3b97a8c042bd8e6c2f971b370a27, CC Attribution 4.0
+tree_winter_jsl.glb — "Winter Tree" by JSLGames, Sketchfab ec2a099dbb4e496e9fb85ee4ee68eff0, CC Attribution 4.0
+ledger_stgeorge.glb — "St George Tombstone" by galway3d, Sketchfab 84a37a3974fd4be7ad3b499354db93b4, CC0 Public Domain
+speed_graphic.glb — "Speed Graphic Camera" by Virtual Museums of Małopolska, Sketchfab 9fc8d24cb5364406afcb95eaa78b7999, CC0 Public Domain
+All placed and scaled only.
