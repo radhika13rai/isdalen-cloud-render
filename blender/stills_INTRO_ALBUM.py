@@ -40,7 +40,7 @@ page(1); page(-1)
 def page_z(x): x = abs(x); return TT + 0.009 + 0.016 * (1 - math.exp(-x / 0.022)) + 0.003 * x / PW
 
 # ---------- prints: silver gelatin, B/W, white border, a little gloss; black paper photo corners ----------
-def print_mat(name, img):
+def print_mat(name, img, rough=0.28):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = pbsdf(m)
     tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(os.path.join(PR, img)); tx.extension = 'CLIP'
     uv = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping')
@@ -56,14 +56,14 @@ def print_mat(name, img):
     tint = nt.nodes.new('ShaderNodeMix'); tint.data_type = 'RGBA'; tint.blend_type = 'MULTIPLY'; tint.inputs['Factor'].default_value = 1.0
     nt.links.new(sv.outputs[0], tint.inputs[6]); tint.inputs[7].default_value = (*lin(0xf2ebdc), 1)
     nt.links.new(tint.outputs[2], mx.inputs[7]); nt.links.new(mx.outputs[2], b.inputs['Base Color'])
-    b.inputs['Roughness'].default_value = 0.28; b.inputs['Specular IOR Level'].default_value = 0.45
+    b.inputs['Roughness'].default_value = rough; b.inputs['Specular IOR Level'].default_value = 0.45 if rough < 0.4 else 0.3
     return m
 CORNER = flat('corner', lin(0x080808), 0.9)
-def mount(img, cx, cy, w, rot_deg):
+def mount(img, cx, cy, w, rot_deg, rough=0.28):
     h = w * 9 / 16 * 1.0
     z = page_z(cx) + 0.0012
     bpy.ops.mesh.primitive_plane_add(size=1, location=(cx, cy, z)); p_ = bpy.context.object; p_.scale = (w, h, 1); p_.rotation_euler.z = math.radians(rot_deg)
-    p_.data.materials.append(print_mat('print_' + img, img))
+    p_.data.materials.append(print_mat('print_' + img, img, rough))
     R = Matrix.Rotation(math.radians(rot_deg), 3, 'Z')
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -73,8 +73,8 @@ def mount(img, cx, cy, w, rot_deg):
             k_ = bpy.data.objects.new('corner', me); sc.collection.objects.link(k_); k_.data.materials.append(CORNER)
     return p_
 P5 = mount('i05.jpg', 0.155, 0.005, 0.2, -1.2)                  # the photograph the flash took: right page, large
-mount('i01.jpg', -0.16, 0.055, 0.16, 1.5)                         # left page: the sixteen
-mount('i02.jpg', -0.15, -0.075, 0.12, -2.0)                       # and the grave
+mount('i01.jpg', -0.16, 0.055, 0.16, 1.5, 0.62)     # matte: no lamp glare (user 2026-12-18)                         # left page: the sixteen
+mount('i02.jpg', -0.15, -0.075, 0.12, -2.0, 0.62)                       # and the grave
 # white-ink date under the big print, as police albums were labelled
 FONT_H = bpy.data.fonts.load(get('https://github.com/google/fonts/raw/main/apache/homemadeapple/HomemadeApple-Regular.ttf', f'{CACHE}/fonts/HomemadeApple.ttf'))
 WINK = flat('white_ink', lin(0xd8d4cc), 0.7)
@@ -82,7 +82,7 @@ t_ = text('Bergen, februar 1971', Vector((0.085, -0.088, page_z(0.15) + 0.0008))
 
 # ---------- camera: three-quarter overhead from the near right, the big print sharp ----------
 FOC = Vector((0.15, 0.0, page_z(0.15)))
-cams['i06'] = camera('i06', (0.52, -0.5, TT + 0.55), tuple(FOC + Vector((-0.04, 0.02, 0))), 50, tuple(FOC), 2.8)
+cams['i06'] = camera('i06', (0.46, -0.42, TT + 0.5), tuple(FOC + Vector((-0.01, 0.005, 0))), 70, tuple(FOC), 3.5)     # user 2026-12-18: the photograph bigger in frame
 
 def F_INTRO(k): pass
 _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
