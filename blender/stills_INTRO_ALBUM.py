@@ -23,7 +23,10 @@ lamp('room_fill', (1.2, -1.2, TT + 1.2), (0, 0, TT), 6, 2.0, (0.75, 0.82, 1.0))
 PW, PD = 0.30, 0.235
 LEATHER = noisy('leather', lin(0x2b1d16), lin(0x140c08), 0.55, 220, 0.5)
 box('cover', (0, 0, TT + 0.004), (2 * PW + 0.02, PD + 0.02, 0.008), LEATHER)
-CARD = noisy('card', lin(0x1b1a1a), lin(0x0c0b0b), 0.88, 900, 0.35)
+CARD = noisy('card', lin(0x1b1a1a), lin(0x0c0b0b), 0.95, 900, 0.35)
+_cb = pbsdf(CARD); _cn = CARD.node_tree; _bp = _cn.nodes.new('ShaderNodeBump'); _bp.inputs['Strength'].default_value = 0.25; _bp.inputs['Distance'].default_value = 0.0005
+_nz = _cn.nodes.new('ShaderNodeTexNoise'); _nz.inputs['Scale'].default_value = 2500; _nz.inputs['Detail'].default_value = 8
+_cn.links.new(_nz.outputs['Fac'], _bp.inputs['Height']); _cn.links.new(_bp.outputs['Normal'], _cb.inputs['Normal']); _cb.inputs['Specular IOR Level'].default_value = 0.25   # matte card fibres
 def page(sign):
     bpy.ops.mesh.primitive_grid_add(x_subdivisions=60, y_subdivisions=2, size=1, location=(0, 0, 0)); g = bpy.context.object
     for v in g.data.vertices:
@@ -31,7 +34,7 @@ def page(sign):
         v.co = Vector((sign * x, y, 0.016 * (1 - math.exp(-x / 0.022)) + 0.003 * x / PW))
     g.location = (0, 0, TT + 0.009); g.data.materials.append(CARD)
     for p_ in g.data.polygons: p_.use_smooth = True
-    sm = g.modifiers.new('th', 'SOLIDIFY'); sm.thickness = 0.006; sm.offset = -1
+    sm = g.modifiers.new('th', 'SOLIDIFY'); sm.thickness = 0.006; sm.offset = -1 if sign > 0 else 1     # mirrored page has flipped normals: keep the thickness below the surface
     return g
 page(1); page(-1)
 def page_z(x): x = abs(x); return TT + 0.009 + 0.016 * (1 - math.exp(-x / 0.022)) + 0.003 * x / PW
@@ -55,7 +58,7 @@ def print_mat(name, img):
     nt.links.new(tint.outputs[2], mx.inputs[7]); nt.links.new(mx.outputs[2], b.inputs['Base Color'])
     b.inputs['Roughness'].default_value = 0.28; b.inputs['Specular IOR Level'].default_value = 0.45
     return m
-CORNER = flat('corner', lin(0x0d0d0d), 0.6)
+CORNER = flat('corner', lin(0x080808), 0.9)
 def mount(img, cx, cy, w, rot_deg):
     h = w * 9 / 16 * 1.0
     z = page_z(cx) + 0.0012
@@ -65,8 +68,9 @@ def mount(img, cx, cy, w, rot_deg):
     for sx in (-1, 1):
         for sy in (-1, 1):
             c = Vector((cx, cy, 0)) + R @ Vector((sx * w / 2, sy * h / 2, 0))
-            bpy.ops.mesh.primitive_plane_add(size=0.026, location=(c.x, c.y, z + 0.0006)); k_ = bpy.context.object
-            k_.rotation_euler.z = math.radians(rot_deg + 45); k_.data.materials.append(CORNER)
+            e1 = R @ Vector((-sx * 0.017, 0, 0)); e2 = R @ Vector((0, -sy * 0.017, 0))     # a black paper triangle over the print's corner
+            me = bpy.data.meshes.new('corner'); me.from_pydata([(c.x, c.y, z + 0.0006), (c.x + e1.x, c.y + e1.y, z + 0.0006), (c.x + e2.x, c.y + e2.y, z + 0.0006)], [], [(0, 1, 2)])
+            k_ = bpy.data.objects.new('corner', me); sc.collection.objects.link(k_); k_.data.materials.append(CORNER)
     return p_
 P5 = mount('i05.jpg', 0.155, 0.005, 0.2, -1.2)                  # the photograph the flash took: right page, large
 mount('i01.jpg', -0.16, 0.055, 0.16, 1.5)                         # left page: the sixteen
