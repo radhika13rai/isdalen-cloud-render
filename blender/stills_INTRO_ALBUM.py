@@ -92,6 +92,6 @@ exec(compile(_tail, 'stills_E_tail', 'exec'))
 
 # ---------- motion: overhead turn while lowering toward the page ----------
 CALM = True; HANDLE = 5; CAP_ORBIT = 9.0; CAP_SLIDE = 0.06; CAP_PUSH = 0.05
-MOVES = {'i06': (3.4, dict(orbit=14, dz=-0.06))}
+MOVES = {'i06': (3.4, dict(orbit=12, push=0.05))}     # turn while easing in: the print stays large
 if os.environ.get('ANIM'):
     exec(open(os.path.join(_here, 'anim_moves.py')).read())
