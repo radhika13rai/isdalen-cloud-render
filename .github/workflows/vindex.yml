@@ -1,0 +1,33 @@
+name: vindex
+on:
+  workflow_dispatch:
+    inputs:
+      lines: {default: 'intro_lines_idx.json'}
+      ref: {default: 'reference_clean.wav'}
+      groups: {default: '["N1","N2","N3","N4","N5","N6","N7","N7b","N8"]'}
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix: {only: '${{ fromJSON(github.event.inputs.groups) }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -h / | tail -1
+      - run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg git-lfs
+          git clone -q --depth 1 https://github.com/index-tts/index-tts.git it
+          pip -q install -U uv
+          cd it && uv sync 2>&1 | tail -3 && uv run hf download IndexTeam/IndexTTS-2 --local-dir=checkpoints_2 2>&1 | tail -1
+      - env:
+          K: ${{ secrets.VOICE_KEY }}
+          ONLY: ${{ matrix.only }}
+        run: |
+          mkdir -p in; openssl enc -d -aes-256-cbc -pbkdf2 -in voice_enc/${{ github.event.inputs.ref }}.enc -out in/full.wav -pass env:K
+          ffmpeg -v error -i in/full.wav -af "silenceremove=start_periods=1:start_threshold=-45dB" -t 14 -ac 1 -ar 24000 in/ref.wav
+          openssl enc -d -aes-256-cbc -pbkdf2 -in voice_enc/${{ github.event.inputs.lines }}.enc -out in/lines.json -pass env:K
+          cd it && PYTHONPATH=. uv run python ../tools_voice/tts_index2.py ../in/lines.json ../out ../in/ref.wav 2>&1 | grep -E "done|ERR|Error|Traceback" ; cd ..
+          tar cf - out | openssl enc -aes-256-cbc -pbkdf2 -salt -out v.tar.enc -pass env:K; rm -rf in out
+      - uses: actions/upload-artifact@v4
+        with: {name: 'idx-${{ matrix.only }}', path: v.tar.enc}
