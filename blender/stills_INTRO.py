@@ -221,7 +221,9 @@ if need('i04', 'i04f', 'i05'):
     fwd_ = (Vector((0.2, 3.0, 0)) - Vector((2.2, -3.6, 0))).normalized()
     sgo, slo, shi = place(SG, (nb.x + fwd_.x * 0.28, nb.y + fwd_.y * 0.28, nb.z - 0.42), math.atan2(fwd_.y, fwd_.x) - math.radians(90), size=0.36, axis=2)
     FLASH_AT = Vector(((slo.x + shi.x) / 2, (slo.y + shi.y) / 2, shi.z - 0.04))
-    fl = lamp('flash', FLASH_AT + fwd_ * 0.05, FLASH_AT + fwd_ * 5, 0.0, 0.12, (0.92, 0.95, 1.0), 'AREA')
+    FLASH_AT = FLASH_AT + Vector((0, 0, 0.22))               # bulb reflector sits above the camera body, at head height
+    fl = lamp('flash', FLASH_AT + fwd_ * 0.05, Vector((0.2, 3.2, 1.3)), 0.0, 0.08, (0.92, 0.95, 1.0), 'SPOT')
+    bpy.data.lights['flash'].spot_size = math.radians(42); bpy.data.lights['flash'].spot_blend = 0.6
     LENS = Vector(((slo.x + shi.x) / 2, (slo.y + shi.y) / 2, slo.z + (shi.z - slo.z) * 0.45)) + fwd_ * 0.12
 
 
@@ -262,8 +264,10 @@ for i in range(260):
     footprint(x, y, fr.uniform(0, math.tau))
 
 # ---------- falling snow, real 3D flakes at every depth ----------
-snowfall('snow_far', (0, 8, 0), (40, 40, 9), 45000, 0.014, 11)
-snowfall('snow_near', (0, -5, 0), (14, 8, 4), 9000, 0.009, 12)
+SNOWS = [snowfall('snow_far', (0, 8, 0), (40, 40, 9), 22000, 0.0055, 11), snowfall('snow_near', (0, -2, 0), (14, 9, 4), 5000, 0.0035, 12)]
+for e_ in SNOWS:
+    f_ = bpy.data.objects[e_.name + '_flake']; f_.modifiers.new('round', 'SUBSURF').levels = 1
+    for m in f_.data.materials: pbsdf(m).inputs['Emission Strength'].default_value = 0.08
 
 # ---------- wool: sheen and fine weave on every coat, tunic and cap ----------
 def woolify(m):
@@ -298,6 +302,12 @@ cams['i03'] = camera('i03', (-0.95, -1.75, 1.35), (0.05, 0.05, 0.12), 45, (0, 0,
 cams['i04'] = camera('i04', (3.6, -8.8, 1.75), (0.6, 2.6, 1.25), 35, (2.2, -3.6, 1.4), 8.0)                # wide: photographer front right, back to us
 if PH is not None:
     cams['i05'] = camera('i05', tuple(LENS), tuple(LENS + (OC - LENS).normalized() * 10), 50, tuple(OC), 11.0)   # the photograph itself
+# no flakes within 1.6 m of any lens (they read as giant blobs)
+import bmesh as _bm2
+CAMP = [o.matrix_world.translation.copy() for o in bpy.data.objects if o.type == 'CAMERA']
+for e_ in SNOWS:
+    bm = _bm2.new(); bm.from_mesh(e_.data); mw = e_.matrix_world
+    _bm2.ops.delete(bm, geom=[v for v in bm.verts if min((mw @ v.co - c).length for c in CAMP) < 1.6], context='VERTS'); bm.to_mesh(e_.data); bm.free()
     cams['i04f'] = cams['i04']
 def F_INTRO(k):
     if PH is not None:
