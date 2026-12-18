@@ -120,3 +120,25 @@ _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
 _tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_INTRO(k)")
 assert 'F_INTRO(k)' in _tail
 exec(compile(_tail, 'stills_E_tail', 'exec'))
+
+# ---------- motion (user 2026-12-18) ----------
+CALM = True; HANDLE = 5; CAP_ORBIT = 9.0; CAP_SLIDE = 0.06
+D_PAIR = (W_HEAD + Vector((0, 0, 0.09)) - C7).length; D_WIT = (T_HEAD + Vector((0, 0, 0.08)) - C7).length
+v8 = Vector(C8) - W_EYE; orb_sign = 1 if Vector((v8.y, -v8.x, 0)).dot((-side).to_3d()) > 0 else -1     # arc away from his head: more of her face
+MOVES = {
+    'i07': (8.0, dict(right0=-0.15, right=0.3, rack_from=D_WIT / D_PAIR, rack_t=4.2)),   # track past the witness; focus pulls from him to the pair
+    'i08': (8.6, dict(orbit=orb_sign * 11, push=0.05)),                                 # slow arc round his shoulder onto her face
+}
+def h_setup(k):
+    if k == 'i07': cams['i07'].data.dof.focus_distance = D_PAIR       # the rack ends on the pair (starts on the witness)
+_HB = {}
+def h_hook(k, t):
+    if k != 'i08': return                               # small speaking nods of her head (no mouth rig on the MakeHuman cast)
+    pb_ = wo.pose.bones['head']
+    if 'b' not in _HB: _HB['b'] = pb_.matrix_basis.copy()
+    a_ = math.radians(1.6 * math.sin(2 * math.pi * 0.55 * t) * min(1, max(0, (t - 0.8) / 0.6)) + 0.6 * math.sin(2 * math.pi * 0.23 * t + 1.0))
+    pb_.matrix_basis = _HB['b'] @ Matrix.Rotation(a_, 4, 'X')
+ANIM_SETUP = globals().get('ANIM_SETUP', []) + [h_setup]
+ANIM_HOOKS = globals().get('ANIM_HOOKS', []) + [h_hook]
+if os.environ.get('ANIM'):
+    exec(open(os.path.join(_here, 'anim_moves.py')).read())

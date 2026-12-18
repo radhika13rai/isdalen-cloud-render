@@ -322,7 +322,7 @@ import bmesh as _bm2
 CAMP = [o.matrix_world.translation.copy() for o in bpy.data.objects if o.type == 'CAMERA']
 for e_ in SNOWS:
     bm = _bm2.new(); bm.from_mesh(e_.data); mw = e_.matrix_world
-    _bm2.ops.delete(bm, geom=[v for v in bm.verts if min((mw @ v.co - c).length for c in CAMP) < 1.6], context='VERTS'); bm.to_mesh(e_.data); bm.free()
+    _bm2.ops.delete(bm, geom=[v for v in bm.verts if min(((mw @ v.co - c) * Vector((1, 1, 0))).length for c in CAMP) < 1.6], context='VERTS')   # a clear column round each lens, so falling snow never reaches it; bm.to_mesh(e_.data); bm.free()
 def F_INTRO(k):
     if PH is not None:
         bpy.data.lights['flash'].energy = 5000.0 if k == 'i04f' else 0.0
@@ -337,3 +337,31 @@ _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
 _tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_INTRO(k)")
 assert 'F_INTRO(k)' in _tail
 exec(compile(_tail, 'stills_E_tail', 'exec'))
+
+# ---------- motion (user 2026-12-18): a different calm move per shot, cut to the Lewis voice; no zoom-only shots, no 360s ----------
+CALM = True; HANDLE = 5; CAP_ORBIT = 9.0; CAP_SLIDE = 0.06
+MOVES = {
+    'i01':  (9.1, dict(right0=-0.5, right=1.0)),        # slow sideways dolly along the sixteen; near stones slide past
+    'i02':  (5.0, dict(up=0.55)),                       # crane up from snow level; the soft officers rise into view
+    'i03':  (3.2, dict(orbit=25)),                      # overhead arc round the zinc coffin
+    'i04':  (2.0, dict(orbit=-10)),                     # arc round behind the photographer
+    'i04f': (1.2, dict(push=0.03)),                     # the flash fires on the first frames
+}
+_SN = {}
+def i_setup(k):
+    if not _SN:                                         # falling snow: each box gets a stacked copy above it so the sky never empties
+        for e_ in SNOWS:
+            hz = max(v.co.z for v in e_.data.vertices); top = e_.copy(); top.name = e_.name + '_top'; sc.collection.objects.link(top)
+            fl_ = [c for c in e_.children][0].copy(); sc.collection.objects.link(fl_); fl_.parent = top; fl_.location = (0, 0, 0)
+            top.location = e_.location + Vector((0, 0, hz)); _SN[e_.name] = [(e_, e_.location.copy()), (top, top.location.copy())]
+def i_hook(k, t):
+    for lst in _SN.values():
+        for o, l0 in lst: o.location = l0 + Vector((0.06 * t, 0.02 * t, -0.45 * t))
+    if k == 'i04f' and PH is not None:                  # a real flash: full burst on the first frames, gone in a third of a second
+        w = 0.0 if t < 0 else math.exp(-t / 0.09)
+        bpy.data.lights['flash'].energy = 5000.0 * w; FB_.hide_render = w < 0.02
+        FB_.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 400.0 * w
+ANIM_SETUP = globals().get('ANIM_SETUP', []) + [i_setup]
+ANIM_HOOKS = globals().get('ANIM_HOOKS', []) + [i_hook]
+if os.environ.get('ANIM'):
+    exec(open(os.path.join(_here, 'anim_moves.py')).read())

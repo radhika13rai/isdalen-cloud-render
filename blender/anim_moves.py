@@ -24,13 +24,14 @@ CALM = bool(globals().get('CALM') or os.environ.get('CALM'))
 H = int(os.environ.get('HANDLE', globals().get('HANDLE', 0)))
 def _calm(mv, D, dur):
     mv = dict(mv); D = max(D, 0.3)
-    z = abs(mv.get('push', 0)) + abs(mv.get('fwd', 0)); cap = 0.03 * D * dur        # approach <= 3 % of the subject distance per second
+    CP, CS, CO = globals().get('CAP_PUSH', 0.03), globals().get('CAP_SLIDE', 0.025), globals().get('CAP_ORBIT', 2.5)   # per-scene caps (user 2026-12-18: vary the moves)
+    z = abs(mv.get('push', 0)) + abs(mv.get('fwd', 0)); cap = CP * D * dur        # approach <= 3 % of the subject distance per second
     if z > cap:
         for kk in ('push', 'fwd'): mv[kk] = mv.get(kk, 0) * cap / z
     for kk in ('right', 'up', 'dz'):
-        cap = 0.025 * D * dur
+        cap = CS * D * dur
         if abs(mv.get(kk, 0)) > cap: mv[kk] = math.copysign(cap, mv[kk])
-    if abs(mv.get('orbit', 0)) > 2.5 * dur: mv['orbit'] = math.copysign(2.5 * dur, mv['orbit'])
+    if abs(mv.get('orbit', 0)) > CO * dur: mv['orbit'] = math.copysign(CO * dur, mv['orbit'])
     if abs(mv.get('tilt', 0)) > 0.6 * dur: mv['tilt'] = math.copysign(0.6 * dur, mv['tilt'])
     return mv
 for k in ONLY:
