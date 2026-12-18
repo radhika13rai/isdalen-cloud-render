@@ -63,13 +63,13 @@ cmb = nt.nodes.new('ShaderNodeCombineXYZ'); nt.links.new(d1.outputs[0], cmb.inpu
 ln = nt.nodes.new('ShaderNodeVectorMath'); ln.operation = 'LENGTH'; nt.links.new(cmb.outputs[0], ln.inputs[0])
 nz2 = nt.nodes.new('ShaderNodeTexNoise'); nz2.inputs['Scale'].default_value = 3.0; nz2.inputs['Detail'].default_value = 8; nt.links.new(tc.outputs['Object'], nz2.inputs[0])
 ad2 = nt.nodes.new('ShaderNodeMath'); ad2.operation = 'MULTIPLY_ADD'; nt.links.new(nz2.outputs['Fac'], ad2.inputs[0]); ad2.inputs[1].default_value = 0.9; nt.links.new(ln.outputs[0], ad2.inputs[2])
-mk = nt.nodes.new('ShaderNodeMapRange'); mk.inputs['From Min'].default_value = 1.9; mk.inputs['From Max'].default_value = 1.2; nt.links.new(ad2.outputs[0], mk.inputs['Value'])
+mk = nt.nodes.new('ShaderNodeMapRange'); mk.inputs['From Min'].default_value = 1.5; mk.inputs['From Max'].default_value = 1.0; nt.links.new(ad2.outputs[0], mk.inputs['Value'])
 src_s = base_src(Mg, b); leafc = base_src(Ml, pbsdf(Ml))
-trod = nt.nodes.new('ShaderNodeMix'); trod.data_type = 'RGBA'; trod.inputs[7].default_value = (*lin(0x9aa2ae), 1)
+trod = nt.nodes.new('ShaderNodeMix'); trod.data_type = 'RGBA'; trod.inputs[7].default_value = (*lin(0xb4bac4), 1)
 nt.links.new(src_s, trod.inputs[6]); nt.links.new(mk.outputs['Result'], trod.inputs['Factor'])
 # leaf litter only where the trodden mask is strongest and the noise is high
 lm = nt.nodes.new('ShaderNodeMath'); lm.operation = 'MULTIPLY'; nt.links.new(mk.outputs['Result'], lm.inputs[0]); nt.links.new(nz2.outputs['Fac'], lm.inputs[1])
-lr = nt.nodes.new('ShaderNodeMapRange'); lr.inputs['From Min'].default_value = 0.42; lr.inputs['From Max'].default_value = 0.62; nt.links.new(lm.outputs[0], lr.inputs['Value'])
+lr = nt.nodes.new('ShaderNodeMapRange'); lr.inputs['From Min'].default_value = 0.6; lr.inputs['From Max'].default_value = 0.72; nt.links.new(lm.outputs[0], lr.inputs['Value'])
 lt = tex_node(nt, T_LEAF['diff'], 'sRGB'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (22, 22, 22)
 uvn = nt.nodes.new('ShaderNodeTexCoord'); nt.links.new(uvn.outputs['UV'], mp.inputs[0]); nt.links.new(mp.outputs[0], lt.inputs[0])
 leaf = nt.nodes.new('ShaderNodeMix'); leaf.data_type = 'RGBA'; nt.links.new(lr.outputs['Result'], leaf.inputs['Factor']); nt.links.new(trod.outputs[2], leaf.inputs[6]); nt.links.new(lt.outputs['Color'], leaf.inputs[7])
@@ -90,26 +90,25 @@ for (cx, cy, sx, sy) in ((0, PW / 2, PL, 0.02), (0, -PW / 2, PL, 0.02), (PL / 2,
     box('pitwall', (cx, cy, -PD / 2), (sx, sy, PD), SOIL)
 box('pitfloor', (0, 0, -PD + 0.01), (PL, PW, 0.02), SOIL)
 bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=1, location=(0, 1.75, -0.05)); MD = bpy.context.object; MD.name = 'mound'
-MD.scale = (1.5, 0.75, 0.42)
-for v in MD.data.vertices: v.co += v.co.normalized() * 0.06 * noise.noise(v.co * 3.0)
+MD.scale = (1.7, 0.7, 0.32)
+for v in MD.data.vertices: v.co += v.co.normalized() * (0.12 * noise.noise(v.co * 2.2) + 0.05 * noise.noise(v.co * 7.0))
 for p in MD.data.polygons: p.use_smooth = True
 MD.data.materials.append(SOIL); snowcap(SOIL, lo=0.72, hi=0.95, amt=0.85)
 PLANK = pbr('plank', ph_tex('weathered_planks', '2k'), 1.0, lin(0x8a7a66))
-for dx in (-0.55, 0.55): box('plank', (dx, 0, 0.03), (0.22, PW + 0.9, 0.05), PLANK)
+for dx in (-0.55, 0.55): box('plank', (dx, 0, 0.02), (0.15, PW + 0.8, 0.035), PLANK)
 CF = glb('coffin_plain.glb'); ZINC = noisy('zinc', (0.17, 0.18, 0.19), (0.07, 0.07, 0.08), 0.5, 4, 0.55)
 ZINC.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0.85
 for o in CF:
     for i, m in enumerate(o.data.materials):
         if m and 'handle' not in m.name.lower(): o.data.materials[i] = ZINC
-cout, clo, chi = place(CF, (0, 0, 0.055), 0, size=2.0)
+cout, clo, chi = place(CF, (0, 0, 0.038), 0, size=2.0)
 if chi.x - clo.x < chi.y - clo.y:
     for o in cout: o.matrix_world = Matrix.Rotation(math.radians(90), 4, 'Z') @ o.matrix_world
     bpy.context.view_layer.update(); clo, chi = group_bbox(cout)
 snowcap(ZINC, lo=0.8, hi=0.97, amt=0.35)                     # a dusting of fresh snow on the lid
 STRAP = flat('strap', lin(0x4a3c2c), 0.85)
-for dx in (-0.6, 0.6): box('strap', (dx, 0, (clo.z + chi.z) / 2), (0.06, chi.y - clo.y + 0.06, chi.z - clo.z + 0.01), STRAP)
-for dx in (-0.6, 0.6):
-    for sy in (-1, 1): box('strapend', (dx, sy * (PW / 2 + 0.35), 0.02), (0.06, 0.6, 0.012), STRAP)
+for dx in (-0.6, 0.6):                                       # lowering ropes coiled on the snow at each side
+    for sy in (-1, 1): box('strapend', (dx, sy * (PW / 2 + 0.3), 0.006), (0.05, 0.45, 0.008), STRAP)
 
 # ---------- headstones: rows of varied, aged stones (pack + Victorian + scanned ledger), snow on every top ----------
 GP = glb('gravestone_pack.glb'); GV = sorted(GP, key=lambda o: o.name)
@@ -129,7 +128,7 @@ for row, yy in enumerate((-4.5, 6.0, 9.0, 12.0, 15.5, 19.0)):
             o_ = place([v], (x, y, -0.06), math.radians(rnd.uniform(-7, 7)), size=0.85 + rnd.uniform(-0.15, 0.45), axis=2)[0]
             for q in o_: q.rotation_euler.x += math.radians(rnd.uniform(-3, 3))                    # old stones lean a little
             STONES += o_
-STONES += place(LG, (-3.4, -1.6, -0.12), math.radians(4), size=2.2, axis=1)[0]                       # the scanned ledger stone beside her grave
+STONES += place(LG, (-4.6, 1.6, -0.12), math.radians(4), size=2.2, axis=1)[0]                       # the scanned ledger stone beside her grave
 cap_all(STONES, lo=0.6, hi=0.9)
 
 # ---------- trees: bare broadleaves near the grave, spruce and pine behind ----------
@@ -175,12 +174,12 @@ d0, peak = hdri_sun('snowy_cemetery', 0)
 az0 = math.atan2(d0.y, d0.x); rot = math.degrees(SUN_AZ - az0)
 for k in CEM: WORLD[k] = (WORLD[k][0], WORLD[k][1], WORLD[k][2], -rot)
 dS, _ = hdri_sun('snowy_cemetery', -rot); log('sun dir', tuple(round(c, 3) for c in dS), 'elev', round(math.degrees(math.asin(dS.z)), 1), 'peak', peak, 'rot', round(rot, 1))
-sd = bpy.data.lights.new('sun', 'SUN'); sd.energy = float(os.environ.get('SUN_E', '3.2')); sd.angle = math.radians(1.2); sd.color = (1.0, 0.9, 0.78)
+sd = bpy.data.lights.new('sun', 'SUN'); sd.energy = float(os.environ.get('SUN_E', '4.5')); sd.angle = math.radians(1.2); sd.color = (1.0, 0.9, 0.78)
 so = bpy.data.objects.new('sun', sd); sc.collection.objects.link(so); so.rotation_euler = (-dS).to_track_quat('-Z', 'Y').to_euler()
 # winter air: faint haze so the far trees and wall sit back
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 10, 6)); hz = bpy.context.object; hz.name = 'haze'; hz.scale = (70, 70, 14)
 hm = bpy.data.materials.new('haze'); hm.use_nodes = True; hn = hm.node_tree; hn.nodes.remove(hn.nodes['Principled BSDF'])
-vs = hn.nodes.new('ShaderNodeVolumePrincipled'); vs.inputs['Density'].default_value = float(os.environ.get('HAZE', '0.006')); vs.inputs['Color'].default_value = (0.85, 0.9, 1.0, 1)
+vs = hn.nodes.new('ShaderNodeVolumePrincipled'); vs.inputs['Density'].default_value = float(os.environ.get('HAZE', '0.0012')); vs.inputs['Color'].default_value = (0.85, 0.9, 1.0, 1)
 hn.links.new(vs.outputs[0], hn.nodes['Material Output'].inputs['Volume']); hz.data.materials.append(hm)
 
 # ---------- sixteen officers in two loose rows behind the grave, facing it; the photographer front right ----------
@@ -189,8 +188,10 @@ VAR = [f'pol_{i}' for i in range(1, 17)]                  # sixteen different me
 SRC = {}
 def officer(name, at, face_to):
     a_, _ = import_cast(name, at, face_to, False)
-    arms_down(a_, 'l', 0.05, 0.12, 0.15); arms_down(a_, 'r', 0.05, 0.12, 0.15)
+    arms_down(a_, 'l', 0.03, 0.06, 0.06); arms_down(a_, 'r', 0.03, 0.06, 0.06)
     for o in objs_of(a_):
+        if 'trench' in o.name.lower():
+            for m in o.data.materials: tint_mat(m, lin(rnd.choice((0x22252b, 0x1c2230, 0x2a2826))), 0.45, 1.0)
         for m in o.data.materials:
             if any(k in m.name.lower() for k in ('cap', 'coat', 'uniform', 'jacket')): snowcap(m, lo=0.9, hi=0.99, amt=0.25)
     return a_
@@ -204,6 +205,9 @@ for n_, (x, y) in enumerate(spots):
 PH = None
 if need('i04', 'i04f', 'i05'):
     PH, _ = import_cast('photog', (2.2, -3.6), (0.2, 3.0), False)
+    for o in objs_of(PH):
+        if 'trench' in o.name.lower():
+            for m in o.data.materials: tint_mat(m, lin(0x2c2a28), 0.45, 1.0)
     # elbows bent, hands up at the chest holding the camera (hidden by his own body from behind)
     for s in ('l', 'r'):
         sg = 1 if s == 'l' else -1
@@ -219,7 +223,7 @@ if need('i04', 'i04f', 'i05'):
 # ---------- cameras ----------
 OC = Vector((0, 3.2, 1.45))
 cams['i01'] = camera('i01', (0.35, -8.2, 1.55), (0.0, 3.2, 1.35), 45, (0, 3.0, 1.4), 5.6)                 # front: the sixteen, the grave between us
-cams['i02'] = camera('i02', (-4.6, -1.15, 0.42), (0.2, 0.15, 0.25), 50, (0, 0, 0.25), 2.2)               # low side: the grave sharp, officers soft
+cams['i02'] = camera('i02', (-4.3, -2.3, 0.6), (0.4, 0.9, 0.7), 50, (0, 0, 0.3), 2.2)               # low side: the grave sharp, officers soft
 cams['i03'] = camera('i03', (-0.95, -1.75, 1.35), (0.05, 0.05, 0.12), 45, (0, 0, 0.25), 4.0)               # close on the grave: coffin on the planks
 cams['i04'] = camera('i04', (3.6, -8.8, 1.75), (0.6, 2.6, 1.25), 35, (2.2, -3.6, 1.4), 8.0)                # wide: photographer front right, back to us
 if PH is not None:
