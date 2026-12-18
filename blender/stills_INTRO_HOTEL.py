@@ -33,6 +33,8 @@ place(ph_model('CoffeeTable_01'), (-3.0, 6.3, 0), 0, size=1.0, axis=0)
 place(ph_model('ArmChair_01'), (-4.9, 5.2, 0), math.radians(120), size=0.9, axis=2)
 ct_, clo_, chi_ = place(ph_model('ClassicConsole_01'), (0.95, 0.65, 0), math.radians(90), size=1.5, axis=0)    # the reception counter by the witness
 place(ph_model('mantel_clock_01'), (0.95, 1.0, chi_.z), math.radians(-90), size=0.3, axis=0)
+place(ph_model('GothicCabinet_01'), (0.2, 7.85, 0), math.pi, size=1.9, axis=2)
+place(ph_model('anthurium_botany_01'), (-4.4, 7.4, 0), 0, size=0.9, axis=2)
 ch_, _, _ = place(ph_model('Chandelier_01'), (-2.2, 3.6, 2.35), 0, size=0.75, axis=2)
 ln_, llo, lhi = place(ph_model('Lantern_01'), (-3.6, 6.3, 0.45), 0, size=0.32, axis=2)        # a lit lamp on the table behind her
 # practical lights: chandelier bulbs, the lantern, wall sconces; a soft warm key on her face from the lounge side
@@ -42,7 +44,7 @@ for sx in (-4.4, 0.2):
     lamp('sconce', (sx, 8.05, 2.0), (sx, 7, 1.5), 30, 0.08, (1.0, 0.6, 0.3), 'POINT')
 
 # ---------- cast ----------
-MAN_AT, WOM_AT = Vector((-1.85, 2.35)), Vector((-2.12, 3.12))      # the pair, a conversation apart; his back is to the witness
+MAN_AT, WOM_AT = Vector((-1.85, 2.35)), Vector((-2.57, 2.65))      # the pair side by side from the witness: his back three-quarters to us, her face toward us
 WIT_AT = Vector((0.45, 0.05))
 CHARS = CH_V2
 wo, wbody = import_cast('woman', tuple(WOM_AT), tuple(MAN_AT), False); arms_down(wo, 'l', 0.1, 0.12, 0.3); arms_down(wo, 'r', 0.05, 0.13, 0.25)
@@ -50,7 +52,7 @@ TINTS['mens_trench_coat'] = (0x26272b, 0.45)      # charcoal, not the detective'
 man, _ = import_cast('cop_a', tuple(MAN_AT), tuple(WOM_AT), False, drop=('cap',))
 arms_down(man, 'l', 0.05, 0.08, 0.15); arms_down(man, 'r', 0.05, 0.08, 0.15)
 CHARS = CH_FUN
-wit, _ = import_cast('witness', tuple(WIT_AT), (-1.9, 2.8), False)
+wit, _ = import_cast('witness', tuple(WIT_AT), (-2.5, 0.8), False)     # near profile, looking left across the frame at them
 arms_down(wit, 'l', 0.12, 0.1, 0.35); arms_down(wit, 'r', 0.12, 0.1, 0.35)
 CHARS = CH_V2
 # the woman looks up at the man, a touch of tilt
@@ -61,10 +63,12 @@ for o in objs_of(wo):
     nm = o.name.lower()
     if o is wbody or 'eyebrow' in nm or 'eyelash' in nm:
         sm = o.modifiers.new('sub', 'SUBSURF'); sm.levels = 0; sm.render_levels = 1
-    if 'eye' in nm and 'brow' not in nm and 'lash' not in nm:
+    if 'high-poly' in nm:     # MakeHuman's eyeballs
         for m in o.data.materials:
             b = pbsdf(m)
             if b: b.inputs['Roughness'].default_value = 0.08; b.inputs['Coat Weight'].default_value = 1.0; b.inputs['Coat Roughness'].default_value = 0.02
+    if 'ponytail' in nm:
+        for m in o.data.materials: desat(m, 0.8, 0.5)     # dark brown as in her other scenes
     if o is wbody:
         for m in o.data.materials:
             b = pbsdf(m)
@@ -88,9 +92,9 @@ lamp('wit_key', tuple(T_HEAD + Vector((-0.9, -0.9, 0.5))), tuple(T_HEAD), 30, 1.
 # ---------- cameras ----------
 # 7: the witness close and sharp on the right, in near-profile; the pair soft in the lounge on the left
 C7 = Vector((0.05, -1.15, 1.58))
-cams['i07'] = camera('i07', tuple(C7), (-0.55, 2.0, 1.45), 32, tuple(T_HEAD + Vector((0, 0, 0.08))), 1.4)
+cams['i07'] = camera('i07', tuple(C7), (-0.35, 2.0, 1.45), 32, tuple(T_HEAD + Vector((0, 0, 0.08))), 1.4)
 # 8: over his right shoulder onto her face; his head and shoulder a dark soft shape at frame left
-C8 = (M_HEAD.xy - d_mw * 0.75 + side * -0.32).to_3d() + Vector((0, 0, M_HEAD.z + 0.02))
+C8 = (M_HEAD.xy - d_mw * 0.7 + side * -0.42).to_3d() + Vector((0, 0, W_EYE.z + 0.06))     # at her eye level past his shoulder (she is a head shorter)
 cams['i08'] = camera('i08', tuple(C8), tuple(W_EYE + Vector((0, 0, -0.03))), 85, tuple(W_EYE), 2.0)
 log('cams', tuple(round(v, 2) for v in C7), tuple(round(v, 2) for v in C8))
 
