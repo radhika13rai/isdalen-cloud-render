@@ -70,7 +70,7 @@ for o in objs_of(wo):
     if 'ponytail' in nm:
         sm = o.modifiers.new('sub', 'SUBSURF'); sm.levels = 0; sm.render_levels = 1     # rounder cards, fewer cracks
         for m in o.data.materials:
-            desat(m, 0.8, 0.45); b = pbsdf(m)                 # dark brown as in her other scenes
+            tint_mat(m, lin(0x2e2018), 0.2, 0.85); b = pbsdf(m)     # dark brown as in her other scenes
             if not b: continue
             nt = m.node_tree; b.inputs['Roughness'].default_value = 0.42; b.inputs['Sheen Weight'].default_value = 0.4; b.inputs['Sheen Roughness'].default_value = 0.3
             wv = nt.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = 'Z'; wv.inputs['Scale'].default_value = 900; wv.inputs['Distortion'].default_value = 6
@@ -94,7 +94,7 @@ log('heads', tuple(round(v, 2) for v in W_HEAD), tuple(round(v, 2) for v in M_HE
 
 # key on her: soft warm source low and to the side, so half her face falls into shadow (the film keeps her half-hidden)
 d_mw = (WOM_AT - MAN_AT).normalized(); side = Vector((-d_mw.y, d_mw.x))
-KEY8 = lamp('her_key', tuple(W_EYE + (side * 1.4 - d_mw * 0.35).to_3d() + Vector((0, 0, 0.3))), tuple(W_EYE), 16, 0.7, (1.0, 0.84, 0.68))     # from her far side: the near cheek falls into shadow
+KEY8 = lamp('her_key', tuple(W_EYE + (side * 1.5 + d_mw * 0.25).to_3d() + Vector((0, 0, 0.3))), tuple(W_EYE), 20, 0.6, (1.0, 0.84, 0.68))     # from her far side: the near cheek falls into shadow
 RIM8 = lamp('her_rim', tuple(W_EYE + (-side * 0.6 + d_mw * 1.2).to_3d() + Vector((0, 0, 0.6))), tuple(W_EYE), 4, 0.4, (1.0, 0.7, 0.45))
 lamp('wit_key', tuple(T_HEAD + Vector((-0.9, -0.9, 0.5))), tuple(T_HEAD), 30, 1.0, (1.0, 0.82, 0.62))
 
@@ -108,12 +108,14 @@ cams['i08'] = camera('i08', tuple(C8), tuple(W_EYE + Vector((0, 0, -0.03)) + (si
 log('cams', tuple(round(v, 2) for v in C7), tuple(round(v, 2) for v in C8))
 # a lit wall lamp far behind her, beside her head: warm bokeh so the background reads as a room
 ray = (W_EYE - Vector(C8)); ray.z = 0; ray.normalize(); tw = (-5.9 - W_EYE.x) / ray.x if abs(ray.x) > 1e-3 else 3.0
-LP8 = W_EYE + ray * tw + Vector((-ray.y, ray.x, 0)) * 0.75; LP8.z = 1.8
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.09, location=tuple(LP8)); sh8 = bpy.context.object; sh8.name = 'sconce8'; sh8.scale = (1, 1, 1.3)
-sh8.data.materials.append(emis('sconce8', (1.0, 0.7, 0.42), 25.0)); lamp('sconce8L', tuple(LP8), tuple(LP8 - Vector((0, 0, 1))), 35, 0.1, (1.0, 0.6, 0.3), 'POINT')
+LP8 = W_EYE + ray * tw + Vector((-ray.y, ray.x, 0)) * 1.4; LP8.z = 1.65
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.04, location=tuple(LP8)); sh8 = bpy.context.object; sh8.name = 'sconce8'; sh8.scale = (1, 1, 1.3)
+sh8.data.materials.append(emis('sconce8', (1.0, 0.7, 0.42), 3.0)); lamp('sconce8L', tuple(LP8), tuple(LP8 - Vector((0, 0, 1))), 20, 0.1, (1.0, 0.6, 0.3), 'POINT')
 WORLD['i08'] = (0.12, 0.55, 0xffd9b0, HR)          # darker room in the close-up; the lamps carry it
 
-def F_INTRO(k): pass
+def F_INTRO(k):     # the close-up: room lights low so her one side light shapes the face
+    for n_, e_ in (('chand', 120), ('sconce', 30), ('sconce.001', 30), ('wit_key', 30)):
+        if n_ in bpy.data.lights: bpy.data.lights[n_].energy = e_ * (0.15 if k == 'i08' else 1.0)
 _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
 _tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_INTRO(k)")
 assert 'F_INTRO(k)' in _tail

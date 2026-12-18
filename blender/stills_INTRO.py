@@ -304,9 +304,13 @@ if PH is not None:
     cams['i05'] = camera('i05', tuple(LENS), tuple(LENS + (OC - LENS).normalized() * 10), 50, tuple(OC), 11.0)   # the photograph itself
     # flash moment (user 2026-12-18): close on the Speed Graphic from beside his right shoulder, not the whole photographer
     rgt_ = Vector((fwd_.y, -fwd_.x, 0)); SGC = Vector(((slo.x + shi.x) / 2, (slo.y + shi.y) / 2, (slo.z + shi.z) / 2))
-    cams['i04f'] = camera('i04f', tuple(SGC + rgt_ * 0.55 - fwd_ * 0.45 + Vector((0, 0, 0.28))), tuple(SGC + fwd_ * 2.2 + Vector((0, 0, 0.1))), 35, tuple(SGC), 5.6)
-    # the flash itself: a small bright disc in the reflector, seen only in the flash frame
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.045, location=tuple(FLASH_AT + fwd_ * 0.03)); FB_ = bpy.context.object; FB_.name = 'flashbulb'; FB_.scale = (1, 1, 0.5)
+    # over his right shoulder, looking down past it onto the camera in his hands; his body hides the hands
+    HD_ = nb + Vector((0, 0, 0.12))
+    cams['i04f'] = camera('i04f', tuple(HD_ + rgt_ * 0.24 - fwd_ * 0.32 + Vector((0, 0, 0.06))), tuple(SGC + fwd_ * 1.1 + Vector((0, 0, 0.05))), 28, tuple(SGC), 4.0)
+    # the flash itself: a bright bulb on the camera's side gun, seen only in the flash frame; the spot light fires from there
+    FBP = SGC + rgt_ * ((shi - slo).length * 0.32) + Vector((0, 0, (shi.z - slo.z) * 0.55))
+    bpy.data.objects['flash'].location = FBP + fwd_ * 0.04
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.03, location=tuple(FBP)); FB_ = bpy.context.object; FB_.name = 'flashbulb'
     FB_.data.materials.append(emis('flashbulb', (0.95, 0.97, 1.0), 400.0))
 # no flakes within 1.6 m of any lens (they read as giant blobs)
 import bmesh as _bm2
