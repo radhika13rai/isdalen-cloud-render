@@ -311,7 +311,7 @@ for e_ in SNOWS:
     cams['i04f'] = cams['i04']
 def F_INTRO(k):
     if PH is not None:
-        bpy.data.lights['flash'].energy = 900.0 if k == 'i04f' else 0.0
+        bpy.data.lights['flash'].energy = 5000.0 if k == 'i04f' else 0.0
         for o in [PH] + objs_of(PH) + list(sgo): o.hide_render = k not in ('i04', 'i04f')     # he is only in the wide shot
 _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
 _tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_INTRO(k)")

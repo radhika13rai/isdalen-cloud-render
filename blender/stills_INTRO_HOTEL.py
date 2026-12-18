@@ -1,0 +1,101 @@
+# ISDAL v2 — new opening, shots 7 and 8 (agreed 2026-12-18): a Bergen hotel lounge, 1970. One witness hears her say
+# "Ich komme bald" to a man. 7: the witness sharp, the woman and the man soft behind him. 8: over the man's shoulder
+# onto her speaking; his face is never shown.
+# User 2026-12-18: the existing woman (chars_v2), upgraded for the close-up (subdivided skin, wet eyes, soft key light).
+# Assets: Poly Haven CC0 only (reading_room HDRI, as her earlier hotel lobby s28a; dark_wooden_planks; ArmChair_01,
+# Sofa_01, ClassicConsole_01, CoffeeTable_01, Chandelier_01, mantel_clock_01, Lantern_01), placed and scaled only.
+# Cast: MakeHuman CC0 / CC BY clothes (scene/chars_v2 woman + cop_a as the man, scene/chars_funeral witness).
+import os, sys
+_here = os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1]))
+_srcF = open(os.path.join(_here, 'stills_F.py')).read()
+exec(compile(_srcF[:_srcF.index('# =================== 54')], 'stills_F_head', 'exec'))
+
+ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['i07', 'i08']
+HOT = ('i07', 'i08')
+for k in HOT: HDRI[k] = 'reading_room'
+HR = float(os.environ.get('HOTEL_ROT', '270'))
+WORLD.update({k: (0.22, 0.55, 0xffd9b0, HR) for k in HOT})      # evening: the room dim and warm, lamps do the work
+os.environ.setdefault('EXPO', '0.0')
+CH_V2 = CHARS; CH_FUN = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'chars_funeral')
+
+# ---------- the room: dark wood floor, a carpet, furniture for depth ----------
+T_FLOOR = ph_tex('dark_wooden_planks')
+bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 2, 0)); fl = bpy.context.object; fl.scale = (16, 16, 1)
+fl.data.materials.append(pbr('hfloor', T_FLOOR, 8, lin(0x5a4636), rough_mul=0.8))
+RUG = noisy('rug', lin(0x5a2a22), lin(0x2a1410), 0.95, 40, 0.5)
+box('rug', (-1.9, 3.2, 0.004), (3.2, 2.4, 0.008), RUG)
+# back wall far behind the pair (warm panelling tone) so the deep background is a room, not the bare HDRI
+WALL = noisy('hwall', lin(0x6b5440), lin(0x3a2a1e), 0.7, 6, 0.4)
+box('backwall', (-2.0, 8.2, 1.6), (12, 0.1, 3.2), WALL)
+box('sidewall', (-6.2, 3.0, 1.6), (0.1, 12, 3.2), WALL)
+place(ph_model('Sofa_01'), (-3.0, 7.4, 0), math.pi, size=2.0, axis=0)
+place(ph_model('CoffeeTable_01'), (-3.0, 6.3, 0), 0, size=1.0, axis=0)
+place(ph_model('ArmChair_01'), (-4.9, 5.2, 0), math.radians(120), size=0.9, axis=2)
+ct_, clo_, chi_ = place(ph_model('ClassicConsole_01'), (0.95, 0.65, 0), math.radians(90), size=1.5, axis=0)    # the reception counter by the witness
+place(ph_model('mantel_clock_01'), (0.95, 1.0, chi_.z), math.radians(-90), size=0.3, axis=0)
+ch_, _, _ = place(ph_model('Chandelier_01'), (-2.2, 3.6, 2.35), 0, size=0.75, axis=2)
+ln_, llo, lhi = place(ph_model('Lantern_01'), (-3.6, 6.3, 0.45), 0, size=0.32, axis=2)        # a lit lamp on the table behind her
+# practical lights: chandelier bulbs, the lantern, wall sconces; a soft warm key on her face from the lounge side
+lamp('chand', (-2.2, 3.6, 2.6), (-2.2, 3.6, 0), 120, 0.4, (1.0, 0.72, 0.45), 'POINT')
+lamp('lantern', ((llo.x + lhi.x) / 2, (llo.y + lhi.y) / 2, llo.z + 0.45 * (lhi.z - llo.z)), (-3, 6, 0), 25, 0.05, (1.0, 0.62, 0.32), 'POINT')
+for sx in (-4.4, 0.2):
+    lamp('sconce', (sx, 8.05, 2.0), (sx, 7, 1.5), 30, 0.08, (1.0, 0.6, 0.3), 'POINT')
+
+# ---------- cast ----------
+MAN_AT, WOM_AT = Vector((-1.85, 2.35)), Vector((-2.12, 3.12))      # the pair, a conversation apart; his back is to the witness
+WIT_AT = Vector((0.45, 0.05))
+CHARS = CH_V2
+wo, wbody = import_cast('woman', tuple(WOM_AT), tuple(MAN_AT), False); arms_down(wo, 'l', 0.1, 0.12, 0.3); arms_down(wo, 'r', 0.05, 0.13, 0.25)
+TINTS['mens_trench_coat'] = (0x26272b, 0.45)      # charcoal, not the detective's beige
+man, _ = import_cast('cop_a', tuple(MAN_AT), tuple(WOM_AT), False, drop=('cap',))
+arms_down(man, 'l', 0.05, 0.08, 0.15); arms_down(man, 'r', 0.05, 0.08, 0.15)
+CHARS = CH_FUN
+wit, _ = import_cast('witness', tuple(WIT_AT), (-1.9, 2.8), False)
+arms_down(wit, 'l', 0.12, 0.1, 0.35); arms_down(wit, 'r', 0.12, 0.1, 0.35)
+CHARS = CH_V2
+# the woman looks up at the man, a touch of tilt
+turn(wo, 'head', cdir(wo, 1, 0, 0), math.radians(-5)); turn(wo, 'head', cdir(wo, 0, 1, 0), math.radians(4))
+
+# ---------- the woman, upgraded for the close-up ----------
+for o in objs_of(wo):
+    nm = o.name.lower()
+    if o is wbody or 'eyebrow' in nm or 'eyelash' in nm:
+        sm = o.modifiers.new('sub', 'SUBSURF'); sm.levels = 0; sm.render_levels = 1
+    if 'eye' in nm and 'brow' not in nm and 'lash' not in nm:
+        for m in o.data.materials:
+            b = pbsdf(m)
+            if b: b.inputs['Roughness'].default_value = 0.08; b.inputs['Coat Weight'].default_value = 1.0; b.inputs['Coat Roughness'].default_value = 0.02
+    if o is wbody:
+        for m in o.data.materials:
+            b = pbsdf(m)
+            if b: b.inputs['Sheen Weight'].default_value = 0.15; b.inputs['Sheen Roughness'].default_value = 0.4     # fine peach fuzz on the cheek edge
+for a_ in (man, wit):
+    for o in objs_of(a_):
+        if o.name.lower().endswith('body') or 'body.' in o.name.lower():
+            sm = o.modifiers.new('sub', 'SUBSURF'); sm.levels = 0; sm.render_levels = 1
+
+hb = lambda a, b='head': a.matrix_world @ a.pose.bones[b].head
+W_HEAD, M_HEAD, T_HEAD = hb(wo), hb(man), hb(wit)
+W_EYE = W_HEAD + Vector((0, 0, 0.09)) + (MAN_AT - WOM_AT).normalized().to_3d() * 0.08
+log('heads', tuple(round(v, 2) for v in W_HEAD), tuple(round(v, 2) for v in M_HEAD), tuple(round(v, 2) for v in T_HEAD))
+
+# key on her: soft warm source low and to the side, so half her face falls into shadow (the film keeps her half-hidden)
+d_mw = (WOM_AT - MAN_AT).normalized(); side = Vector((-d_mw.y, d_mw.x))
+lamp('her_key', tuple(W_EYE + (side * 1.3 - d_mw * 0.9).to_3d() + Vector((0, 0, 0.35))), tuple(W_EYE), 22, 0.9, (1.0, 0.78, 0.55))
+lamp('her_rim', tuple(W_EYE + (-side * 0.9 + d_mw * 1.2).to_3d() + Vector((0, 0, 0.6))), tuple(W_EYE), 10, 0.5, (1.0, 0.7, 0.45))
+lamp('wit_key', tuple(T_HEAD + Vector((-0.9, -0.9, 0.5))), tuple(T_HEAD), 30, 1.0, (1.0, 0.82, 0.62))
+
+# ---------- cameras ----------
+# 7: the witness close and sharp on the right, in near-profile; the pair soft in the lounge on the left
+C7 = Vector((0.05, -1.15, 1.58))
+cams['i07'] = camera('i07', tuple(C7), (-0.55, 2.0, 1.45), 32, tuple(T_HEAD + Vector((0, 0, 0.08))), 1.4)
+# 8: over his right shoulder onto her face; his head and shoulder a dark soft shape at frame left
+C8 = (M_HEAD.xy - d_mw * 0.75 + side * -0.32).to_3d() + Vector((0, 0, M_HEAD.z + 0.02))
+cams['i08'] = camera('i08', tuple(C8), tuple(W_EYE + Vector((0, 0, -0.03))), 85, tuple(W_EYE), 2.0)
+log('cams', tuple(round(v, 2) for v in C7), tuple(round(v, 2) for v in C8))
+
+def F_INTRO(k): pass
+_tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
+_tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_INTRO(k)")
+assert 'F_INTRO(k)' in _tail
+exec(compile(_tail, 'stills_E_tail', 'exec'))
