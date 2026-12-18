@@ -15,7 +15,8 @@ ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['
 CEM = ('i01', 'i02', 'i03', 'i04', 'i04f', 'i05')
 for k in CEM: HDRI[k] = 'snowy_cemetery'
 SUN_AZ = math.radians(float(os.environ.get('SUN_AZ', '125')))     # sun behind the officers, to the left: long shadows run toward camera
-WORLD.update({k: (0.55, 0.55, 0xe8eeff, 0) for k in CEM})
+WORLD.update({k: (0.32, 0.35, 0xdde6f5, 0) for k in CEM})          # darker, colder, overcast (user 2026-12-18)
+os.environ.setdefault('EXPO', '-0.15')
 rnd = random.Random(1971)
 
 # ---------- snow-cap: every stone, tree and wall gets snow on its upward faces ----------
@@ -174,12 +175,12 @@ d0, peak = hdri_sun('snowy_cemetery', 0)
 az0 = math.atan2(d0.y, d0.x); rot = math.degrees(SUN_AZ - az0)
 for k in CEM: WORLD[k] = (WORLD[k][0], WORLD[k][1], WORLD[k][2], -rot)
 dS, _ = hdri_sun('snowy_cemetery', -rot); log('sun dir', tuple(round(c, 3) for c in dS), 'elev', round(math.degrees(math.asin(dS.z)), 1), 'peak', peak, 'rot', round(rot, 1))
-sd = bpy.data.lights.new('sun', 'SUN'); sd.energy = float(os.environ.get('SUN_E', '4.5')); sd.angle = math.radians(1.2); sd.color = (1.0, 0.9, 0.78)
+sd = bpy.data.lights.new('sun', 'SUN'); sd.energy = float(os.environ.get('SUN_E', '1.1')); sd.angle = math.radians(9.0); sd.color = (0.95, 0.9, 0.85)     # veiled sun: soft, weak shadows
 so = bpy.data.objects.new('sun', sd); sc.collection.objects.link(so); so.rotation_euler = (-dS).to_track_quat('-Z', 'Y').to_euler()
 # winter air: faint haze so the far trees and wall sit back
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 10, 6)); hz = bpy.context.object; hz.name = 'haze'; hz.scale = (70, 70, 14)
 hm = bpy.data.materials.new('haze'); hm.use_nodes = True; hn = hm.node_tree; hn.nodes.remove(hn.nodes['Principled BSDF'])
-vs = hn.nodes.new('ShaderNodeVolumePrincipled'); vs.inputs['Density'].default_value = float(os.environ.get('HAZE', '0.0012')); vs.inputs['Color'].default_value = (0.85, 0.9, 1.0, 1)
+vs = hn.nodes.new('ShaderNodeVolumePrincipled'); vs.inputs['Density'].default_value = float(os.environ.get('HAZE', '0.004')); vs.inputs['Color'].default_value = (0.75, 0.8, 0.88, 1)
 hn.links.new(vs.outputs[0], hn.nodes['Material Output'].inputs['Volume']); hz.data.materials.append(hm)
 
 # ---------- sixteen officers in two loose rows behind the grave, facing it; the photographer front right ----------
@@ -222,6 +223,72 @@ if need('i04', 'i04f', 'i05'):
     FLASH_AT = Vector(((slo.x + shi.x) / 2, (slo.y + shi.y) / 2, shi.z - 0.04))
     fl = lamp('flash', FLASH_AT + fwd_ * 0.05, FLASH_AT + fwd_ * 5, 0.0, 0.12, (0.92, 0.95, 1.0), 'AREA')
     LENS = Vector(((slo.x + shi.x) / 2, (slo.y + shi.y) / 2, slo.z + (shi.z - slo.z) * 0.45)) + fwd_ * 0.12
+
+
+# ---------- trodden path from the gate to the grave and footprints round it (user 2026-12-18) ----------
+def ground_z(x, y):                                           # same relief formula as the ground grid (ignores people and stones)
+    h = 0.06 * noise.noise(Vector((x * 0.18, y * 0.18, 0.3))) + 0.025 * noise.noise(Vector((x * 0.9, y * 0.9, 1.7)))
+    r = math.hypot(x / 2.2, y / 1.6)
+    return h * (min(1.0, max(0.0, (r - 1.0) / 1.5)) * 0.8 + 0.2)
+SLUSH = bpy.data.materials.new('slush'); SLUSH.use_nodes = True; sb_ = pbsdf(SLUSH)
+sb_.inputs['Base Color'].default_value = (*lin(0x8d939c), 1); sb_.inputs['Roughness'].default_value = 0.55
+sb_.inputs['Subsurface Weight'].default_value = 0.1
+snt = SLUSH.node_tree; bmp = snt.nodes.new('ShaderNodeBump'); bn = snt.nodes.new('ShaderNodeTexNoise'); bn.inputs['Scale'].default_value = 40; bn.inputs['Detail'].default_value = 6
+snt.links.new(bn.outputs['Fac'], bmp.inputs['Height']); bmp.inputs['Strength'].default_value = 0.35; snt.links.new(bmp.outputs['Normal'], sb_.inputs['Normal'])
+DENT = bpy.data.materials.new('footprint'); DENT.use_nodes = True; db_ = pbsdf(DENT)
+db_.inputs['Base Color'].default_value = (*lin(0x9aa3b0), 1); db_.inputs['Roughness'].default_value = 0.7
+bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=1, location=(0, 0, -50)); FP = bpy.context.object; FP.name = 'fp_src'
+FP.scale = (0.13, 0.055, 0.02); FP.data.materials.append(DENT)
+for p_ in FP.data.polygons: p_.use_smooth = True
+def footprint(x, y, ang):
+    o = FP.copy(); sc.collection.objects.link(o); o.location = (x, y, ground_z(x, y) - 0.014); o.rotation_euler.z = ang
+fr = random.Random(7)
+# path: gate (0, 26) to the officers' rows; a walked strip of grey slush with prints along it
+for i in range(140):
+    t = i / 139.0; y = 25.0 - t * 20.0; x = 0.35 * math.sin(t * 5.0) + fr.uniform(-0.45, 0.45)
+    footprint(x, y, math.radians(90 + fr.uniform(-25, 25)))
+bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 15.0, 0)); PA = bpy.context.object; PA.name = 'path_slush'; PA.scale = (1.3, 20.5, 1)
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+sub = PA.modifiers.new('sub', 'SUBSURF'); sub.subdivision_type = 'SIMPLE'; sub.levels = 6; sub.render_levels = 6
+bpy.ops.object.modifier_apply(modifier='sub')
+for v in PA.data.vertices:
+    v.co.z = ground_z(v.co.x, v.co.y + 15.0) + 0.004
+    v.co.x *= 1.0 + 0.35 * noise.noise(Vector((0, (v.co.y + 15) * 0.3, 2.0)))
+PA.data.materials.append(SLUSH)
+# prints all round the grave where people stood and walked, avoiding the pit
+for i in range(260):
+    a = fr.uniform(0, math.tau); r = fr.uniform(1.0, 4.2); x = 2.6 * r / 2.0 * math.cos(a); y = 1.7 * r / 1.6 * math.sin(a) + 1.2
+    if abs(x) < PL / 2 + 0.25 and abs(y) < PW / 2 + 0.25: continue
+    footprint(x, y, fr.uniform(0, math.tau))
+
+# ---------- falling snow, real 3D flakes at every depth ----------
+snowfall('snow_far', (0, 8, 0), (40, 40, 9), 45000, 0.014, 11)
+snowfall('snow_near', (0, -5, 0), (14, 8, 4), 9000, 0.009, 12)
+
+# ---------- wool: sheen and fine weave on every coat, tunic and cap ----------
+def woolify(m):
+    b = pbsdf(m)
+    if not b or m.get('wool'): return
+    nt = m.node_tree; b.inputs['Sheen Weight'].default_value = 0.35; b.inputs['Sheen Roughness'].default_value = 0.55
+    b.inputs['Roughness'].default_value = max(0.8, b.inputs['Roughness'].default_value) if not b.inputs['Roughness'].links else b.inputs['Roughness'].default_value
+    bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.12; bp.inputs['Distance'].default_value = 0.002
+    tw = nt.nodes.new('ShaderNodeTexWave'); tw.inputs['Scale'].default_value = 260; tw.inputs['Distortion'].default_value = 3; tw.inputs['Detail'].default_value = 2
+    tn = nt.nodes.new('ShaderNodeTexNoise'); tn.inputs['Scale'].default_value = 900; mx = nt.nodes.new('ShaderNodeMath'); mx.operation = 'ADD'
+    nt.links.new(tw.outputs['Fac'], mx.inputs[0]); nt.links.new(tn.outputs['Fac'], mx.inputs[1]); nt.links.new(mx.outputs[0], bp.inputs['Height'])
+    nl = b.inputs['Normal'].links
+    if nl: nt.links.new(nl[0].from_socket, bp.inputs['Normal'])
+    nt.links.new(bp.outputs['Normal'], b.inputs['Normal']); m['wool'] = 1
+for a_ in OFF + ([PH] if PH is not None else []):
+    for o in objs_of(a_):
+        for m in o.data.materials:
+            if m and any(k in m.name.lower() for k in ('coat', 'uniform', 'jacket', 'pants', 'cap', 'trench', 'fedora', 'tie')): woolify(m)
+
+# ---------- heads bowed a little, each man slightly differently ----------
+hr = random.Random(16)
+for a_ in OFF:
+    L = cdir(a_, 1, 0, 0)
+    turn(a_, 'neck_01', L, math.radians(hr.uniform(6, 14))); turn(a_, 'head', L, math.radians(hr.uniform(4, 12)))
+    turn(a_, 'head', Vector((0, 0, 1)), math.radians(hr.uniform(-6, 6)))
 
 # ---------- cameras ----------
 OC = Vector((0, 3.2, 1.45))
