@@ -96,7 +96,7 @@ for p in MD.data.polygons: p.use_smooth = True
 MD.data.materials.append(SOIL); snowcap(SOIL, lo=0.72, hi=0.95, amt=0.85)
 PLANK = pbr('plank', ph_tex('weathered_planks', '2k'), 1.0, lin(0x8a7a66))
 for dx in (-0.55, 0.55): box('plank', (dx, 0, 0.02), (0.15, PW + 0.8, 0.035), PLANK)
-CF = glb('coffin_plain.glb'); ZINC = noisy('zinc', (0.17, 0.18, 0.19), (0.07, 0.07, 0.08), 0.5, 4, 0.55)
+CF = glb('coffin_plain.glb'); ZINC = noisy('zinc', (0.2, 0.21, 0.22), (0.08, 0.08, 0.09), 0.38, 9, 0.7)
 ZINC.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0.85
 for o in CF:
     for i, m in enumerate(o.data.materials):
@@ -105,7 +105,7 @@ cout, clo, chi = place(CF, (0, 0, 0.038), 0, size=2.0)
 if chi.x - clo.x < chi.y - clo.y:
     for o in cout: o.matrix_world = Matrix.Rotation(math.radians(90), 4, 'Z') @ o.matrix_world
     bpy.context.view_layer.update(); clo, chi = group_bbox(cout)
-snowcap(ZINC, lo=0.8, hi=0.97, amt=0.35)                     # a dusting of fresh snow on the lid
+snowcap(ZINC, lo=0.8, hi=0.97, amt=0.6)                     # a dusting of fresh snow on the lid
 STRAP = flat('strap', lin(0x4a3c2c), 0.85)
 for dx in (-0.6, 0.6):                                       # lowering ropes coiled on the snow at each side
     for sy in (-1, 1): box('strapend', (dx, sy * (PW / 2 + 0.3), 0.006), (0.05, 0.45, 0.008), STRAP)
@@ -186,9 +186,12 @@ hn.links.new(vs.outputs[0], hn.nodes['Material Output'].inputs['Volume']); hz.da
 CHARS = os.path.join(os.path.dirname(CHARS.rstrip('/')), 'chars_funeral')
 VAR = [f'pol_{i}' for i in range(1, 17)]                  # sixteen different men (user 2026-12-18)
 SRC = {}
+def legs_together(a_):                                       # standing at attention, feet close, not the A-pose straddle
+    for s_, sg in (('l', 1), ('r', -1)):
+        aim(a_, f'thigh_{s_}', cdir(a_, sg * 0.035, 0.0, -1)); aim(a_, f'calf_{s_}', cdir(a_, sg * 0.01, -0.01, -1))
 def officer(name, at, face_to):
     a_, _ = import_cast(name, at, face_to, False)
-    arms_down(a_, 'l', 0.03, 0.06, 0.06); arms_down(a_, 'r', 0.03, 0.06, 0.06)
+    arms_down(a_, 'l', 0.03, 0.06, 0.06); arms_down(a_, 'r', 0.03, 0.06, 0.06); legs_together(a_)
     for o in objs_of(a_):
         if 'trench' in o.name.lower():
             for m in o.data.materials: tint_mat(m, lin(rnd.choice((0x22252b, 0x1c2230, 0x2a2826))), 0.45, 1.0)
@@ -204,7 +207,7 @@ for n_, (x, y) in enumerate(spots):
     OFF.append(officer(VAR[order[n_]], (x, y), (x * 0.25, -2.0)))
 PH = None
 if need('i04', 'i04f', 'i05'):
-    PH, _ = import_cast('photog', (2.2, -3.6), (0.2, 3.0), False)
+    PH, _ = import_cast('photog', (2.2, -3.6), (0.2, 3.0), False); legs_together(PH)
     for o in objs_of(PH):
         if 'trench' in o.name.lower():
             for m in o.data.materials: tint_mat(m, lin(0x2c2a28), 0.45, 1.0)
@@ -223,7 +226,7 @@ if need('i04', 'i04f', 'i05'):
 # ---------- cameras ----------
 OC = Vector((0, 3.2, 1.45))
 cams['i01'] = camera('i01', (0.35, -8.2, 1.55), (0.0, 3.2, 1.35), 45, (0, 3.0, 1.4), 5.6)                 # front: the sixteen, the grave between us
-cams['i02'] = camera('i02', (-4.3, -2.3, 0.6), (0.4, 0.9, 0.7), 50, (0, 0, 0.3), 2.2)               # low side: the grave sharp, officers soft
+cams['i02'] = camera('i02', (-7.6, -3.4, 0.45), (0.3, 0.8, 0.55), 85, (0, 0, 0.3), 1.4)               # low side: the grave sharp, officers soft
 cams['i03'] = camera('i03', (-0.95, -1.75, 1.35), (0.05, 0.05, 0.12), 45, (0, 0, 0.25), 4.0)               # close on the grave: coffin on the planks
 cams['i04'] = camera('i04', (3.6, -8.8, 1.75), (0.6, 2.6, 1.25), 35, (2.2, -3.6, 1.4), 8.0)                # wide: photographer front right, back to us
 if PH is not None:
