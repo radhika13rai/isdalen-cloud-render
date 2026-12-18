@@ -304,11 +304,16 @@ if PH is not None:
     cams['i05'] = camera('i05', tuple(LENS), tuple(LENS + (OC - LENS).normalized() * 10), 50, tuple(OC), 11.0)   # the photograph itself
     # flash moment (user 2026-12-18): close on the Speed Graphic from beside his right shoulder, not the whole photographer
     rgt_ = Vector((fwd_.y, -fwd_.x, 0)); SGC = Vector(((slo.x + shi.x) / 2, (slo.y + shi.y) / 2, (slo.z + shi.z) / 2))
+    # plain dark felt on his hat: the asset's patchy texture read as torn snow from above (user 2026-12-18)
+    FELT = flat('felt', lin(0x1e1d1f), 0.85)
+    for o in objs_of(PH):
+        if any(t in o.name.lower() for t in ('hat', 'fedora', 'trilby')):
+            o.data.materials.clear(); o.data.materials.append(FELT); woolify(FELT) if 'woolify' in globals() else None
     # over his right shoulder, looking down past it onto the camera in his hands; his body hides the hands
     HD_ = nb + Vector((0, 0, 0.12))
-    cams['i04f'] = camera('i04f', tuple(HD_ + rgt_ * 0.17 - fwd_ * 0.3 + Vector((0, 0, 0.13))), tuple(SGC + fwd_ * 1.1 + Vector((0, 0, 0.05))), 28, tuple(SGC), 4.0)
+    cams['i04f'] = camera('i04f', tuple(HD_ + rgt_ * 0.17 - fwd_ * 0.3 + Vector((0, 0, 0.13))), tuple(SGC + fwd_ * 1.1 + Vector((0, 0, 0.27))), 28, tuple(SGC), 4.0)     # framed above his hands
     # the flash itself: a bright bulb on the camera's side gun, seen only in the flash frame; the spot light fires from there
-    FBP = SGC + rgt_ * ((shi - slo).length * 0.32) + Vector((0, 0, (shi.z - slo.z) * 0.55))
+    FBP = SGC + rgt_ * ((shi - slo).length * 0.32) + Vector((0, 0, (shi.z - slo.z) * 0.55 + 0.1))     # flash gun raised on its bar
     bpy.data.objects['flash'].location = FBP + fwd_ * 0.04
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.012, location=tuple(FBP)); FB_ = bpy.context.object; FB_.name = 'flashbulb'
     FB_.data.materials.append(emis('flashbulb', (0.95, 0.97, 1.0), 400.0))
