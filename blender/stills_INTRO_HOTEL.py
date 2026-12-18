@@ -92,10 +92,10 @@ lamp('wit_key', tuple(T_HEAD + Vector((-0.9, -0.9, 0.5))), tuple(T_HEAD), 30, 1.
 # ---------- cameras ----------
 # 7: the witness close and sharp on the right, in near-profile; the pair soft in the lounge on the left
 C7 = Vector((0.05, -1.15, 1.58))
-cams['i07'] = camera('i07', tuple(C7), (-0.35, 2.0, 1.45), 32, tuple(T_HEAD + Vector((0, 0, 0.08))), 1.4)
+cams['i07'] = camera('i07', tuple(C7), (-0.5, 2.0, 1.45), 30, tuple(T_HEAD + Vector((0, 0, 0.08))), 1.4)
 # 8: over his right shoulder onto her face; his head and shoulder a dark soft shape at frame left
-C8 = (M_HEAD.xy - d_mw * 0.7 + side * -0.42).to_3d() + Vector((0, 0, W_EYE.z + 0.06))     # at her eye level past his shoulder (she is a head shorter)
-cams['i08'] = camera('i08', tuple(C8), tuple(W_EYE + Vector((0, 0, -0.03))), 85, tuple(W_EYE), 2.0)
+C8 = (M_HEAD.xy - d_mw * 0.55 + side * -0.68).to_3d() + Vector((0, 0, W_EYE.z + 0.06))     # at her eye level past his shoulder (she is a head shorter)
+cams['i08'] = camera('i08', tuple(C8), tuple(W_EYE + Vector((0, 0, -0.03)) + (side * 0.12).to_3d()), 75, tuple(W_EYE), 2.0)
 log('cams', tuple(round(v, 2) for v in C7), tuple(round(v, 2) for v in C8))
 
 def F_INTRO(k): pass
