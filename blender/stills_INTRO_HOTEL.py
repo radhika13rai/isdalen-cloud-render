@@ -72,7 +72,7 @@ for o in objs_of(wo):
         for m in o.data.materials:
             tint_mat(m, lin(0x2e2018), 0.2, 0.85); b = pbsdf(m)     # dark brown as in her other scenes
             if not b: continue
-            nt = m.node_tree; b.inputs['Roughness'].default_value = 0.42; b.inputs['Sheen Weight'].default_value = 0.4; b.inputs['Sheen Roughness'].default_value = 0.3
+            nt = m.node_tree; b.inputs['Roughness'].default_value = 0.38; b.inputs['Sheen Weight'].default_value = 0.0     # sheen frosted it grey
             wv = nt.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = 'Z'; wv.inputs['Scale'].default_value = 900; wv.inputs['Distortion'].default_value = 6
             bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.35; bp.inputs['Distance'].default_value = 0.001
             nt.links.new(wv.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])     # fine strands along the hair

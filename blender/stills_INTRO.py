@@ -306,11 +306,11 @@ if PH is not None:
     rgt_ = Vector((fwd_.y, -fwd_.x, 0)); SGC = Vector(((slo.x + shi.x) / 2, (slo.y + shi.y) / 2, (slo.z + shi.z) / 2))
     # over his right shoulder, looking down past it onto the camera in his hands; his body hides the hands
     HD_ = nb + Vector((0, 0, 0.12))
-    cams['i04f'] = camera('i04f', tuple(HD_ + rgt_ * 0.24 - fwd_ * 0.32 + Vector((0, 0, 0.06))), tuple(SGC + fwd_ * 1.1 + Vector((0, 0, 0.05))), 28, tuple(SGC), 4.0)
+    cams['i04f'] = camera('i04f', tuple(HD_ + rgt_ * 0.17 - fwd_ * 0.3 + Vector((0, 0, 0.13))), tuple(SGC + fwd_ * 1.1 + Vector((0, 0, 0.05))), 28, tuple(SGC), 4.0)
     # the flash itself: a bright bulb on the camera's side gun, seen only in the flash frame; the spot light fires from there
     FBP = SGC + rgt_ * ((shi - slo).length * 0.32) + Vector((0, 0, (shi.z - slo.z) * 0.55))
     bpy.data.objects['flash'].location = FBP + fwd_ * 0.04
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.03, location=tuple(FBP)); FB_ = bpy.context.object; FB_.name = 'flashbulb'
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.012, location=tuple(FBP)); FB_ = bpy.context.object; FB_.name = 'flashbulb'
     FB_.data.materials.append(emis('flashbulb', (0.95, 0.97, 1.0), 400.0))
 # no flakes within 1.6 m of any lens (they read as giant blobs)
 import bmesh as _bm2
@@ -323,6 +323,11 @@ def F_INTRO(k):
         bpy.data.lights['flash'].energy = 5000.0 if k == 'i04f' else 0.0
         for o in [PH] + objs_of(PH) + list(sgo): o.hide_render = k not in ('i04', 'i04f')     # he is only in the wide shot
         FB_.hide_render = k != 'i04f'
+        sc.use_nodes = k == 'i04f'          # a real flash blooms: soft glare round the bulb in the flash frame only
+        if k == 'i04f' and not sc.node_tree.nodes.get('Glare'):
+            nt_ = sc.node_tree; rl_ = nt_.nodes.get('Render Layers') or nt_.nodes.new('CompositorNodeRLayers'); co_ = nt_.nodes.get('Composite') or nt_.nodes.new('CompositorNodeComposite')
+            gl_ = nt_.nodes.new('CompositorNodeGlare'); gl_.name = 'Glare'; gl_.glare_type = 'FOG_GLOW'; gl_.quality = 'HIGH'; gl_.size = 8; gl_.threshold = 4.0
+            nt_.links.new(rl_.outputs['Image'], gl_.inputs['Image']); nt_.links.new(gl_.outputs['Image'], co_.inputs['Image'])
 _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
 _tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_INTRO(k)")
 assert 'F_INTRO(k)' in _tail
