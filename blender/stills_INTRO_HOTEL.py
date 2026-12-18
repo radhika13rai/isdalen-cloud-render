@@ -66,13 +66,22 @@ for o in objs_of(wo):
     if 'high-poly' in nm:     # MakeHuman's eyeballs
         for m in o.data.materials:
             b = pbsdf(m)
-            if b: b.inputs['Roughness'].default_value = 0.08; b.inputs['Coat Weight'].default_value = 1.0; b.inputs['Coat Roughness'].default_value = 0.02
+            if b: b.inputs['Roughness'].default_value = 0.22; b.inputs['Coat Weight'].default_value = 0.25; b.inputs['Coat Roughness'].default_value = 0.12     # user 2026-12-18: less shine
     if 'ponytail' in nm:
-        for m in o.data.materials: desat(m, 0.8, 0.5)     # dark brown as in her other scenes
+        sm = o.modifiers.new('sub', 'SUBSURF'); sm.levels = 0; sm.render_levels = 1     # rounder cards, fewer cracks
+        for m in o.data.materials:
+            desat(m, 0.8, 0.45); b = pbsdf(m)                 # dark brown as in her other scenes
+            if not b: continue
+            nt = m.node_tree; b.inputs['Roughness'].default_value = 0.42; b.inputs['Sheen Weight'].default_value = 0.4; b.inputs['Sheen Roughness'].default_value = 0.3
+            wv = nt.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = 'Z'; wv.inputs['Scale'].default_value = 900; wv.inputs['Distortion'].default_value = 6
+            bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.35; bp.inputs['Distance'].default_value = 0.001
+            nt.links.new(wv.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])     # fine strands along the hair
     if o is wbody:
         for m in o.data.materials:
             b = pbsdf(m)
-            if b: b.inputs['Sheen Weight'].default_value = 0.15; b.inputs['Sheen Roughness'].default_value = 0.4     # fine peach fuzz on the cheek edge
+            if b:
+                b.inputs['Sheen Weight'].default_value = 0.12; b.inputs['Sheen Roughness'].default_value = 0.4     # fine peach fuzz on the cheek edge
+                b.inputs['Specular IOR Level'].default_value = 0.3; desat(m, 0.82, 0.98)     # less orange, less shine
 for a_ in (man, wit):
     for o in objs_of(a_):
         if o.name.lower().endswith('body') or 'body.' in o.name.lower():
@@ -85,8 +94,8 @@ log('heads', tuple(round(v, 2) for v in W_HEAD), tuple(round(v, 2) for v in M_HE
 
 # key on her: soft warm source low and to the side, so half her face falls into shadow (the film keeps her half-hidden)
 d_mw = (WOM_AT - MAN_AT).normalized(); side = Vector((-d_mw.y, d_mw.x))
-lamp('her_key', tuple(W_EYE + (side * 1.3 - d_mw * 0.9).to_3d() + Vector((0, 0, 0.35))), tuple(W_EYE), 22, 0.9, (1.0, 0.78, 0.55))
-lamp('her_rim', tuple(W_EYE + (-side * 0.9 + d_mw * 1.2).to_3d() + Vector((0, 0, 0.6))), tuple(W_EYE), 10, 0.5, (1.0, 0.7, 0.45))
+KEY8 = lamp('her_key', tuple(W_EYE + (side * 1.4 - d_mw * 0.35).to_3d() + Vector((0, 0, 0.3))), tuple(W_EYE), 16, 0.7, (1.0, 0.84, 0.68))     # from her far side: the near cheek falls into shadow
+RIM8 = lamp('her_rim', tuple(W_EYE + (-side * 0.6 + d_mw * 1.2).to_3d() + Vector((0, 0, 0.6))), tuple(W_EYE), 4, 0.4, (1.0, 0.7, 0.45))
 lamp('wit_key', tuple(T_HEAD + Vector((-0.9, -0.9, 0.5))), tuple(T_HEAD), 30, 1.0, (1.0, 0.82, 0.62))
 
 # ---------- cameras ----------
@@ -97,6 +106,12 @@ cams['i07'] = camera('i07', tuple(C7), (-0.5, 2.0, 1.45), 30, tuple(T_HEAD + Vec
 C8 = (M_HEAD.xy - d_mw * 0.55 + side * -0.68).to_3d() + Vector((0, 0, W_EYE.z + 0.06))     # at her eye level past his shoulder (she is a head shorter)
 cams['i08'] = camera('i08', tuple(C8), tuple(W_EYE + Vector((0, 0, -0.03)) + (side * 0.12).to_3d()), 75, tuple(W_EYE), 2.0)
 log('cams', tuple(round(v, 2) for v in C7), tuple(round(v, 2) for v in C8))
+# a lit wall lamp far behind her, beside her head: warm bokeh so the background reads as a room
+ray = (W_EYE - Vector(C8)); ray.z = 0; ray.normalize(); tw = (-5.9 - W_EYE.x) / ray.x if abs(ray.x) > 1e-3 else 3.0
+LP8 = W_EYE + ray * tw + Vector((-ray.y, ray.x, 0)) * 0.75; LP8.z = 1.8
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.09, location=tuple(LP8)); sh8 = bpy.context.object; sh8.name = 'sconce8'; sh8.scale = (1, 1, 1.3)
+sh8.data.materials.append(emis('sconce8', (1.0, 0.7, 0.42), 25.0)); lamp('sconce8L', tuple(LP8), tuple(LP8 - Vector((0, 0, 1))), 35, 0.1, (1.0, 0.6, 0.3), 'POINT')
+WORLD['i08'] = (0.12, 0.55, 0xffd9b0, HR)          # darker room in the close-up; the lamps carry it
 
 def F_INTRO(k): pass
 _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]

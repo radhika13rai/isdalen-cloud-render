@@ -302,17 +302,23 @@ cams['i03'] = camera('i03', (-0.95, -1.75, 1.35), (0.05, 0.05, 0.12), 45, (0, 0,
 cams['i04'] = camera('i04', (3.6, -8.8, 1.75), (0.6, 2.6, 1.25), 35, (2.2, -3.6, 1.4), 8.0)                # wide: photographer front right, back to us
 if PH is not None:
     cams['i05'] = camera('i05', tuple(LENS), tuple(LENS + (OC - LENS).normalized() * 10), 50, tuple(OC), 11.0)   # the photograph itself
+    # flash moment (user 2026-12-18): close on the Speed Graphic from beside his right shoulder, not the whole photographer
+    rgt_ = Vector((fwd_.y, -fwd_.x, 0)); SGC = Vector(((slo.x + shi.x) / 2, (slo.y + shi.y) / 2, (slo.z + shi.z) / 2))
+    cams['i04f'] = camera('i04f', tuple(SGC + rgt_ * 0.55 - fwd_ * 0.45 + Vector((0, 0, 0.28))), tuple(SGC + fwd_ * 2.2 + Vector((0, 0, 0.1))), 35, tuple(SGC), 5.6)
+    # the flash itself: a small bright disc in the reflector, seen only in the flash frame
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.045, location=tuple(FLASH_AT + fwd_ * 0.03)); FB_ = bpy.context.object; FB_.name = 'flashbulb'; FB_.scale = (1, 1, 0.5)
+    FB_.data.materials.append(emis('flashbulb', (0.95, 0.97, 1.0), 400.0))
 # no flakes within 1.6 m of any lens (they read as giant blobs)
 import bmesh as _bm2
 CAMP = [o.matrix_world.translation.copy() for o in bpy.data.objects if o.type == 'CAMERA']
 for e_ in SNOWS:
     bm = _bm2.new(); bm.from_mesh(e_.data); mw = e_.matrix_world
     _bm2.ops.delete(bm, geom=[v for v in bm.verts if min((mw @ v.co - c).length for c in CAMP) < 1.6], context='VERTS'); bm.to_mesh(e_.data); bm.free()
-    cams['i04f'] = cams['i04']
 def F_INTRO(k):
     if PH is not None:
         bpy.data.lights['flash'].energy = 5000.0 if k == 'i04f' else 0.0
         for o in [PH] + objs_of(PH) + list(sgo): o.hide_render = k not in ('i04', 'i04f')     # he is only in the wide shot
+        FB_.hide_render = k != 'i04f'
 _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
 _tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_INTRO(k)")
 assert 'F_INTRO(k)' in _tail
