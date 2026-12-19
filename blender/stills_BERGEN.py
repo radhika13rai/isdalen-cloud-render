@@ -119,7 +119,7 @@ if _pip((_a + _b) / 2 + _o * 0.5, _P): _o = -_o
 _G = _HJ['ground']; _m = (_a + _b) / 2
 def _mm(v): return tuple(x * SC for x in v)
 _c6 = _b                                                    # the hotel's north corner, where the dead-end street meets the main road
-camera('b03', _mm(_m + _t * 17 + _o * 7 + Vector((0, 0, _G + 21))), _mm(_m - _t * 2 + Vector((0, 0, _G + 7))), 35, 32.0, _mm(_m + Vector((0, 0, _G + 7))))   # above the dead-end street, down onto the long front
+camera('b03', _mm(_m + _t * 17 + _o * 7 + Vector((0, 0, _G + 21))), _mm(_m - _t * 2 + Vector((0, 0, _G + 7))), 35, 90.0, _mm(_m + Vector((0, 0, _G + 7))))   # above the dead-end street, down onto the long front
 camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - _t * 12 + _o * 1.5 + Vector((0, 0, _G + 7.5))), 24, 64.0, _mm(_m - _t * 2 + Vector((0, 0, _G + 6))))  # street level in that street, a pedestrian's eye along the facade
 
 cy = sc.cycles; r.engine = 'CYCLES'; cy.samples = SAMPLES; cy.use_denoising = True; cy.max_bounces = 6

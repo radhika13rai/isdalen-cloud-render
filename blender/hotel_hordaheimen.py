@@ -113,7 +113,7 @@ def build_hotel(path, mats=None, col=None):
     cu = bpy.data.curves.new('hotel_sign', 'FONT'); cu.body = 'HOTELL HORDAHEIMEN'; cu.size = 0.55; cu.extrude = 0.03; cu.align_x = 'CENTER'
     so = bpy.data.objects.new('hotel_sign', cu); col.objects.link(so); so.data.materials.append(mats['trim'])
     so.location = (a + b) / 2 + out * 0.14 + Vector((0, 0, G + GF - 0.55))
-    so.rotation_euler = (math.radians(90), 0, math.atan2(t.y, t.x)); objs.append(so)
+    so.rotation_euler = (math.radians(90), 0, math.atan2(out.x, -out.y)); objs.append(so)   # letters face the street, reading left to right
     for o in objs:
         for p in o.data.polygons if o.type == 'MESH' else []: p.use_smooth = False
     return objs
