@@ -31,7 +31,9 @@ def mat(name, rgb, rough=0.6, bump=0.0, sheen=0.0):
         bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = 0.0004
         nt.links.new(n.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
     return m
-M_GROUND = mat('card_ground', 0xd9d7d2, 0.75, 0.25)     # streets / terrain: a touch greyer than the blocks
+M_GRASS = mat('model_grass', 0x8a9e6c, 0.95, 0.8, 0.3)   # flocked model grass (user 2026-12-19: open ground as grass)
+M_ROAD = mat('road', 0x505357, 0.8, 0.15)                 # asphalt
+M_PAVE = mat('paving', 0xcbc6bc, 0.8, 0.2)                # pavements, footpaths, quays
 M_BLD = mat('card_blocks', 0xf1f0ec, 0.7, 0.2)
 M_WATER = mat('water_card', 0x8b9aa6, 0.45, 0.05)        # harbour: pale slate card, faint sheen
 M_TREE = mat('model_trees', 0xb4bcae, 0.85, 0.6)
@@ -49,9 +51,11 @@ V = np.stack([X, Y, Z], -1).reshape(-1, 3)
 idx = np.arange(NR * NC).reshape(NR, NC)
 a, b_, c, d_ = idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]
 Q = np.stack([a, d_, c, b_], -1).reshape(-1, 4)          # counter-clockwise seen from above
-cl = np.maximum.reduce([CLS[:-1, :-1], CLS[:-1, 1:], CLS[1:, 1:], CLS[1:, :-1]])
-wat = np.minimum.reduce([CLS[:-1, :-1], CLS[:-1, 1:], CLS[1:, 1:], CLS[1:, :-1]]) == 2
-MI = np.where(wat, 2, np.where(cl == 1, 1, 0)).reshape(-1).astype('int32')
+C4 = np.stack([CLS[:-1, :-1], CLS[:-1, 1:], CLS[1:, 1:], CLS[1:, :-1]])
+anyb = (C4 == 1).any(0); wat = (C4 == 2).all(0)
+# material slots: 0 grass, 1 blocks, 2 water, 3 base edge, 4 road, 5 paving
+MAPC = np.array([0, 1, 2, 4, 5], 'int32')
+MI = np.where(wat, 2, np.where(anyb, 1, MAPC[np.where(C4[0] == 2, 4, C4[0])])).reshape(-1).astype('int32')
 # skirt down to the model's base all round the edge
 ring = np.concatenate([idx[0, :], idx[1:, -1], idx[-1, -2::-1], idx[-2:0:-1, 0]])
 BZ = -0.05
@@ -66,7 +70,7 @@ me.loops.add(Q.size); me.loops.foreach_set('vertex_index', Q.reshape(-1).astype(
 me.polygons.add(len(Q)); me.polygons.foreach_set('loop_start', np.arange(0, Q.size, 4, dtype='int32')); me.polygons.foreach_set('loop_total', np.full(len(Q), 4, 'int32'))
 me.polygons.foreach_set('material_index', MI)
 me.update(calc_edges=True); me.validate()
-for m in (M_GROUND, M_BLD, M_WATER, M_BASE): me.materials.append(m)
+for m in (M_GRASS, M_BLD, M_WATER, M_BASE, M_ROAD, M_PAVE): me.materials.append(m)
 city = bpy.data.objects.new('bergen', me); sc.collection.objects.link(city)
 log('city mesh', len(me.vertices), 'verts')
 # base plate under the model
@@ -91,7 +95,7 @@ bev = hotel.modifiers.new('bev', 'BEVEL'); bev.width = 0.00015; bev.segments = 2
 bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0); tv = np.array([v.co[:] for v in bm.verts], 'float32')
 tf = [[v.index for v in f.verts] for f in bm.faces]; bm.free()
 T2 = T[::max(1, DS // 2)]
-rad = np.clip(T2[:, 3] * 0.28, 1.6, 4.5)
+rad = T2[:, 4]                                             # crown radius already kept clear of buildings
 cen = np.stack([(T2[:, 0] - CX) * SC, -(T2[:, 1] - CY) * SC, (T2[:, 2] + T2[:, 3] - rad * 0.9) * SC], 1)
 TV = (cen[:, None, :] + tv[None, :, :] * (rad * SC)[:, None, None] * np.array([1, 1, 0.85], 'float32')).reshape(-1, 3)
 TF = (np.array(tf)[None, :, :] + (np.arange(len(T2)) * len(tv))[:, None, None]).reshape(-1, 3)
