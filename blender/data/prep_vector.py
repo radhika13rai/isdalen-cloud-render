@@ -40,6 +40,10 @@ B = []
 for p, hgt in zip(simp, hts):
     for q in polys(shapely.make_valid(p)):
         q = q.buffer(0.45, join_style='mitre').simplify(1.1).buffer(-0.1, join_style='mitre')   # straight walls, neighbours touch
+        q = q.buffer(-1.3, join_style='mitre').buffer(1.3, join_style='mitre').simplify(0.8)   # remove notches and spurs
+        if q.is_empty: continue
+        r_ = q.minimum_rotated_rectangle
+        if q.area / max(r_.area, 1e-6) > 0.8: q = r_                     # near-rectangular -> a true rectangle, like a cut model block
         q = q.difference(HOTEL.buffer(0.3))
         for qq in polys(q):
             if qq.intersects(HOTEL.buffer(4.0)) and qq.buffer(-1.6).is_empty: continue   # scan spill-over of the hotel itself
@@ -118,10 +122,44 @@ def tiled(geom, zoff, m, step=4.0, kerb=None):
         if kerb: walls(p, lambda x, y: gz(x, y) + zoff, lambda x, y: gz(x, y) + kerb, m)
 
 # material ids: 0 grass, 1 blocks, 2 water, 3 base, 4 road, 5 paving
+# real roofs (user 2026-12-19: flat equal roofs looked "cut like bread"): each piece's roof follows the 1 m surface model
+# (pitched / hipped roofs, towers, different heights next door), clamped to that piece's own height range so the
+# steps between neighbours stay as crisp vertical walls.
+DSM = nd.median_filter(np.load(f'{S}/dom.npy')[R0:R0 + NR, C0:C0 + NC], 3)
+# clean geometric roofs (user 2026-12-19, refs = architectural models): local eave and ridge heights from the scan,
+# joined by straight 35-degree planes rising from every wall line -> crisp hipped / pitched roofs, flat where the scan is flat.
+hiv = nd.maximum_filter(DSM, 5); lov = nd.minimum_filter(DSM, 5)
+EAVE = nd.median_filter(nd.percentile_filter(np.where(bld, DSM, hiv + 50), 12, size=9), 7)
+TOP = nd.median_filter(nd.maximum_filter(np.where(bld, DSM, 0), 5), 9)
+TOP = np.maximum(TOP, EAVE + 0.3)
+FLAT = (TOP - EAVE) < 1.6                                          # flat roofs stay flat (with their own height)
+EAVE = np.where(FLAT, nd.median_filter(np.where(bld, DSM, 0), 7), EAVE)
+def fld(A, x, y): return nd.map_coordinates(A, [np.asarray(y) - 0.5, np.asarray(x) - 0.5], order=0, mode='nearest')
+def roof_cap(p, zf, step=1.0):
+    x0, y0, x1, y1 = p.bounds
+    xs = np.arange(np.floor(x0 / step) * step, x1 + step, step); ys = np.arange(np.floor(y0 / step) * step, y1 + step, step)
+    cells = np.array([box(a, b, a + step, b + step) for a in xs[:-1] for b in ys[:-1]], dtype=object)
+    for q in shapely.intersection(cells[shapely.intersects(cells, p)], p):
+        for qq in polys(q):
+            if qq.area > 0.01: cap(qq, zf, 1)
 for p, hgt in B:
-    zb = float(gz(*np.asarray(p.exterior.coords).T).min()) - 0.4
-    cap(p, lambda x, y, h=hgt: np.full(len(x), h), 1)
-    walls(p, lambda x, y, h=hgt: np.full(len(x), h), lambda x, y, z=zb: np.full(len(x), z), 1)
+    ext = p.exterior.coords
+    x0, y0, x1, y1 = p.bounds
+    gx, gy = np.meshgrid(np.arange(np.floor(x0), x1) + 0.5, np.arange(np.floor(y0), y1) + 0.5)
+    inn = shapely.contains_xy(p, gx, gy)
+    if inn.sum() >= 3:
+        ry, rx = np.clip(gy[inn].astype(int), 0, NR - 1), np.clip(gx[inn].astype(int), 0, NC - 1)
+        e0, t0, fl = float(np.median(EAVE[ry, rx])), float(np.median(TOP[ry, rx])), float(FLAT[ry, rx].mean())
+    else: e0, t0, fl = hgt, hgt, 1.0
+    if fl > 0.5:                                                    # flat roof: one height for the piece
+        zf = lambda x, y, h=e0: np.full(len(x), h)
+        cap(p, zf, 1)
+    else:
+        bnd = p.boundary
+        zf = lambda x, y, e=e0, t=t0, bd=bnd: np.minimum(t, e + 0.7 * shapely.distance(bd, shapely.points(np.asarray(x), np.asarray(y))))
+        roof_cap(p, zf)
+    zb = float(gz(*np.asarray(ext).T).min()) - 0.4
+    walls(p, lambda x, y, f=zf: f(x, y) + 0.08, lambda x, y, z=zb: np.full(len(x), z), 1)
 print('buildings done', NV[0])
 tiled(GRASS, 0.0, 0)
 tiled(CAR, 0.03, 4)

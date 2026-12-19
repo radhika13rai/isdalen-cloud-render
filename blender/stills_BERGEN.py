@@ -89,7 +89,7 @@ def lamp(name, kind, loc, rot, energy, size, col=0xffffff):
     if kind == 'SUN': ld.angle = math.radians(size)
     else: ld.size = size
     o = bpy.data.objects.new(name, ld); o.location = loc; o.rotation_euler = [math.radians(x) for x in rot]; sc.collection.objects.link(o); return o
-SUN = lamp('sun', 'SUN', (0, 0, 5), (52, 0, 215), 3.2, 6, 0xfff4e6)      # soft late-morning sun from the south-west
+SUN = lamp('sun', 'SUN', (0, 0, 5), (58, 0, 215), 3.4, 4, 0xfff4e6)      # lower south-west sun: longer shadows show the height differences
 lamp('sky_fill', 'AREA', (1.5, 2.5, 3.0), (-40, 0, 200), 120, 4, 0xdfe8f2)
 
 # ---- cameras (model metres; 1 m here = 500 m in Bergen) ----
