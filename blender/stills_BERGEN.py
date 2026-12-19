@@ -2,7 +2,7 @@
 # Data: Kartverket / Geonorge national height model (NHM DOM + DTM, 1 m) and Matrikkelen parcel 165/49, both CC BY 4.0,
 # cleaned by /root/isdal-v2/bergen/prep_bergen.py into data/bergen_model.npz (heights in dm, classes, tree crowns, hotel outline).
 # Scale 1:500 (1 m -> 2 mm), so the camera, depth of field and light behave like a real table model.
-import bpy, bmesh, math, os, sys, numpy as np
+import bpy, bmesh, math, os, sys, json, numpy as np
 from mathutils import Vector
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT = argv[0]; SAMPLES = int(argv[3]) if len(argv) > 3 else 128
@@ -13,11 +13,9 @@ ONLY = os.environ.get('SHOTS', 'b01').split(',')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene; r = sc.render
 SC = 0.002
-D = np.load(os.path.join(HERE, 'data', 'bergen_model.npz'))
-F = D['F'].astype('float32') / 10.0; CLS = D['cls']; T = D['trees']; HP = D['hotel']; HZ = D['hotel_z']
-CX, CY = HP[:-1, 0].mean(), HP[:-1, 1].mean()          # model origin = the hotel
-F = F[::DS, ::DS]; CLS = CLS[::DS, ::DS]; NR, NC = F.shape
-log('grid', F.shape, 'trees', len(T))
+D = np.load(os.path.join(HERE, 'data', 'bergen_vec.npz'))    # sharp traced city (prep_vector.py)
+T = D['trees']
+log('mesh', len(D['V']), 'verts', len(D['F']), 'tris', 'trees', len(T))
 
 def lin(hexv):
     c = [((hexv >> s) & 255) / 255 for s in (16, 8, 0)]
@@ -44,59 +42,36 @@ w = nt.nodes.new('ShaderNodeTexWave'); w.inputs['Scale'].default_value = 140; w.
 ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = lin(0xb9824f); ramp.color_ramp.elements[1].color = lin(0xd9a56c)
 nt.links.new(w.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.55
 
-# ---- city heightfield (one mesh, vertical-looking walls because cells are only 2 mm wide) ----
-ys, xs = np.mgrid[0:NR, 0:NC].astype('float32')
-X = (xs * DS + 0.5 - CX) * SC; Y = -(ys * DS + 0.5 - CY) * SC; Z = F * SC
-V = np.stack([X, Y, Z], -1).reshape(-1, 3)
-idx = np.arange(NR * NC).reshape(NR, NC)
-a, b_, c, d_ = idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]
-Q = np.stack([a, d_, c, b_], -1).reshape(-1, 4)          # counter-clockwise seen from above
-C4 = np.stack([CLS[:-1, :-1], CLS[:-1, 1:], CLS[1:, 1:], CLS[1:, :-1]])
-anyb = (C4 == 1).any(0); wat = (C4 == 2).all(0)
-# material slots: 0 grass, 1 blocks, 2 water, 3 base edge, 4 road, 5 paving
-MAPC = np.array([0, 1, 2, 4, 5], 'int32')
-MI = np.where(wat, 2, np.where(anyb, 1, MAPC[np.where(C4[0] == 2, 4, C4[0])])).reshape(-1).astype('int32')
-# skirt down to the model's base all round the edge
-ring = np.concatenate([idx[0, :], idx[1:, -1], idx[-1, -2::-1], idx[-2:0:-1, 0]])
-BZ = -0.05
-bv = V[ring].copy(); bv[:, 2] = BZ
-base0 = len(V); V = np.concatenate([V, bv])
-nb = len(ring); k = np.arange(nb)
-SQ = np.stack([ring[k], base0 + k, base0 + (k + 1) % nb, ring[(k + 1) % nb]], -1)
-Q = np.concatenate([Q, SQ]); MI = np.concatenate([MI, np.full(nb, 3, 'int32')])
+# ---- city: traced buildings (flat roofs, vertical walls), draped roads / kerbed pavements / grass, quay walls ----
+V = D['V'] * SC; Fc = D['F']; Mi = D['M'].astype('int32')
 me = bpy.data.meshes.new('bergen')
 me.vertices.add(len(V)); me.vertices.foreach_set('co', V.reshape(-1))
-me.loops.add(Q.size); me.loops.foreach_set('vertex_index', Q.reshape(-1).astype('int32'))
-me.polygons.add(len(Q)); me.polygons.foreach_set('loop_start', np.arange(0, Q.size, 4, dtype='int32')); me.polygons.foreach_set('loop_total', np.full(len(Q), 4, 'int32'))
-me.polygons.foreach_set('material_index', MI)
+me.loops.add(Fc.size); me.loops.foreach_set('vertex_index', Fc.reshape(-1))
+me.polygons.add(len(Fc)); me.polygons.foreach_set('loop_start', np.arange(0, Fc.size, 3, dtype='int32')); me.polygons.foreach_set('loop_total', np.full(len(Fc), 3, 'int32'))
+me.polygons.foreach_set('material_index', Mi)
 me.update(calc_edges=True); me.validate()
 for m in (M_GRASS, M_BLD, M_WATER, M_BASE, M_ROAD, M_PAVE): me.materials.append(m)
 city = bpy.data.objects.new('bergen', me); sc.collection.objects.link(city)
-log('city mesh', len(me.vertices), 'verts')
-# base plate under the model
+x0, y0, x1, y1 = [float(v) * SC for v in D['extent']]
+BZ = -0.012
+bpy.ops.mesh.primitive_cube_add(size=1); wt = bpy.context.object; wt.name = 'harbour_water'
+wt.scale = (x1 - x0, y1 - y0, (-1.0 - 0) * SC - BZ); wt.location = ((x0 + x1) / 2, (y0 + y1) / 2, (BZ + -1.0 * SC) / 2); wt.data.materials.append(M_WATER)
 bpy.ops.mesh.primitive_cube_add(size=1); bp_ = bpy.context.object; bp_.name = 'model_base'
-x0, x1, y0, y1 = V[:, 0].min(), V[:, 0].max(), V[:, 1].min(), V[:, 1].max()
-bp_.scale = (x1 - x0, y1 - y0, 0.02); bp_.location = ((x0 + x1) / 2, (y0 + y1) / 2, BZ - 0.01); bp_.data.materials.append(M_BASE)
+bp_.scale = (x1 - x0 + 0.02, y1 - y0 + 0.02, 0.03); bp_.location = ((x0 + x1) / 2, (y0 + y1) / 2, BZ - 0.015); bp_.data.materials.append(M_BASE)
+log('city mesh', len(me.vertices), 'verts')
 
-# ---- hotel: the real parcel outline, extruded to its roof line, in wood ----
-bm = bmesh.new()
-pts = [Vector(((p[0] - CX) * SC, -(p[1] - CY) * SC, HZ[0] * SC - 0.002)) for p in HP[:-1]]
-vs = [bm.verts.new(p) for p in pts]; f0 = bm.faces.new(vs); bmesh.ops.recalc_face_normals(bm, faces=[f0])
-if f0.normal.z < 0: f0.normal_flip()
-ex = bmesh.ops.extrude_face_region(bm, geom=[f0])
-top = [e for e in ex['geom'] if isinstance(e, bmesh.types.BMVert)]
-H_ROOF = 20.5
-for v in top: v.co.z = H_ROOF * SC
-hm = bpy.data.meshes.new('hotel'); bm.to_mesh(hm); bm.free(); hm.materials.append(M_WOOD)
-hotel = bpy.data.objects.new('hotel_hordaheimen', hm); sc.collection.objects.link(hotel)
-bev = hotel.modifiers.new('bev', 'BEVEL'); bev.width = 0.00015; bev.segments = 2
+# ---- Hotel Hordaheimen in detail (hotel_hordaheimen.py), built in real metres under a 1:500 parent ----
+exec(open(os.path.join(HERE, 'hotel_hordaheimen.py')).read())
+hcol = bpy.data.collections.new('hotel_hordaheimen'); sc.collection.children.link(hcol)
+HOBJ = build_hotel(os.path.join(HERE, 'data', 'hotel_hordaheimen.json'), col=hcol)
+hroot = bpy.data.objects.new('hotel_root', None); hcol.objects.link(hroot); hroot.scale = (SC, SC, SC)
+for o in HOBJ: o.parent = hroot
 
 # ---- tree crowns: one mesh of soft ico-balls ----
 bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0); tv = np.array([v.co[:] for v in bm.verts], 'float32')
 tf = [[v.index for v in f.verts] for f in bm.faces]; bm.free()
-T2 = T[::max(1, DS // 2)]
-rad = T2[:, 4]                                             # crown radius already kept clear of buildings
-cen = np.stack([(T2[:, 0] - CX) * SC, -(T2[:, 1] - CY) * SC, (T2[:, 2] + T2[:, 3] - rad * 0.9) * SC], 1)
+T2 = T[::DS]; rad = T2[:, 4]
+cen = np.stack([T2[:, 0] * SC, T2[:, 1] * SC, (T2[:, 2] + T2[:, 3] - rad * 0.9) * SC], 1)
 TV = (cen[:, None, :] + tv[None, :, :] * (rad * SC)[:, None, None] * np.array([1, 1, 0.85], 'float32')).reshape(-1, 3)
 TF = (np.array(tf)[None, :, :] + (np.arange(len(T2)) * len(tv))[:, None, None]).reshape(-1, 3)
 tm = bpy.data.meshes.new('trees'); tm.from_pydata(TV.tolist(), [], TF.tolist()); tm.materials.append(M_TREE)
@@ -105,7 +80,7 @@ trees = bpy.data.objects.new('model_trees', tm); sc.collection.objects.link(tree
 log('trees', len(T2))
 
 # ---- table + room ----
-bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, BZ - 0.02)); tab = bpy.context.object; tab.name = 'table'
+bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, BZ - 0.03)); tab = bpy.context.object; tab.name = 'table'
 tab.data.materials.append(mat('table', 0x2a2522, 0.5))
 wd = bpy.data.worlds.new('w'); sc.world = wd; wd.use_nodes = True
 bg = wd.node_tree.nodes['Background']; bg.inputs['Color'].default_value = lin(0xc9d0d6); bg.inputs['Strength'].default_value = 0.35
@@ -129,13 +104,31 @@ def camera(name, loc, look, lens, fstop, focus=None):
 HC = (0, 0, 0.02)
 camera('b01', (-0.95, -1.2, 1.4), (0.08, 0.15, 0.0), 45, 4.0, HC)      # wide, high: over Nordnes towards Vågen, Bryggen and Fløyen
 camera('b02', (0.36, 0.46, 0.55), (0.0, 0.0, 0.01), 50, 4.0, HC)          # closer, high three-quarter from over the harbour
+# close views worked out from the hotel's longest street front (from hotel_hordaheimen.json)
+_HJ = json.load(open(os.path.join(HERE, 'data', 'hotel_hordaheimen.json'))); _P = [Vector((x, y, 0)) for x, y in _HJ['outline']]; _n = len(_P)
+_ar = sum(_P[i].x * _P[(i + 1) % _n].y - _P[(i + 1) % _n].x * _P[i].y for i in range(_n)) / 2
+_e = max([(i, (_P[(i + 1) % _n] - _P[i]).length) for i in range(_n) if _HJ['street'][i]], key=lambda e: e[1])[0]
+def _pip(q, P):
+    c = False
+    for i in range(len(P)):
+        a, b = P[i], P[(i + 1) % len(P)]
+        if (a.y > q.y) != (b.y > q.y) and q.x < (b.x - a.x) * (q.y - a.y) / (b.y - a.y + 1e-12) + a.x: c = not c
+    return c
+_a, _b = _P[_e], _P[(_e + 1) % _n]; _t = (_b - _a).normalized(); _o = Vector((_t.y, -_t.x, 0))
+if _pip((_a + _b) / 2 + _o * 0.5, _P): _o = -_o
+_G = _HJ['ground']; _m = (_a + _b) / 2
+def _mm(v): return tuple(x * SC for x in v)
+_c6 = _b                                                    # the hotel's north corner, where the dead-end street meets the main road
+camera('b03', _mm(_m + _t * 17 + _o * 7 + Vector((0, 0, _G + 21))), _mm(_m - _t * 2 + Vector((0, 0, _G + 7))), 35, 32.0, _mm(_m + Vector((0, 0, _G + 7))))   # above the dead-end street, down onto the long front
+camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - _t * 12 + _o * 1.5 + Vector((0, 0, _G + 7.5))), 24, 64.0, _mm(_m - _t * 2 + Vector((0, 0, _G + 6))))  # street level in that street, a pedestrian's eye along the facade
 
 cy = sc.cycles; r.engine = 'CYCLES'; cy.samples = SAMPLES; cy.use_denoising = True; cy.max_bounces = 6
 cy.device = 'CPU'; r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_percentage = int(os.environ.get('PCT', '100'))
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
 os.makedirs(OUT, exist_ok=True)
-MOVES = {'b01': (6.0, dict(orbit=6, push=0.04)), 'b02': (5.0, dict(right0=-0.05, right=0.1))}
+MOVES = {'b01': (6.0, dict(orbit=6, push=0.04)), 'b02': (5.0, dict(right0=-0.05, right=0.1)), 'b03': (5.0, dict(orbit=8)), 'b04': (5.0, dict(right0=-0.004, right=0.008))}
 CALM = True; HANDLE = 5; CAP_ORBIT = 2.0
+if os.environ.get('DBG'): exec(open(os.environ['DBG']).read()); sys.exit(0)   # local debugging hook
 if os.environ.get('ANIM'):
     exec(open(os.path.join(HERE, 'anim_moves.py')).read())
 else:

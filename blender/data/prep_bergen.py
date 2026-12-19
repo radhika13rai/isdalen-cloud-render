@@ -95,6 +95,7 @@ near = nd.binary_dilation(road | foot, iterations=5) | (nd.distance_transform_ed
 cls[open_ & (quay | foot | near)] = 4; cls[open_ & road] = 3; cls[bld] = 1; cls[water & ~bld] = 2
 cls[M] = 4
 print('road %', round((cls == 3).mean() * 100, 1), 'paving %', round((cls == 4).mean() * 100, 1), 'grass %', round((cls == 0).mean() * 100, 1), 'trees kept', len(T))
+np.savez_compressed(f'{S}/raw.npz', roof=np.where(bld, roof, 0).astype('float32'), bld=bld, water=water, g=g.astype('float32'), trees=T)
 np.savez_compressed(OUT, F=(F * 10).round().astype('int16'), cls=cls, trees=T,
                     hotel=np.stack([px, py], 1).astype('float32'), hotel_z=np.array([hgr, hroof], 'float32'))
 print('grid', F.shape, 'buildings %', round(bld.mean() * 100, 1), 'water %', round(water.mean() * 100, 1),

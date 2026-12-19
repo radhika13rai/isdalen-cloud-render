@@ -1,0 +1,119 @@
+# Detailed architectural-model build of Hotell Hordaheimen, C. Sundts gate 18 / Strandgaten 77+75, Bergen (user 2026-12-19).
+# Footprint = Matrikkelen plots 165/49 + 165/47; eaves and roof top from Kartverket's 1 m surface model (CC BY 4.0).
+# Facade rhythm is a plausible 1918 Bergen hotel (architect Ingolf Danielsen; no facade drawing was found): shop-front ground
+# floor, four window storeys, string course, cornice, mansard roof with dormers, flat top with chimneys.
+# Use: exec this file, then build_hotel(json_path, materials_dict or None) -> list of objects (real metres, origin = model origin).
+import bpy, bmesh, json, math
+from mathutils import Vector
+
+def _lin(h):
+    c = [((h >> s) & 255) / 255 for s in (16, 8, 0)]
+    return tuple((x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4) for x in c) + (1,)
+
+def _wood(name, a, b, scale=140, rough=0.55):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes['Principled BSDF']
+    w = nt.nodes.new('ShaderNodeTexWave'); w.inputs['Scale'].default_value = scale; w.inputs['Distortion'].default_value = 6; w.inputs['Detail'].default_value = 4
+    rp = nt.nodes.new('ShaderNodeValToRGB'); rp.color_ramp.elements[0].color = _lin(a); rp.color_ramp.elements[1].color = _lin(b)
+    nt.links.new(w.outputs['Fac'], rp.inputs['Fac']); nt.links.new(rp.outputs['Color'], bs.inputs['Base Color']); bs.inputs['Roughness'].default_value = rough
+    return m
+
+def hotel_materials():
+    g = bpy.data.materials.new('hotel_glass'); g.use_nodes = True; b = g.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = _lin(0x2b2622); b.inputs['Roughness'].default_value = 0.15
+    return {'wall': _wood('hotel_birch', 0xbf8a55, 0xdcaa72, 8.0), 'trim': _wood('hotel_maple', 0xd9b88c, 0xead0a8, 8.0),
+            'roof': _wood('hotel_walnut', 0x6e4a30, 0x8c6143, 8.0), 'glass': g}
+
+def _box(bm, c, x, y, z, ax, ay):
+    """box centred at c, size (x along ax, y along ay, z up)"""
+    az = Vector((0, 0, 1)); vs = []
+    for sz in (-1, 1):
+        for sy in (-1, 1):
+            for sx in (-1, 1):
+                vs.append(bm.verts.new(c + ax * (sx * x / 2) + ay * (sy * y / 2) + az * (sz * z / 2)))
+    for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+        bm.faces.new([vs[i] for i in f])
+
+def _obj(name, bm, mat, col):
+    me = bpy.data.meshes.new(name); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.to_mesh(me); bm.free()
+    me.materials.append(mat); o = bpy.data.objects.new(name, me); col.objects.link(o); return o
+
+def build_hotel(path, mats=None, col=None):
+    D = json.load(open(path)); P = [Vector((x, y, 0)) for x, y in D['outline']]; street = D['street']
+    Z0 = D['ground'] - 0.3; EAVE = D['eave']; TOP = D['top']; n = len(P)
+    mats = mats or hotel_materials(); col = col or bpy.context.scene.collection
+    area = sum(P[i].x * P[(i + 1) % n].y - P[(i + 1) % n].x * P[i].y for i in range(n)) / 2
+    GF, FH, NF = 4.2, 3.1, 4                                   # ground floor, upper floor height, upper floors
+    # ---- body ----
+    bm = bmesh.new(); vs = [bm.verts.new(p + Vector((0, 0, Z0))) for p in P]
+    f0 = bm.faces.new(vs if area > 0 else vs[::-1]); f0.normal_flip()
+    ex = bmesh.ops.extrude_face_region(bm, geom=[f0]); top = [e for e in ex['geom'] if isinstance(e, bmesh.types.BMVert)]
+    for v in top: v.co.z = D['ground'] + EAVE
+    body = _obj('hotel_body', bm, mats['wall'], col)
+    # ---- facade openings, glass, mullions, sills, bands ----
+    cut = bmesh.new(); gl = bmesh.new(); tr = bmesh.new(); dor = bmesh.new(); dgl = bmesh.new()
+    G = D['ground']; edges = []
+    for i in range(n):
+        a, b = P[i], P[(i + 1) % n]; L = (b - a).length; t = (b - a).normalized()
+        out = Vector((t.y, -t.x, 0))
+        q = (a + b) / 2 + out * 0.5; inside = False
+        for k2 in range(n):
+            u, w2 = P[k2], P[(k2 + 1) % n]
+            if (u.y > q.y) != (w2.y > q.y) and q.x < (w2.x - u.x) * (q.y - u.y) / (w2.y - u.y + 1e-12) + u.x: inside = not inside
+        if inside: out = -out
+        edges.append((a, b, L, t, out))
+        # bands on every edge: plinth, string course over the shop floor, cornice
+        for zc, hgt, pr in ((G + 0.35, 0.7, 0.07), (G + GF + 0.12, 0.25, 0.12), (G + EAVE - 0.25, 0.5, 0.42), (G + EAVE + 0.06, 0.12, 0.55)):
+            _box(tr, (a + b) / 2 + out * (pr / 2) + Vector((0, 0, zc)), L + pr * 1.2, pr, hgt, t, out)
+        if not street[i] or L < 3.0: continue
+        nb = max(1, int((L - 1.6) / 2.7)); step = (L - 1.6) / nb
+        door_bay = nb // 2 if L == max(e2 for e2 in [(P[(k + 1) % n] - P[k]).length for k in range(n)] if True) else -1
+        for k in range(nb):
+            c = a + t * (0.8 + step * (k + 0.5))
+            # ground floor: shop windows, the main door in the middle of the longest street front
+            if k == door_bay: w, h, s = 1.7, 3.1, 0.0
+            else: w, h, s = min(2.1, step - 0.6), 2.6, 0.7
+            ops = [(w, h, G + s, True)] + [(1.15, 1.7, G + GF + FH * f + 0.9, False) for f in range(NF)]
+            for w_, h_, zb, shop in ops:
+                cc = c + Vector((0, 0, zb + h_ / 2))
+                _box(cut, cc, w_, 0.9, h_, t, out)
+                _box(gl, cc - out * 0.16, w_, 0.03, h_, t, out)                       # glass set 16 cm into the wall
+                _box(tr, cc - out * 0.13, 0.07, 0.05, h_, t, out)                     # vertical mullion
+                _box(tr, cc - out * 0.13 + Vector((0, 0, h_ * (0.18 if shop else 0.2))), w_, 0.05, 0.07, t, out)   # transom
+                if zb > G + 0.5: _box(tr, c + Vector((0, 0, zb - 0.05)) + out * 0.06, w_ + 0.22, 0.2, 0.08, t, out)  # sill
+            # dormer in the mansard above every bay
+            dc = c - out * 0.9 + Vector((0, 0, G + EAVE + 1.25))
+            _box(dor, dc, 1.4, 1.5, 1.6, t, out)
+            _box(dgl, dc + out * 0.76, 0.95, 0.03, 1.05, t, out)
+            rt = dc + Vector((0, 0, 0.8))                                              # gable roof: triangular prism
+            q = [rt + t * 0.82 + out * 0.82, rt - t * 0.82 + out * 0.82, rt + out * 0.82 + Vector((0, 0, 0.55)),
+                 rt + t * 0.82 - out * 0.9, rt - t * 0.82 - out * 0.9, rt - out * 0.9 + Vector((0, 0, 0.55))]
+            qv = [dor.verts.new(v) for v in q]
+            for f in ((0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)): dor.faces.new([qv[i] for i in f])
+    cutter = _obj('hotel_cut', cut, mats['glass'], col)
+    bo = body.modifiers.new('openings', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.object = cutter; bo.solver = 'EXACT'
+    bpy.context.view_layer.objects.active = body; body.select_set(True)
+    bpy.ops.object.modifier_apply(modifier='openings'); bpy.data.objects.remove(cutter)
+    objs = [body, _obj('hotel_glass', gl, mats['glass'], col), _obj('hotel_trim', tr, mats['trim'], col)]
+    # ---- mansard roof: inset from the cornice, rising to the flat top read from the scan ----
+    bm = bmesh.new(); vs = [bm.verts.new(p + Vector((0, 0, G + EAVE + 0.12))) for p in P]
+    f0 = bm.faces.new(vs); f0.normal_update()
+    if f0.normal.z < 0: f0.normal_flip()
+    bmesh.ops.inset_individual(bm, faces=[f0], thickness=1.6, depth=TOP - EAVE - 0.12, use_even_offset=True)
+    roof = _obj('hotel_roof', bm, mats['roof'], col)
+    sol = roof.modifiers.new('thick', 'SOLIDIFY'); sol.thickness = 0.15; sol.offset = -1
+    objs.append(roof)
+    # chimneys on the flat top
+    ch = bmesh.new(); cen = sum(P, Vector()) / n
+    for i, f in ((0, 0.3), (n // 2, 0.35)):
+        p = P[i].lerp(cen, 0.75); _box(ch, p + Vector((0, 0, G + TOP + 0.6)), 0.9, 0.6, 1.4, Vector((1, 0, 0)), Vector((0, 1, 0)))
+    objs.append(_obj('hotel_chimneys', ch, mats['trim'], col))
+    objs.append(_obj('hotel_dormers', dor, mats['roof'], col)); objs.append(_obj('hotel_dormer_glass', dgl, mats['glass'], col))
+    # name board over the main door (real name, model-maker's raised letters)
+    a, b, L, t, out = max([e for e, s in zip(edges, street) if s], key=lambda e: e[2])
+    cu = bpy.data.curves.new('hotel_sign', 'FONT'); cu.body = 'HOTELL HORDAHEIMEN'; cu.size = 0.55; cu.extrude = 0.03; cu.align_x = 'CENTER'
+    so = bpy.data.objects.new('hotel_sign', cu); col.objects.link(so); so.data.materials.append(mats['trim'])
+    so.location = (a + b) / 2 + out * 0.14 + Vector((0, 0, G + GF - 0.55))
+    so.rotation_euler = (math.radians(90), 0, math.atan2(t.y, t.x)); objs.append(so)
+    for o in objs:
+        for p in o.data.polygons if o.type == 'MESH' else []: p.use_smooth = False
+    return objs
