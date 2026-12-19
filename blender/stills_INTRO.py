@@ -300,6 +300,10 @@ cams['i01'] = camera('i01', (0.35, -8.2, 1.55), (0.0, 3.2, 1.35), 45, (0, 3.0, 1
 cams['i02'] = camera('i02', (-7.6, -3.4, 0.45), (0.3, 0.8, 0.55), 85, (0, 0, 0.3), 1.4)               # low side: the grave sharp, officers soft
 cams['i03'] = camera('i03', (-0.95, -1.75, 1.35), (0.05, 0.05, 0.12), 45, (0, 0, 0.25), 4.0)               # close on the grave: coffin on the planks
 cams['i04'] = camera('i04', (3.6, -8.8, 1.75), (0.6, 2.6, 1.25), 35, (2.2, -3.6, 1.4), 8.0)                # wide: photographer front right, back to us
+# three silent angles (user 2026-12-19), shown as a reel with black between them
+cams['i00a'] = camera('i00a', (-10.0, -13.0, 10.0), (0.0, 4.0, 0.6), 35, (0, 2.0, 1.0), 8.0)           # A: high and wide over the whole snowy cemetery
+cams['i00b'] = camera('i00b', (0.35, 27.3, 1.55), (0.0, 3.2, 1.2), 85, (0, 3.5, 1.2), 5.6)             # B: from outside, through the iron gate
+cams['i00c'] = camera('i00c', (0.35, 5.3, 0.28), (0.15, 0.0, 0.3), 50, (0.25, 3.8, 0.15), 2.0)          # C: low behind the officers' boots, coffin soft beyond
 if PH is not None:
     cams['i05'] = camera('i05', tuple(LENS), tuple(LENS + (OC - LENS).normalized() * 10), 50, tuple(OC), 11.0)   # the photograph itself
     # flash moment (user 2026-12-18): close on the Speed Graphic from beside his right shoulder, not the whole photographer
@@ -346,6 +350,9 @@ MOVES = {
     'i03':  (3.2, dict(orbit=25)),                      # overhead arc round the zinc coffin
     'i04':  (2.0, dict(orbit=-10)),                     # arc round behind the photographer
     'i04f': (1.2, dict(push=0.03)),                     # the flash fires on the first frames
+    'i00a': (4.0, dict(dz=-1.2)),                       # A: the crane lowers over the wall
+    'i00b': (4.0, dict(right0=-0.3, right=0.6)),        # B: slow slide behind the gate bars
+    'i00c': (4.0, dict(right0=-0.15, right=0.3)),       # C: slow slide along the boots
 }
 _SN = {}
 def i_setup(k):
