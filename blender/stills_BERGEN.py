@@ -34,7 +34,9 @@ M_ROAD = mat('road', 0x505357, 0.8, 0.15)                 # asphalt
 M_PAVE = mat('paving', 0xcbc6bc, 0.8, 0.2)                # pavements, footpaths, quays
 M_BLD = mat('card_blocks', 0xf1f0ec, 0.7, 0.2)
 M_WATER = mat('water_card', 0x8b9aa6, 0.45, 0.05)        # harbour: pale slate card, faint sheen
-M_TREE = mat('model_trees', 0xb4bcae, 0.85, 0.6)
+M_TREE = mat('model_trees', 0x3d6337, 0.9, 0.6)              # dark green tree clumps (London-model ref, 2026-12-20)
+M_BLD2 = mat('card_blocks_grey', 0xe0e0dd, 0.7, 0.2)
+M_BLD3 = mat('card_blocks_warm', 0xd8d3ca, 0.7, 0.2)
 M_BASE = mat('base_edge', 0xe9e7e2, 0.8)
 # hotel: warm birch ply - fine grain + soft rings
 M_WOOD = bpy.data.materials.new('hotel_wood'); M_WOOD.use_nodes = True; nt = M_WOOD.node_tree; b = nt.nodes['Principled BSDF']
@@ -50,7 +52,7 @@ me.loops.add(Fc.size); me.loops.foreach_set('vertex_index', Fc.reshape(-1))
 me.polygons.add(len(Fc)); me.polygons.foreach_set('loop_start', np.arange(0, Fc.size, 3, dtype='int32')); me.polygons.foreach_set('loop_total', np.full(len(Fc), 3, 'int32'))
 me.polygons.foreach_set('material_index', Mi)
 me.update(calc_edges=True); me.validate()
-for m in (M_GRASS, M_BLD, M_WATER, M_BASE, M_ROAD, M_PAVE): me.materials.append(m)
+for m in (M_GRASS, M_BLD, M_WATER, M_BASE, M_ROAD, M_PAVE, M_BLD2, M_BLD3): me.materials.append(m)
 city = bpy.data.objects.new('bergen', me); sc.collection.objects.link(city)
 x0, y0, x1, y1 = [float(v) * SC for v in D['extent']]
 BZ = -0.012
