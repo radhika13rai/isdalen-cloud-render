@@ -12,7 +12,7 @@ exec(compile(_srcF[:_srcF.index('# =================== 54')], 'stills_F_head', '
 import numpy as np
 
 ONLY = os.environ.get('SHOTS', '').split(',') if os.environ.get('SHOTS') else ['i01', 'i02', 'i03', 'i04', 'i05']
-CEM = ('i01', 'i02', 'i03', 'i04', 'i04f', 'i05')
+CEM = ('i00a', 'i00b', 'i00c', 'i01', 'i02', 'i03', 'i04', 'i04f', 'i05')
 for k in CEM: HDRI[k] = 'snowy_cemetery'
 SUN_AZ = math.radians(float(os.environ.get('SUN_AZ', '125')))     # sun behind the officers, to the left: long shadows run toward camera
 WORLD.update({k: (0.32, 0.35, 0xdde6f5, 0) for k in CEM})          # darker, colder, overcast (user 2026-12-18)
