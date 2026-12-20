@@ -40,12 +40,42 @@ for e, n_, st, ty in BP:
     if st in ('IG', 'GR', 'RA'): continue                    # under construction / only approved: not standing
     c, r = int(e - E0 - C0), int(N0 - n_ - R0)
     if 0 <= r < NR and 0 <= c < NC and seed[r, c] == 0: k += 1; seed[r, c] = k
-dist, (iy, ix) = nd.distance_transform_edt(seed == 0, return_indices=True)
-lab = seed[iy, ix]; lab[dist > 30] = 0
+# straight party walls (user 2026-12-20): a pixel goes to the building point that is nearest *along the street*,
+# so the splits between neighbours run square to the street instead of at odd Voronoi angles.
+from scipy.spatial import cKDTree
+RD_ = np.load(f'{S}/roads.npz'); mids, dirs = [], []
+for kk in RD_.files:
+    P_ = RD_[kk]
+    if len(P_) < 2 or P_[0, 3] > 0: continue
+    d_ = np.diff(P_[:, :2], axis=0); L_ = np.linalg.norm(d_, axis=1); ok_ = L_ > 0.5
+    mids.append(((P_[:-1, :2] + P_[1:, :2]) / 2)[ok_]); dirs.append((d_ / np.maximum(L_, 1e-6)[:, None])[ok_])
+mids = np.concatenate(mids); dirs = np.concatenate(dirs); rtree = cKDTree(mids)
+sr, sc_ = np.nonzero(seed); sid = seed[sr, sc_]; spt = np.column_stack([sc_ + 0.5, sr + 0.5])
+sdir = dirs[rtree.query(spt)[1]]                                        # street direction at each building point
+ptree = cKDTree(spt)
+br, bc = np.nonzero(bld); bpx = np.column_stack([bc + 0.5, br + 0.5])
+dd, ii = ptree.query(bpx, k=8, distance_upper_bound=40)
+ii_c = np.minimum(ii, len(spt) - 1); vv = bpx[:, None, :] - spt[ii_c]
+along = np.abs((vv * sdir[ii_c]).sum(-1)); across = np.abs(vv[..., 0] * sdir[ii_c][..., 1] - vv[..., 1] * sdir[ii_c][..., 0])
+cost = np.where(np.isinf(dd), np.inf, along ** 2 + (0.25 * across) ** 2)
+best = np.argmin(cost, axis=1); okb = np.isfinite(cost[np.arange(len(best)), best])
+lab = np.zeros(g.shape, 'int32'); lab[br[okb], bc[okb]] = sid[ii_c[np.arange(len(best)), best][okb]]
 rest, nr_ = nd.label(bld & (lab == 0)); lab = np.where(rest > 0, rest + 100000, lab)
 lab = np.where(bld, lab, 0).astype('int32')
 ids = np.unique(lab[lab > 0])
 med = dict(zip(ids, nd.labeled_comprehension(DSM, lab, ids, lambda v: np.percentile(v, 60), float, 0)))
+from shapely import affinity
+def ortho(p):
+    rr = np.asarray(p.minimum_rotated_rectangle.exterior.coords); e = rr[1] - rr[0]; ang = np.degrees(np.arctan2(e[1], e[0]))
+    c = p.centroid; q = affinity.rotate(p, -ang, origin=c)
+    x0, y0, x1, y1 = q.bounds; W, H = int(np.ceil(x1 - x0)) + 2, int(np.ceil(y1 - y0)) + 2
+    tr = Affine.translation(x0 - 1, y0 - 1)
+    m = features.rasterize([(q, 1)], out_shape=(H, W), transform=tr).astype('uint8')
+    if m.sum() == 0: return p
+    out = unary_union([shape(gm) for gm, v in features.shapes(m, mask=m > 0, transform=tr)])
+    out = out.buffer(-0.9, join_style='mitre').buffer(0.9, join_style='mitre')          # drop 1 m steps
+    out = out.simplify(1.05)                                                              # staircases -> straight edges
+    return affinity.rotate(out, ang, origin=c) if not out.is_empty else p
 B = []; SEAM = 0.22
 for gm, v in features.shapes(lab, mask=lab > 0, connectivity=4, transform=ID):
     q = shape(gm)
@@ -55,6 +85,7 @@ for gm, v in features.shapes(lab, mask=lab > 0, connectivity=4, transform=ID):
     for qq in polys(shapely.make_valid(q)):
         r_ = qq.minimum_rotated_rectangle
         if qq.area / max(r_.area, 1e-6) > 0.82: qq = r_                                           # crisp rectangles
+        else: qq = ortho(qq)                                                                       # crisp right angles
         qq = qq.buffer(-SEAM, join_style='mitre').difference(HOTEL.buffer(0.6))
         for q3 in polys(qq):
             if q3.area < 10: continue

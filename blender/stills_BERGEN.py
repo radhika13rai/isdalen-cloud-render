@@ -34,7 +34,7 @@ M_ROAD = mat('road', 0x505357, 0.8, 0.15)                 # asphalt
 M_PAVE = mat('paving', 0xcbc6bc, 0.8, 0.2)                # pavements, footpaths, quays
 M_BLD = mat('card_blocks', 0xf1f0ec, 0.7, 0.2)
 M_WATER = mat('water_card', 0x8b9aa6, 0.45, 0.05)        # harbour: pale slate card, faint sheen
-M_TREE = mat('model_trees', 0x3d6337, 0.9, 0.6)              # dark green tree clumps (London-model ref, 2026-12-20)
+M_TREE = mat('model_trees', 0x3d6337, 0.9, 1.0)              # dark green tree clumps (London-model ref, 2026-12-20)
 M_BLD2 = mat('card_blocks_grey', 0xe0e0dd, 0.7, 0.2)
 M_BLD3 = mat('card_blocks_warm', 0xd8d3ca, 0.7, 0.2)
 M_BASE = mat('base_edge', 0xe9e7e2, 0.8)
@@ -69,17 +69,38 @@ HOBJ = build_hotel(os.path.join(HERE, 'data', 'hotel_hordaheimen.json'), col=hco
 hroot = bpy.data.objects.new('hotel_root', None); hcol.objects.link(hroot); hroot.scale = (SC, SC, SC)
 for o in HOBJ: o.parent = hroot
 
-# ---- tree crowns: one mesh of soft ico-balls ----
+# ---- trees (user 2026-12-20: not lollipops): thin trunk + a bushy crown of 5 jittered, leafy lobes ----
+rng = np.random.default_rng(11)
 bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0); tv = np.array([v.co[:] for v in bm.verts], 'float32')
-tf = [[v.index for v in f.verts] for f in bm.faces]; bm.free()
-T2 = T[::DS]; rad = T2[:, 4]
-cen = np.stack([T2[:, 0] * SC, T2[:, 1] * SC, (T2[:, 2] + T2[:, 3] - rad * 0.9) * SC], 1)
-TV = (cen[:, None, :] + tv[None, :, :] * (rad * SC)[:, None, None] * np.array([1, 1, 0.85], 'float32')).reshape(-1, 3)
-TF = (np.array(tf)[None, :, :] + (np.arange(len(T2)) * len(tv))[:, None, None]).reshape(-1, 3)
-tm = bpy.data.meshes.new('trees'); tm.from_pydata(TV.tolist(), [], TF.tolist()); tm.materials.append(M_TREE)
+tf = np.array([[v.index for v in f.verts] for f in bm.faces]); bm.free()
+T2 = T[::DS]; NT = len(T2); NL = 5
+rad = T2[:, 4]; hgt_ = np.maximum(T2[:, 3], rad * 2.2)
+base = np.stack([T2[:, 0], T2[:, 1], T2[:, 2]], 1)
+hgt_ = np.minimum(hgt_, rad * 3.2)                                     # no tall sticks
+cz = base[:, 2] + hgt_ * 0.58                                          # crown centre: crown fills the upper ~70%
+off = rng.normal(0, 1, (NT, NL, 3)) * np.array([0.42, 0.42, 0.38]) * rad[:, None, None]
+off[:, 0] = 0
+lr = rad[:, None] * rng.uniform(0.6, 0.82, (NT, NL))
+jit = 1 + rng.normal(0, 0.09, (NT, NL, len(tv)))                       # leafy, irregular lobe surfaces
+LV = (np.stack([base[:, 0], base[:, 1], cz], 1)[:, None, None, :] + off[:, :, None, :]
+      + tv[None, None, :, :] * (lr[:, :, None, None] * jit[..., None]) * np.array([1, 1, 1.05], 'float32'))
+LV = (LV * SC).reshape(-1, 3)
+LF = (tf[None, None] + (np.arange(NT * NL) * len(tv)).reshape(NT, NL)[:, :, None, None]).reshape(-1, 3)
+tm = bpy.data.meshes.new('tree_crowns'); tm.from_pydata(LV.tolist(), [], LF.tolist()); tm.materials.append(M_TREE)
 for p in tm.polygons: p.use_smooth = True
-trees = bpy.data.objects.new('model_trees', tm); sc.collection.objects.link(trees)
-log('trees', len(T2))
+sc.collection.objects.link(bpy.data.objects.new('model_tree_crowns', tm))
+# trunks: 5-sided prisms from the ground into the crown
+ang = np.linspace(0, 2 * np.pi, 6)[:-1]; ring = np.stack([np.cos(ang), np.sin(ang)], 1)
+tr_r = np.clip(rad * 0.09, 0.12, 0.3)
+bot = base[:, None, :2] + ring[None] * tr_r[:, None, None]; top_z = cz
+TVt = np.concatenate([np.concatenate([bot, np.repeat(base[:, None, 2:3], 5, 1)], 2),
+                      np.concatenate([bot, np.repeat(top_z[:, None, None], 5, 1)], 2)], 1) * SC
+TFt = np.array([[i, (i + 1) % 5, 5 + (i + 1) % 5, 5 + i] for i in range(5)])
+TFt = (TFt[None] + (np.arange(NT) * 10)[:, None, None]).reshape(-1, 4)
+M_TRUNK = mat('model_trunks', 0x5a4a3c, 0.8)
+tk = bpy.data.meshes.new('tree_trunks'); tk.from_pydata(TVt.reshape(-1, 3).tolist(), [], TFt.tolist()); tk.materials.append(M_TRUNK)
+sc.collection.objects.link(bpy.data.objects.new('model_tree_trunks', tk))
+log('trees', NT)
 
 # ---- table + room ----
 bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, BZ - 0.03)); tab = bpy.context.object; tab.name = 'table'
