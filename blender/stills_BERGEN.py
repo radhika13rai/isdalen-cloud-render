@@ -62,52 +62,94 @@ bpy.ops.mesh.primitive_cube_add(size=1); bp_ = bpy.context.object; bp_.name = 'm
 bp_.scale = (x1 - x0 + 0.02, y1 - y0 + 0.02, 0.03); bp_.location = ((x0 + x1) / 2, (y0 + y1) / 2, BZ - 0.015); bp_.data.materials.append(M_BASE)
 log('city mesh', len(me.vertices), 'verts')
 
-# ---- waterfront facades (user 2026-12-20): clean rectangular blocks with windows, verandas on the water side, doors ----
+# ---- waterfront (user 2026-12-20): old-Bergen terraces - each block split into narrow gabled houses, pitched roofs,
+#      gables to the water, small-paned windows, doors to the street, the odd little balcony ----
 M_WIN = mat('model_windows', 0x3b4046, 0.35)
+M_ROOF = mat('model_roofs', 0xcfc9c0, 0.75, 0.2)
 WF = D['wf'] if 'wf' in D.files else np.zeros((0, 14), 'float32')
-BX_V, BX_F, BX_M = [], [], []
+# 1) cut the flat traced blocks out of the city mesh where the houses go
+if len(WF):
+    Vr = D['V']; cen = Vr[Fc].mean(1)[:, :2]; isb = np.isin(Mi, (1, 6, 7)); kill = np.zeros(len(Fc), bool)
+    for row in WF:
+        cc = row[:8].reshape(4, 2); c0 = cc.mean(0); inside = isb.copy()
+        for e in range(4):
+            a_, b_ = cc[e], cc[(e + 1) % 4]; nrm = np.array([-(b_ - a_)[1], (b_ - a_)[0]]); nrm /= np.linalg.norm(nrm)
+            if np.dot(c0 - a_, nrm) < 0: nrm = -nrm
+            inside &= ((cen - a_) @ nrm) > -0.15
+        kill |= inside
+    bm_ = bmesh.new(); bm_.from_mesh(me); bm_.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm_, geom=[bm_.faces[i] for i in np.nonzero(kill)[0]], context='FACES'); bm_.to_mesh(me); bm_.free()
+    log('removed flat waterfront faces', int(kill.sum()))
+# 2) houses
+HV, HF, HM = [], [], []
+def poly(pts, m):
+    HF.append([sum(len(v) for v in HV) + i for i in range(len(pts))]); HV.append(np.asarray(pts, 'float32')); HM.append(m)
 _cube = np.array([[x, y, z] for z in (0, 1) for y in (-.5, .5) for x in (-.5, .5)], 'float32')
-_cf = np.array([[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]])
+_cf = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]
 def obox(o, t, n, s, d, z, w, dep, hh, m):
-    """box centred at s along t, d along n (outward), bottom z; width w (t), depth dep (n), height hh"""
     c = _cube * np.array([w, dep, hh], 'float32')
     P = o[None, :2] + (s + c[:, 0:1]) * t[None] + (d + c[:, 1:2]) * n[None]
-    BX_F.append(_cf + sum(len(v) for v in BX_V)); BX_V.append(np.column_stack([P, z + c[:, 2]])); BX_M.append(m)
-rngf = np.random.default_rng(5)
+    P = np.column_stack([P, z + c[:, 2]]); base = sum(len(v) for v in HV); HV.append(P)
+    for f in _cf: HF.append([base + i for i in f]); HM.append(m)
+rngh = np.random.default_rng(9); nh = 0
+def facade(o, t, n, s0, wdt, zb, nfl, door, balc, gable_z=None):
+    """windows on a wall that runs along t from s0 to s0+wdt, outward normal n"""
+    ncol = max(1, int((wdt - 0.8) // 2.0)); st = wdt / ncol; mid = ncol // 2
+    for ci in range(ncol):
+        sx = s0 + st * (ci + 0.5)
+        if door and ci == mid: obox(o, t, n, sx, 0.03, zb, 1.1, 0.12, 2.3, 1); obox(o, t, n, sx, 0.25, zb + 2.45, 1.5, 0.5, 0.1, 2)
+        else: obox(o, t, n, sx, 0.03, zb + 0.9, 0.9, 0.12, 1.4, 1)
+        for f in range(1, nfl):
+            obox(o, t, n, sx, 0.03, zb + 0.9 + 2.9 * f, 0.9, 0.12, 1.5, 1)
+    if balc and nfl >= 3:                                                    # one small balcony on the 2nd floor
+        zf = zb + 2.9; obox(o, t, n, s0 + wdt / 2, 0.45, zf, 2.0, 0.9, 0.14, 0); obox(o, t, n, s0 + wdt / 2, 0.87, zf + 0.14, 2.0, 0.05, 0.9, 0)
+    if gable_z is not None: obox(o, t, n, s0 + wdt / 2, 0.03, gable_z, 0.8, 0.12, 1.1, 1)   # attic window in the gable
 for row in WF:
-    cc = row[:8].reshape(4, 2); zb, h = float(row[8]), float(row[9]); wat = row[10:14] > 0.5; c0 = cc.mean(0)
-    if h - zb < 4: continue
-    nfl = max(0, int((h - zb - 3.6 - 0.8) // 3.0))
-    lens = [np.linalg.norm(cc[(e + 1) % 4] - cc[e]) for e in range(4)]
-    for e in range(4):
-        a, b = cc[e], cc[(e + 1) % 4]; L = lens[e]
-        if L < 5: continue
-        t = (b - a) / L; n = np.array([-t[1], t[0]])
-        if np.dot((a + b) / 2 - c0, n) < 0: n = -n
-        ncol = max(1, int((L - 1.6) // 3.4)); step = L / ncol; mid = ncol // 2
-        for ci in range(ncol):
-            sx = step * (ci + 0.5)
-            # ground floor: door in the middle bay (with a canopy), shop windows on the water side, windows elsewhere
-            if ci == mid:
-                obox(a, t, n, sx, 0.02, zb, 1.4, 0.12, 2.4, 1)
-                obox(a, t, n, sx, 0.5, zb + 2.65, 2.0, 1.0, 0.12, 0)
-            elif wat[e]: obox(a, t, n, sx, 0.02, zb + 0.5, step - 0.7, 0.12, 2.5, 1)
-            else: obox(a, t, n, sx, 0.02, zb + 0.9, 1.5, 0.12, 1.9, 1)
-            for f in range(nfl):
-                zf = zb + 3.6 + 3.0 * f
-                obox(a, t, n, sx, 0.02, zf + 0.7, 1.5, 0.12, 1.9, 1)                  # window
-                if wat[e] and ci % 2 == 1:                                        # veranda: slab + railing
-                    bw = min(step - 0.4, 2.6)
-                    obox(a, t, n, sx, 0.6, zf, bw, 1.2, 0.16, 0)
-                    obox(a, t, n, sx, 1.17, zf + 0.16, bw, 0.06, 0.95, 0)
-                    for sd in (-1, 1): obox(a, t, n, sx + sd * (bw / 2 - 0.03), 0.6, zf + 0.16, 0.06, 1.2, 0.95, 0)
-if BX_V:
-    BV = np.concatenate(BX_V) * SC; BF = np.concatenate(BX_F); BMi = np.repeat(np.array(BX_M, 'int32'), 6)
-    fm = bpy.data.meshes.new('waterfront_facades'); fm.from_pydata(BV.tolist(), [], BF.tolist())
-    for m in (M_BLD, M_WIN): fm.materials.append(m)
-    fm.polygons.foreach_set('material_index', BMi); fm.update()
-    sc.collection.objects.link(bpy.data.objects.new('waterfront_facades', fm))
-log('waterfront blocks', len(WF), 'facade boxes', len(BX_V))
+    cc = row[:8].reshape(4, 2).astype('float64'); zb = float(row[8]); hmax = float(row[9]); wat = row[10:14] > 0.5; c0 = cc.mean(0)
+    L = [np.linalg.norm(cc[(e + 1) % 4] - cc[e]) for e in range(4)]
+    cand = [e for e in range(4) if wat[e]] or list(range(4)); e0 = max(cand, key=lambda e: L[e])
+    a = cc[e0]; b = cc[(e0 + 1) % 4]; W = L[e0]; t = (b - a) / W; n_in = np.array([-t[1], t[0]])
+    if np.dot(c0 - a, n_in) < 0: n_in = -n_in
+    D0 = L[(e0 + 1) % 4]
+    if W < 4 or D0 < 4: continue
+    # split along the front into houses 6-10 m wide
+    cuts = [0.0]
+    while W - cuts[-1] > 11: cuts.append(cuts[-1] + float(rngh.uniform(6.0, 10.0)))
+    cuts.append(W)
+    segs = [(0.0, D0)] if D0 <= 18 else [(0.0, D0 * 0.5 - 0.12), (D0 * 0.5 + 0.12, D0 - (D0 * 0.5 + 0.12))]
+    for k in range(len(cuts) - 1):
+        u0, u1 = cuts[k] + 0.12, cuts[k + 1] - 0.12; w = u1 - u0
+        if w < 3: continue
+        for di, (vo, Dp) in enumerate(segs):
+            nfl = int(rngh.integers(3, 5)); eave = zb + 0.6 + 2.9 * nfl
+            eave = min(eave, max(hmax, zb + 7)); nfl = max(2, int((eave - zb - 0.6) // 2.9))
+            ridge = eave + (w / 2) * math.tan(math.radians(rngh.uniform(38, 48)))
+            P = lambda u, v, z, vo=vo: (*(a + t * u + n_in * (v + vo)), z)
+            z0 = zb - 0.4; um = (u0 + u1) / 2; mt = int(rngh.choice([0, 3, 4], p=[0.6, 0.25, 0.15]))
+            # walls
+            poly([P(u0, 0, z0), P(u1, 0, z0), P(u1, 0, eave), P(um, 0, ridge), P(u0, 0, eave)], mt)        # front gable
+            poly([P(u1, Dp, z0), P(u0, Dp, z0), P(u0, Dp, eave), P(um, Dp, ridge), P(u1, Dp, eave)], mt)    # back gable
+            poly([P(u0, Dp, z0), P(u0, 0, z0), P(u0, 0, eave), P(u0, Dp, eave)], mt)
+            poly([P(u1, 0, z0), P(u1, Dp, z0), P(u1, Dp, eave), P(u1, 0, eave)], mt)
+            # roof with a small overhang, two slopes + thickness edge
+            oh = 0.35; dz = oh * (ridge - eave) / (w / 2)
+            poly([P(u0 - oh, -oh, eave - dz), P(u0 - oh, Dp + oh, eave - dz), P(um, Dp + oh, ridge + 0.05), P(um, -oh, ridge + 0.05)], 2)
+            poly([P(um, -oh, ridge + 0.05), P(um, Dp + oh, ridge + 0.05), P(u1 + oh, Dp + oh, eave - dz), P(u1 + oh, -oh, eave - dz)], 2)
+            poly([P(u0 - oh, -oh, eave - dz - 0.18), P(um, -oh, ridge - 0.13), P(um, -oh, ridge + 0.05), P(u0 - oh, -oh, eave - dz)], 2)
+            poly([P(um, -oh, ridge - 0.13), P(u1 + oh, -oh, eave - dz - 0.18), P(u1 + oh, -oh, eave - dz), P(um, -oh, ridge + 0.05)], 2)
+            # facades: front gable (water side: balcony, else door), back gable (street side: door)
+            frontwat = bool(wat[e0])
+            facade(a + n_in * vo, t, -n_in, u0, w, zb, nfl, door=not (frontwat and di == 0), balc=frontwat and di == 0 and rngh.random() < 0.5, gable_z=eave + 0.3)
+            ob = a + n_in * (vo + Dp)
+            facade(ob, t, n_in, u0, w, zb, nfl, door=True, balc=False, gable_z=eave + 0.3)
+            nh += 1
+if HV:
+    BV = np.concatenate(HV) * SC
+    fm = bpy.data.meshes.new('waterfront_houses'); fm.from_pydata(BV.tolist(), [], HF)
+    for m in (M_BLD, M_WIN, M_ROOF, M_BLD2, M_BLD3): fm.materials.append(m)
+    fm.polygons.foreach_set('material_index', np.array(HM, 'int32')); fm.update(); fm.validate()
+    sc.collection.objects.link(bpy.data.objects.new('waterfront_houses', fm))
+log('waterfront blocks', len(WF), 'houses', nh)
 
 # ---- Hotel Hordaheimen in detail (hotel_hordaheimen.py), built in real metres under a 1:500 parent ----
 exec(open(os.path.join(HERE, 'hotel_hordaheimen.py')).read())
