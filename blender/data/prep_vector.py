@@ -109,6 +109,42 @@ land = land.buffer(1.2, join_style='round').buffer(-1.2, join_style='round').sim
 CROP = box(0, 0, NC, NR); land = land.intersection(CROP)
 print('land km2', round(land.area / 1e6, 3))
 
+# ---- waterfront buildings near the hotel -> clean rectangles with facade detail (user 2026-12-20) ----
+dW = nd.distance_transform_edt(~water)
+def dwat(x, y): return nd.map_coordinates(dW, [np.asarray(y) - 0.5, np.asarray(x) - 0.5], order=1, mode='nearest')
+HC = HOTEL.centroid
+isw = [i for i, (p, h) in enumerate(B) if p.centroid.distance(HC) < 600 and dwat(*np.asarray(p.exterior.coords).T).min() < 15]
+isw.sort(key=lambda i: -B[i][0].area)
+others = unary_union([B[i][0] for i in range(len(B)) if i not in set(isw)])
+placed = Polygon(); WF = []
+for i in isw:
+    p, h = B[i]
+    r = p.minimum_rotated_rectangle.intersection(land).difference(others.buffer(0.9)).difference(placed.buffer(0.9)).difference(HOTEL.buffer(1.5))
+    r = max(polys(r), key=lambda a: a.area, default=None) if not r.is_empty else None
+    if r is None or r.area < 25: B[i] = (Polygon(), h); continue
+    m_ = r.minimum_rotated_rectangle
+    if r.area / m_.area > 0.92: r = m_
+    else:
+        r = r.buffer(-1.5, join_style='mitre').buffer(1.5, join_style='mitre')
+        r = max(polys(r), key=lambda a: a.area, default=Polygon())
+        r = r.minimum_rotated_rectangle.intersection(r.buffer(0.01)) if not r.is_empty else r
+        if r.is_empty or r.area < 25: B[i] = (Polygon(), h); continue
+        r = r.minimum_rotated_rectangle if r.area / r.minimum_rotated_rectangle.area > 0.85 else r
+    B[i] = (r, h); placed = placed.union(r)
+    if len(r.exterior.coords) == 5:
+        cc = np.asarray(r.exterior.coords)[:4]
+        if Polygon(cc).exterior.is_ccw is False: cc = cc[::-1]
+        c0 = cc.mean(0); fl = []
+        for e in range(4):
+            a, b = cc[e], cc[(e + 1) % 4]; mid = (a + b) / 2; n = mid - c0; n /= np.linalg.norm(n)
+            fl.append(float(dwat([mid[0] + n[0] * 7], [mid[1] + n[1] * 7])[0] < 3))
+        zb = float(gz(*cc.T).min())
+        WF.append([*np.array([(x - CX, -(y - CY)) for x, y in cc]).ravel(), zb, h, *fl])
+B = [(p, h) for p, h in B if not p.is_empty]
+BU = unary_union([p for p, _ in B]).buffer(0)
+WF = np.array(WF, 'float32').reshape(-1, 14)
+print('waterfront rectangles', len(WF), 'water-facing sides', int(WF[:, 10:].sum()) if len(WF) else 0)
+
 # ---- roads + paving ----
 RD = np.load(f'{S}/roads.npz'); car, foot = [], []
 for k in RD.files:
@@ -194,7 +230,7 @@ yy, xx = np.nonzero(hm)
 HR = np.column_stack([xx + 0.5 - CX, -(yy + 0.5 - CY), dsm[yy, xx]]).astype('float32')
 T2 = T.copy(); T2[:, 0] -= CX; T2[:, 1] = -(T2[:, 1] - CY)
 keep = ~shapely.contains_xy(BU.buffer(0.5), T[:, 0], T[:, 1])
-np.savez_compressed(OUT, V=V, F=Fc, M=Mc, trees=T2[keep],
+np.savez_compressed(OUT, V=V, F=Fc, M=Mc, trees=T2[keep], wf=WF,
     h49=np.array([tm(x, y) for x, y in H49.exterior.coords], 'float32'),
     h47=np.array([tm(x, y) for x, y in H47.exterior.coords], 'float32'),
     hotel_ground=np.float32(gz(*np.asarray(HOTEL.exterior.coords).T).mean()), hotel_dsm=HR,

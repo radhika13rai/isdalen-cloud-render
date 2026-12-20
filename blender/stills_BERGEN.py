@@ -62,6 +62,53 @@ bpy.ops.mesh.primitive_cube_add(size=1); bp_ = bpy.context.object; bp_.name = 'm
 bp_.scale = (x1 - x0 + 0.02, y1 - y0 + 0.02, 0.03); bp_.location = ((x0 + x1) / 2, (y0 + y1) / 2, BZ - 0.015); bp_.data.materials.append(M_BASE)
 log('city mesh', len(me.vertices), 'verts')
 
+# ---- waterfront facades (user 2026-12-20): clean rectangular blocks with windows, verandas on the water side, doors ----
+M_WIN = mat('model_windows', 0x3b4046, 0.35)
+WF = D['wf'] if 'wf' in D.files else np.zeros((0, 14), 'float32')
+BX_V, BX_F, BX_M = [], [], []
+_cube = np.array([[x, y, z] for z in (0, 1) for y in (-.5, .5) for x in (-.5, .5)], 'float32')
+_cf = np.array([[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]])
+def obox(o, t, n, s, d, z, w, dep, hh, m):
+    """box centred at s along t, d along n (outward), bottom z; width w (t), depth dep (n), height hh"""
+    c = _cube * np.array([w, dep, hh], 'float32')
+    P = o[None, :2] + (s + c[:, 0:1]) * t[None] + (d + c[:, 1:2]) * n[None]
+    BX_F.append(_cf + sum(len(v) for v in BX_V)); BX_V.append(np.column_stack([P, z + c[:, 2]])); BX_M.append(m)
+rngf = np.random.default_rng(5)
+for row in WF:
+    cc = row[:8].reshape(4, 2); zb, h = float(row[8]), float(row[9]); wat = row[10:14] > 0.5; c0 = cc.mean(0)
+    if h - zb < 4: continue
+    nfl = max(0, int((h - zb - 3.6 - 0.8) // 3.0))
+    lens = [np.linalg.norm(cc[(e + 1) % 4] - cc[e]) for e in range(4)]
+    for e in range(4):
+        a, b = cc[e], cc[(e + 1) % 4]; L = lens[e]
+        if L < 5: continue
+        t = (b - a) / L; n = np.array([-t[1], t[0]])
+        if np.dot((a + b) / 2 - c0, n) < 0: n = -n
+        ncol = max(1, int((L - 1.6) // 3.4)); step = L / ncol; mid = ncol // 2
+        for ci in range(ncol):
+            sx = step * (ci + 0.5)
+            # ground floor: door in the middle bay (with a canopy), shop windows on the water side, windows elsewhere
+            if ci == mid:
+                obox(a, t, n, sx, 0.02, zb, 1.4, 0.12, 2.4, 1)
+                obox(a, t, n, sx, 0.5, zb + 2.65, 2.0, 1.0, 0.12, 0)
+            elif wat[e]: obox(a, t, n, sx, 0.02, zb + 0.5, step - 0.7, 0.12, 2.5, 1)
+            else: obox(a, t, n, sx, 0.02, zb + 0.9, 1.5, 0.12, 1.9, 1)
+            for f in range(nfl):
+                zf = zb + 3.6 + 3.0 * f
+                obox(a, t, n, sx, 0.02, zf + 0.7, 1.5, 0.12, 1.9, 1)                  # window
+                if wat[e] and ci % 2 == 1:                                        # veranda: slab + railing
+                    bw = min(step - 0.4, 2.6)
+                    obox(a, t, n, sx, 0.6, zf, bw, 1.2, 0.16, 0)
+                    obox(a, t, n, sx, 1.17, zf + 0.16, bw, 0.06, 0.95, 0)
+                    for sd in (-1, 1): obox(a, t, n, sx + sd * (bw / 2 - 0.03), 0.6, zf + 0.16, 0.06, 1.2, 0.95, 0)
+if BX_V:
+    BV = np.concatenate(BX_V) * SC; BF = np.concatenate(BX_F); BMi = np.repeat(np.array(BX_M, 'int32'), 6)
+    fm = bpy.data.meshes.new('waterfront_facades'); fm.from_pydata(BV.tolist(), [], BF.tolist())
+    for m in (M_BLD, M_WIN): fm.materials.append(m)
+    fm.polygons.foreach_set('material_index', BMi); fm.update()
+    sc.collection.objects.link(bpy.data.objects.new('waterfront_facades', fm))
+log('waterfront blocks', len(WF), 'facade boxes', len(BX_V))
+
 # ---- Hotel Hordaheimen in detail (hotel_hordaheimen.py), built in real metres under a 1:500 parent ----
 exec(open(os.path.join(HERE, 'hotel_hordaheimen.py')).read())
 hcol = bpy.data.collections.new('hotel_hordaheimen'); sc.collection.children.link(hcol)
