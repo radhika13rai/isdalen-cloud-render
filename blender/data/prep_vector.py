@@ -113,7 +113,12 @@ print('land km2', round(land.area / 1e6, 3))
 dW = nd.distance_transform_edt(~water)
 def dwat(x, y): return nd.map_coordinates(dW, [np.asarray(y) - 0.5, np.asarray(x) - 0.5], order=1, mode='nearest')
 HC = HOTEL.centroid
-isw = [i for i, (p, h) in enumerate(B) if p.centroid.distance(HC) < 600 and dwat(*np.asarray(p.exterior.coords).T).min() < 15]
+def _wf(p):
+    return dwat(*np.asarray(p.exterior.coords).T).min() < 15
+def _rectish(p):
+    return p.area / max(p.minimum_rotated_rectangle.area, 1e-6) > 0.6
+# waterfront + inland old town (user 2026-12-20: gabled roofs inland too); very large blocks stay plain
+isw = [i for i, (p, h) in enumerate(B) if p.centroid.distance(HC) < 600 and 30 < p.area < 2500 and (_wf(p) or _rectish(p))]
 isw.sort(key=lambda i: -B[i][0].area)
 others = unary_union([B[i][0] for i in range(len(B)) if i not in set(isw)])
 placed = Polygon(); WF = []

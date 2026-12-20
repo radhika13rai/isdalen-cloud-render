@@ -121,8 +121,8 @@ for row in WF:
         u0, u1 = cuts[k] + 0.12, cuts[k + 1] - 0.12; w = u1 - u0
         if w < 3: continue
         for di, (vo, Dp) in enumerate(segs):
-            nfl = int(rngh.integers(3, 5)); eave = zb + 0.6 + 2.9 * nfl
-            eave = min(eave, max(hmax, zb + 7)); nfl = max(2, int((eave - zb - 0.6) // 2.9))
+            nreal = int(round((hmax - zb - 2.0) / 2.9))                                  # floors the scan says (roof minus pitch)
+            nfl = int(np.clip(nreal + rngh.integers(-1, 1), 2, 6)); eave = zb + 0.6 + 2.9 * nfl
             ridge = eave + (w / 2) * math.tan(math.radians(rngh.uniform(38, 48)))
             P = lambda u, v, z, vo=vo: (*(a + t * u + n_in * (v + vo)), z)
             z0 = zb - 0.4; um = (u0 + u1) / 2; mt = int(rngh.choice([0, 3, 4], p=[0.6, 0.25, 0.15]))
