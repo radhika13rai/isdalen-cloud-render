@@ -106,13 +106,13 @@ log('trees', NT)
 bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, BZ - 0.03)); tab = bpy.context.object; tab.name = 'table'
 tab.data.materials.append(mat('table', 0x2a2522, 0.5))
 wd = bpy.data.worlds.new('w'); sc.world = wd; wd.use_nodes = True
-bg = wd.node_tree.nodes['Background']; bg.inputs['Color'].default_value = lin(0xc9d0d6); bg.inputs['Strength'].default_value = 0.35
+bg = wd.node_tree.nodes['Background']; bg.inputs['Color'].default_value = lin(0xc9d0d6); bg.inputs['Strength'].default_value = 0.24
 def lamp(name, kind, loc, rot, energy, size, col=0xffffff):
     ld = bpy.data.lights.new(name, kind); ld.energy = energy; ld.color = lin(col)[:3]
     if kind == 'SUN': ld.angle = math.radians(size)
     else: ld.size = size
     o = bpy.data.objects.new(name, ld); o.location = loc; o.rotation_euler = [math.radians(x) for x in rot]; sc.collection.objects.link(o); return o
-SUN = lamp('sun', 'SUN', (0, 0, 5), (58, 0, 215), 3.4, 4, 0xfff4e6)      # lower south-west sun: longer shadows show the height differences
+SUN = lamp('sun', 'SUN', (0, 0, 5), (58, 0, 215), 4.2, 2, 0xfff4e6)      # lower south-west sun: longer shadows show the height differences
 lamp('sky_fill', 'AREA', (1.5, 2.5, 3.0), (-40, 0, 200), 120, 4, 0xdfe8f2)
 
 # ---- cameras (model metres; 1 m here = 500 m in Bergen) ----

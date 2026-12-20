@@ -73,10 +73,17 @@ def ortho(p):
     m = features.rasterize([(q, 1)], out_shape=(H, W), transform=tr).astype('uint8')
     if m.sum() == 0: return p
     out = unary_union([shape(gm) for gm, v in features.shapes(m, mask=m > 0, transform=tr)])
-    out = out.buffer(-0.9, join_style='mitre').buffer(0.9, join_style='mitre')          # drop 1 m steps
+    out = out.buffer(-1.5, join_style='mitre').buffer(1.5, join_style='mitre')          # drop 1 m steps
     out = out.simplify(1.05)                                                              # staircases -> straight edges
     return affinity.rotate(out, ang, origin=c) if not out.is_empty else p
-B = []; SEAM = 0.22
+# every mapped street, lane and footway is cut through the blocks so lanes read between them (user 2026-12-20)
+_ln = []
+for kk in RD_.files:
+    P_ = RD_[kk]
+    if len(P_) < 2: continue
+    _ln.append(LineString(P_[:, :2]).buffer(max(float(P_[0, 2]) / 2, 1.4), cap_style='flat', join_style='mitre'))
+LANES = unary_union(_ln).difference(HOTEL.buffer(1.0))
+B = []; SEAM = 0.45
 for gm, v in features.shapes(lab, mask=lab > 0, connectivity=4, transform=ID):
     q = shape(gm)
     if q.area < 12: continue
@@ -84,11 +91,12 @@ for gm, v in features.shapes(lab, mask=lab > 0, connectivity=4, transform=ID):
     q = q.buffer(-1.0, join_style='mitre').buffer(1.0, join_style='mitre')                       # no notches / spurs
     for qq in polys(shapely.make_valid(q)):
         r_ = qq.minimum_rotated_rectangle
-        if qq.area / max(r_.area, 1e-6) > 0.82: qq = r_                                           # crisp rectangles
+        if qq.area / max(r_.area, 1e-6) > 0.7: qq = r_                                           # crisp rectangles
         else: qq = ortho(qq)                                                                       # crisp right angles
-        qq = qq.buffer(-SEAM, join_style='mitre').difference(HOTEL.buffer(0.6))
+        qq = qq.difference(LANES).buffer(-SEAM, join_style='mitre').difference(HOTEL.buffer(0.6))
         for q3 in polys(qq):
-            if q3.area < 10: continue
+            if q3.area < 10 or q3.buffer(-1.4).is_empty: continue                                   # no slivers
+            q3 = q3.simplify(0.3)
             if q3.intersects(HOTEL.buffer(4.0)) and q3.buffer(-1.6).is_empty: continue            # hotel scan spill-over
             B.append((q3, max(float(med[int(v)]), float(gz(*np.asarray(q3.exterior.coords).T).max()) + 2.5)))
 print('separate buildings', len(B), 'from points', k)
