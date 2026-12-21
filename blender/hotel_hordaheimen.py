@@ -21,7 +21,19 @@ def hotel_materials():
     g = bpy.data.materials.new('hotel_glass'); g.use_nodes = True; b = g.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = _lin(0x2b2622); b.inputs['Roughness'].default_value = 0.15
     return {'wall': _wood('hotel_birch', 0xbf8a55, 0xdcaa72, 8.0), 'trim': _wood('hotel_maple', 0xd9b88c, 0xead0a8, 8.0),
-            'roof': _wood('hotel_walnut', 0x6e4a30, 0x8c6143, 8.0), 'glass': g}
+            'roof': _wood('hotel_walnut', 0x6e4a30, 0x8c6143, 8.0), 'glass': g, 'lit': _lit()}
+
+def _lit():
+    # calm golden bulb light behind the glass (user 2026-12-21): warm 2700 K tone, brighter in the middle like a lamp in the room
+    m = bpy.data.materials.new('hotel_lit_glass'); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = _lin(0x3a2a18); b.inputs['Roughness'].default_value = 0.2
+    gc = nt.nodes.new('ShaderNodeTexCoord'); gr = nt.nodes.new('ShaderNodeTexGradient'); gr.gradient_type = 'SPHERICAL'
+    mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (0.9, 0.9, 0.9)
+    nt.links.new(gc.outputs['Generated'], mp.inputs['Vector']); nt.links.new(mp.outputs['Vector'], gr.inputs['Vector'])
+    ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = _lin(0xa8591a); ramp.color_ramp.elements[1].color = _lin(0xffb854)
+    nt.links.new(gr.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], b.inputs['Emission Color'])
+    b.inputs['Emission Strength'].default_value = 1.6
+    return m
 
 def _box(bm, c, x, y, z, ax, ay):
     """box centred at c, size (x along ax, y along ay, z up)"""
@@ -50,7 +62,7 @@ def build_hotel(path, mats=None, col=None):
     for v in top: v.co.z = D['ground'] + EAVE
     body = _obj('hotel_body', bm, mats['wall'], col)
     # ---- facade openings, glass, mullions, sills, bands ----
-    cut = bmesh.new(); gl = bmesh.new(); tr = bmesh.new(); dor = bmesh.new(); dgl = bmesh.new()
+    cut = bmesh.new(); gl = bmesh.new(); tr = bmesh.new(); dor = bmesh.new(); dgl = bmesh.new(); lit = bmesh.new(); _rng = __import__("random").Random(18)
     G = D['ground']; edges = []
     for i in range(n):
         a, b = P[i], P[(i + 1) % n]; L = (b - a).length; t = (b - a).normalized()
@@ -76,7 +88,8 @@ def build_hotel(path, mats=None, col=None):
             for w_, h_, zb, shop in ops:
                 cc = c + Vector((0, 0, zb + h_ / 2))
                 _box(cut, cc, w_, 0.9, h_, t, out)
-                _box(gl, cc - out * 0.16, w_, 0.03, h_, t, out)                       # glass set 16 cm into the wall
+                lit_ = shop or _rng.random() < 0.3                                   # every ground-floor window lit, about a third above
+                _box(lit if lit_ else gl, cc - out * 0.16, w_, 0.03, h_, t, out)      # glass set 16 cm into the wall
                 _box(tr, cc - out * 0.13, 0.07, 0.05, h_, t, out)                     # vertical mullion
                 _box(tr, cc - out * 0.13 + Vector((0, 0, h_ * (0.18 if shop else 0.2))), w_, 0.05, 0.07, t, out)   # transom
                 if zb > G + 0.5: _box(tr, c + Vector((0, 0, zb - 0.05)) + out * 0.06, w_ + 0.22, 0.2, 0.08, t, out)  # sill
@@ -93,7 +106,7 @@ def build_hotel(path, mats=None, col=None):
     bo = body.modifiers.new('openings', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.object = cutter; bo.solver = 'EXACT'
     bpy.context.view_layer.objects.active = body; body.select_set(True)
     bpy.ops.object.modifier_apply(modifier='openings'); bpy.data.objects.remove(cutter)
-    objs = [body, _obj('hotel_glass', gl, mats['glass'], col), _obj('hotel_trim', tr, mats['trim'], col)]
+    objs = [body, _obj('hotel_glass', gl, mats['glass'], col), _obj('hotel_lit_glass', lit, mats.get('lit') or _lit(), col), _obj('hotel_trim', tr, mats['trim'], col)]
     # ---- mansard roof: inset from the cornice, rising to the flat top read from the scan ----
     bm = bmesh.new(); vs = [bm.verts.new(p + Vector((0, 0, G + EAVE + 0.12))) for p in P]
     f0 = bm.faces.new(vs); f0.normal_update()

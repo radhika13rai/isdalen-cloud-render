@@ -48,18 +48,28 @@ nt.links.new(w.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['C
 # bodies: the film's own MPFB passers-by (scene/chars_street, CC0 bodies + CC0/CC BY clothes), every surface one waxy white crayon
 CHARS = argv[1] if len(argv) > 1 and os.path.isdir(argv[1]) else os.path.join(HERE, '..', 'scene', 'chars')
 M_CRAY = bpy.data.materials.new('white_crayon'); M_CRAY.use_nodes = True; nt = M_CRAY.node_tree; cb = nt.nodes['Principled BSDF']
-_tc = nt.nodes.new('ShaderNodeTexCoord'); _mp = nt.nodes.new('ShaderNodeMapping'); _mp.inputs['Scale'].default_value = (6, 6, 60)
-_mp.inputs['Rotation'].default_value = (0.5, 0.3, 0.7); nt.links.new(_tc.outputs['Object'], _mp.inputs['Vector'])
-_st = nt.nodes.new('ShaderNodeTexNoise'); _st.inputs['Scale'].default_value = 4; _st.inputs['Detail'].default_value = 8; _st.inputs['Roughness'].default_value = 0.7
-nt.links.new(_mp.outputs['Vector'], _st.inputs['Vector'])                                  # stretched noise = crayon strokes
-_gr = nt.nodes.new('ShaderNodeTexNoise'); _gr.inputs['Scale'].default_value = 900; _gr.inputs['Detail'].default_value = 4   # waxy paper grain
-_cr = nt.nodes.new('ShaderNodeValToRGB'); _cr.color_ramp.elements[0].position = 0.35; _cr.color_ramp.elements[1].position = 0.7
-_cr.color_ramp.elements[0].color = lin(0xdcd8cf); _cr.color_ramp.elements[1].color = lin(0xf7f5f0)
-nt.links.new(_st.outputs['Fac'], _cr.inputs['Fac']); nt.links.new(_cr.outputs['Color'], cb.inputs['Base Color'])
-_mx = nt.nodes.new('ShaderNodeMath'); _mx.operation = 'ADD'; nt.links.new(_st.outputs['Fac'], _mx.inputs[0]); nt.links.new(_gr.outputs['Fac'], _mx.inputs[1])
-_bp = nt.nodes.new('ShaderNodeBump'); _bp.inputs['Strength'].default_value = 0.35; _bp.inputs['Distance'].default_value = 0.004
-nt.links.new(_mx.outputs['Value'], _bp.inputs['Height']); nt.links.new(_bp.outputs['Normal'], cb.inputs['Normal'])
-cb.inputs['Roughness'].default_value = 0.88
+_tc = nt.nodes.new('ShaderNodeTexCoord')
+# visible hand crayon (user 2026-12-21): wobbly diagonal hatching lines broken into strokes, grey paper showing between them
+_hm = nt.nodes.new('ShaderNodeMapping'); _hm.inputs['Rotation'].default_value = (0.0, 0.62, 0.45); nt.links.new(_tc.outputs['Object'], _hm.inputs['Vector'])
+_hw = nt.nodes.new('ShaderNodeTexWave'); _hw.wave_type = 'BANDS'; _hw.bands_direction = 'X'
+_hw.inputs['Scale'].default_value = 22; _hw.inputs['Distortion'].default_value = 2.5; _hw.inputs['Detail'].default_value = 3; _hw.inputs['Detail Scale'].default_value = 2
+nt.links.new(_hm.outputs['Vector'], _hw.inputs['Vector'])
+_hn = nt.nodes.new('ShaderNodeTexNoise'); _hn.inputs['Scale'].default_value = 7; _hn.inputs['Detail'].default_value = 3
+nt.links.new(_tc.outputs['Object'], _hn.inputs['Vector'])                                   # where the crayon pressed harder / lighter
+_hr = nt.nodes.new('ShaderNodeValToRGB'); _hr.color_ramp.elements[0].position = 0.42; _hr.color_ramp.elements[1].position = 0.62
+nt.links.new(_hw.outputs['Fac'], _hr.inputs['Fac'])
+_hp = nt.nodes.new('ShaderNodeMath'); _hp.operation = 'MULTIPLY'; nt.links.new(_hr.outputs['Color'], _hp.inputs[0])
+_hc = nt.nodes.new('ShaderNodeMapRange'); _hc.inputs['From Min'].default_value = 0.3; _hc.inputs['From Max'].default_value = 0.7
+_hc.inputs['To Min'].default_value = 0.55; _hc.inputs['To Max'].default_value = 1.0; nt.links.new(_hn.outputs['Fac'], _hc.inputs['Value']); nt.links.new(_hc.outputs['Result'], _hp.inputs[1])
+_gr = nt.nodes.new('ShaderNodeTexNoise'); _gr.inputs['Scale'].default_value = 600; _gr.inputs['Detail'].default_value = 4   # waxy grain
+_gk = nt.nodes.new('ShaderNodeMath'); _gk.operation = 'MULTIPLY_ADD'; _gk.inputs[1].default_value = 0.25
+nt.links.new(_gr.outputs['Fac'], _gk.inputs[0]); nt.links.new(_hp.outputs['Value'], _gk.inputs[2])
+_cr = nt.nodes.new('ShaderNodeValToRGB'); _cr.color_ramp.elements[0].position = 0.3; _cr.color_ramp.elements[1].position = 0.75
+_cr.color_ramp.elements[0].color = lin(0xd2cbbd); _cr.color_ramp.elements[1].color = lin(0xfdfcf8)
+nt.links.new(_gk.outputs['Value'], _cr.inputs['Fac']); nt.links.new(_cr.outputs['Color'], cb.inputs['Base Color'])
+_bp = nt.nodes.new('ShaderNodeBump'); _bp.inputs['Strength'].default_value = 0.45; _bp.inputs['Distance'].default_value = 0.005
+nt.links.new(_gk.outputs['Value'], _bp.inputs['Height']); nt.links.new(_bp.outputs['Normal'], cb.inputs['Normal'])
+cb.inputs['Roughness'].default_value = 0.7
 try: cb.inputs['Sheen Weight'].default_value = 0.25
 except Exception: pass
 def cdir(arm, left, fwd, up): return (arm.matrix_world.to_3x3().normalized() @ Vector((left, -fwd, up))).normalized()
@@ -312,8 +322,8 @@ if _pip((_a + _b) / 2 + _o * 0.5, _P): _o = -_o
 _G = _HJ['ground']; _m = (_a + _b) / 2
 def _mm(v): return tuple(x * SC for x in v)
 _c6 = _b                                                    # the hotel's north corner, where the dead-end street meets the main road
-camera('b03', _mm(_m + _t * 17 + _o * 7 + Vector((0, 0, _G + 21))), _mm(_m - _t * 2 + Vector((0, 0, _G + 7))), 35, 90.0, _mm(_m + Vector((0, 0, _G + 7))))   # above the dead-end street, down onto the long front
-camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - _t * 12 + _o * 1.5 + Vector((0, 0, _G + 7.5))), 24, 64.0, _mm(_m - _t * 2 + Vector((0, 0, _G + 6))))  # street level in that street, a pedestrian's eye along the facade
+camera('b03', _mm(_m + _t * 17 + _o * 7 + Vector((0, 0, _G + 21))), _mm(_m - _t * 2 + Vector((0, 0, _G + 7))), 35, 320.0, _mm(_m + Vector((0, 0, _G + 7))))   # above the dead-end street, down onto the long front
+camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - _t * 12 + _o * 1.5 + Vector((0, 0, _G + 7.5))), 24, 420.0, _mm(_m - _t * 2 + Vector((0, 0, _G + 6))))  # street level in that street, a pedestrian's eye along the facade
 
 cy = sc.cycles; r.engine = 'CYCLES'; cy.samples = SAMPLES; cy.use_denoising = True; cy.max_bounces = 6
 cy.device = 'CPU'; r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_percentage = int(os.environ.get('PCT', '100'))
