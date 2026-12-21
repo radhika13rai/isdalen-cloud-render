@@ -315,21 +315,21 @@ lamp('sky_fill', 'AREA', (1.5, 2.5, 3.0), (-40, 0, 200), 120, 4, 0xdfe8f2)
 
 # ---- dusk (film shots 42/44, user 2026-12-21): blue hour, sun gone, wet street, warm light spilling out of the hotel ----
 if DUSK:
-    bg.inputs['Color'].default_value = lin(0x23345a); bg.inputs['Strength'].default_value = 0.55
+    bg.inputs['Color'].default_value = lin(0x3a5488); bg.inputs['Strength'].default_value = 1.3
     SUN.data.energy = 0.12; SUN.data.color = lin(0x8ea6d6)[:3]; SUN.data.angle = math.radians(8)
-    sf = bpy.data.objects['sky_fill']; sf.data.energy = 35; sf.data.color = lin(0x7f97c8)[:3]
+    sf = bpy.data.objects['sky_fill']; sf.data.energy = 90; sf.data.color = lin(0x6f8cc8)[:3]
     for m_ in (M_ROAD, M_PAVE):                                          # wet after rain: dark, glossy
         b_ = m_.node_tree.nodes['Principled BSDF']; b_.inputs['Roughness'].default_value = 0.22
         b_.inputs['Base Color'].default_value = tuple(c * 0.55 for c in b_.inputs['Base Color'].default_value[:3]) + (1,)
     lg = bpy.data.materials.get('hotel_lit_glass')
-    if lg: lg.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1.4
+    if lg: lg.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0.55
     nl = 0
     for cc_, out_, w_, h_, gf in HOTEL_LIT:                              # a warm lamp just inside every lit window, shining out
         ld = bpy.data.lights.new(f'win_{nl}', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = w_ * 0.9 * SC; ld.size_y = h_ * 0.9 * SC
-        ld.energy = (28 if gf else 10) * SC * SC; ld.color = lin(0xffb15e)[:3]; ld.spread = math.radians(120)
+        ld.energy = (14 if gf else 5) * SC * SC; ld.color = lin(0xffb15e)[:3]; ld.spread = math.radians(120)
         ob = bpy.data.objects.new(f'win_{nl}', ld); sc.collection.objects.link(ob)
         ob.location = (cc_ - out_ * 0.08) * SC; ob.rotation_euler = out_.to_track_quat('-Z', 'Y').to_euler(); nl += 1
-    sc.view_settings.exposure = 0.2; log('dusk: window lamps', nl)
+    sc.view_settings.exposure = 0.0; log('dusk: window lamps', nl)
 
 # ---- cameras (model metres; 1 m here = 500 m in Bergen) ----
 cams = {}
@@ -362,6 +362,12 @@ camera('b03', _mm(_m + _t * 17 + _o * 7 + Vector((0, 0, _G + 21))), _mm(_m - _t 
 camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - _t * 12 + _o * 1.5 + Vector((0, 0, _G + 7.5))), 24, 420.0, _mm(_m - _t * 2 + Vector((0, 0, _G + 6))))  # street level in that street, a pedestrian's eye along the facade
 
 _W = _m + _t * (DOOR_S + 0.6) + _o * 1.3 + Vector((0, 0, _G))
+if DUSK:
+    _sk = bpy.data.lights.new('street_sky', 'AREA'); _sk.shape = 'RECTANGLE'; _sk.size = 14 * SC; _sk.size_y = 6 * SC
+    _sk.energy = 900 * SC * SC; _sk.color = lin(0x7a96d4)[:3]
+    _so = bpy.data.objects.new('street_sky', _sk); sc.collection.objects.link(_so)
+    _sp = _W + _t * 4 + _o * 9 + Vector((0, 0, 7)); _so.location = _mm(_sp)
+    _so.rotation_euler = (_W + Vector((0, 0, 1)) - _sp).to_track_quat('-Z', 'Y').to_euler()
 camera('h42', _mm(_W + _t * 5.5 + _o * 3.8 + Vector((0, 0, 1.5))), _mm(_W - _t * 1.0 - _o * 0.3 + Vector((0, 0, 1.25))), 35, 260.0, _mm(_W + Vector((0, 0, 1.2))))
 cy = sc.cycles; r.engine = 'CYCLES'; cy.samples = SAMPLES; cy.use_denoising = True; cy.max_bounces = 6
 cy.device = 'CPU'; r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_percentage = int(os.environ.get('PCT', '100'))
