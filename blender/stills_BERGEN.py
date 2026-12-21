@@ -403,16 +403,16 @@ if DUSK:
     _ko.rotation_euler = (_W + Vector((0, 0, 1.2)) - _kp).to_track_quat('-Z', 'Y').to_euler()
     if os.environ.get('RAIN', '1') != '0':                     # light drizzle: thin streaks between the lens and the facade
         import random as _rd; _rr_ = _rd.Random(7); rb = bmesh.new(); _cp = cams['h42'].location / SC
-        for _ in range(2600):
+        for _ in range(1100):
             p_ = _W + _t * _rr_.uniform(-8, 6) + _o * _rr_.uniform(-0.5, 4.2) + Vector((0, 0, _rr_.uniform(0, 6)))
-            if (p_ - _cp).length < 1.2: continue
-            v_ = p_ - _cp; side_ = Vector((-v_.y, v_.x, 0)).normalized() * 0.003; L_ = _rr_.uniform(0.22, 0.4)
+            if (p_ - _cp).length < 3.0: continue
+            v_ = p_ - _cp; side_ = Vector((-v_.y, v_.x, 0)).normalized() * 0.0016; L_ = _rr_.uniform(0.15, 0.28)
             d_ = Vector((0.04, 0.02, -1)).normalized() * L_
             vs_ = [rb.verts.new(q * SC) for q in (p_ - side_, p_ + side_, p_ + side_ + d_, p_ - side_ + d_)]; rb.faces.new(vs_)
         M_RAIN = bpy.data.materials.new('rain'); M_RAIN.use_nodes = True; nt_ = M_RAIN.node_tree; nt_.nodes.clear()
         o_ = nt_.nodes.new('ShaderNodeOutputMaterial'); mx_ = nt_.nodes.new('ShaderNodeMixShader'); tr_ = nt_.nodes.new('ShaderNodeBsdfTransparent')
-        em_ = nt_.nodes.new('ShaderNodeEmission'); em_.inputs['Color'].default_value = lin(0xdfe6f2); em_.inputs['Strength'].default_value = 0.9
-        mx_.inputs['Fac'].default_value = 0.35; nt_.links.new(tr_.outputs[0], mx_.inputs[1]); nt_.links.new(em_.outputs[0], mx_.inputs[2]); nt_.links.new(mx_.outputs[0], o_.inputs['Surface'])
+        em_ = nt_.nodes.new('ShaderNodeEmission'); em_.inputs['Color'].default_value = lin(0xdfe6f2); em_.inputs['Strength'].default_value = 0.35
+        mx_.inputs['Fac'].default_value = 0.18; nt_.links.new(tr_.outputs[0], mx_.inputs[1]); nt_.links.new(em_.outputs[0], mx_.inputs[2]); nt_.links.new(mx_.outputs[0], o_.inputs['Surface'])
         me_ = bpy.data.meshes.new('rain'); rb.to_mesh(me_); rb.free(); me_.materials.append(M_RAIN); ro_ = bpy.data.objects.new('rain', me_)
         ro_.visible_shadow = False; sc.collection.objects.link(ro_); log('dusk: drizzle')
 cy = sc.cycles; r.engine = 'CYCLES'; cy.samples = SAMPLES; cy.use_denoising = True; cy.max_bounces = 6

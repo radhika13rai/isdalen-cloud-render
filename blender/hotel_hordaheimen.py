@@ -104,7 +104,7 @@ def build_hotel(path, mats=None, col=None):
                 lit_ = shop or _rng.random() < 0.3                                   # every ground-floor window lit, about a third above
                 room_ = bool(shop) and globals().get('DUSK', False)                  # dusk: a real lit room behind every ground-floor window
                 if room_:
-                    _box(cut, cc - out * 2.2 + Vector((0, 0, 0.25)), min(w_ + 1.0, step - 0.35), 3.4, h_ + 0.5, t, out)   # the room
+                    _box(cut, cc - out * 2.1 + Vector((0, 0, 0.25)), min(w_ + 1.0, step - 0.35), 3.6, h_ + 0.5, t, out)   # the room
                     _box(rgl, cc - out * 0.16, w_, 0.02, h_, t, out)
                     HOTEL_ROOMS.append((cc.copy(), out.copy(), t.copy(), w_, h_, zb))
                 else: _box(lit if lit_ else gl, cc - out * 0.16, w_, 0.03, h_, t, out)      # glass set 16 cm into the wall
@@ -122,7 +122,7 @@ def build_hotel(path, mats=None, col=None):
             qv = [dor.verts.new(v) for v in q]
             for f in ((0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)): dor.faces.new([qv[i] for i in f])
     cutter = _obj('hotel_cut', cut, mats['glass'], col)
-    bo = body.modifiers.new('openings', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.object = cutter; bo.solver = 'EXACT'
+    bo = body.modifiers.new('openings', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.object = cutter; bo.solver = 'EXACT'; bo.use_self = True
     bpy.context.view_layer.objects.active = body; body.select_set(True)
     bpy.ops.object.modifier_apply(modifier='openings'); bpy.data.objects.remove(cutter)
     objs = [body, _obj('hotel_glass', gl, mats['glass'], col), _obj('hotel_lit_glass', lit, mats.get('lit') or _lit(), col), _obj('hotel_room_glass', rgl, _clear_glass(), col), _obj('hotel_trim', tr, mats['trim'], col)]
