@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys
 DS = int(os.environ.get('DS', '1'))                     # local tests: DS=2/4 thins the grid
 def log(*a): print('[isd]', *a, flush=True)
 ONLY = os.environ.get('SHOTS', 'b01').split(',')
+DUSK = any(k.startswith(('h4', 'd')) for k in ONLY) or os.environ.get('DUSK') == '1'   # 2026-12-21: street shots at dusk
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene; r = sc.render
 SC = 0.002
@@ -64,7 +65,7 @@ _hc.inputs['To Min'].default_value = 0.55; _hc.inputs['To Max'].default_value = 
 _gr = nt.nodes.new('ShaderNodeTexNoise'); _gr.inputs['Scale'].default_value = 600; _gr.inputs['Detail'].default_value = 4   # waxy grain
 _gk = nt.nodes.new('ShaderNodeMath'); _gk.operation = 'MULTIPLY_ADD'; _gk.inputs[1].default_value = 0.25
 nt.links.new(_gr.outputs['Fac'], _gk.inputs[0]); nt.links.new(_hp.outputs['Value'], _gk.inputs[2])
-_cr = nt.nodes.new('ShaderNodeValToRGB'); _cr.color_ramp.elements[0].position = 0.3; _cr.color_ramp.elements[1].position = 0.75
+_cr = nt.nodes.new('ShaderNodeValToRGB'); _cr.name = 'crayon_color'; _cr.color_ramp.elements[0].position = 0.3; _cr.color_ramp.elements[1].position = 0.75
 _cr.color_ramp.elements[0].color = lin(0xd2cbbd); _cr.color_ramp.elements[1].color = lin(0xfdfcf8)
 nt.links.new(_gk.outputs['Value'], _cr.inputs['Fac']); nt.links.new(_cr.outputs['Color'], cb.inputs['Base Color'])
 _bp = nt.nodes.new('ShaderNodeBump'); _bp.inputs['Strength'].default_value = 0.45; _bp.inputs['Distance'].default_value = 0.005
@@ -72,6 +73,8 @@ nt.links.new(_gk.outputs['Value'], _bp.inputs['Height']); nt.links.new(_bp.outpu
 cb.inputs['Roughness'].default_value = 0.7
 try: cb.inputs['Sheen Weight'].default_value = 0.25
 except Exception: pass
+M_RED = M_CRAY.copy(); M_RED.name = 'crimson_crayon'                 # the Isdal Woman: same crayon, muted crimson (user 2026-12-21)
+_rr = M_RED.node_tree.nodes['crayon_color'].color_ramp; _rr.elements[0].color = lin(0x5e1519); _rr.elements[1].color = lin(0xa8343a)
 def cdir(arm, left, fwd, up): return (arm.matrix_world.to_3x3().normalized() @ Vector((left, -fwd, up))).normalized()
 CHILD = {'upperarm_l': 'lowerarm_l', 'lowerarm_l': 'hand_l', 'hand_l': 'middle_01_l', 'upperarm_r': 'lowerarm_r', 'lowerarm_r': 'hand_r', 'hand_r': 'middle_01_r',
          'thigh_l': 'calf_l', 'calf_l': 'foot_l', 'thigh_r': 'calf_r', 'calf_r': 'foot_r', 'foot_l': 'ball_l', 'foot_r': 'ball_r'}
@@ -95,8 +98,8 @@ def ground_at(x, y):                                     # top of the paving / r
     d2 = (_GC[:, 0] - x) ** 2 + (_GC[:, 1] - y) ** 2; i = np.argsort(d2)[:6]
     return float(_GC[i, 2].max()) if d2[i[0]] < 4 else _HJ0['ground'] + 0.14
 _HJ0 = json.load(open(os.path.join(HERE, 'data', 'hotel_hordaheimen.json')))
-def walker(name, s_, d_, heading, k):
-    path = os.path.join(CHARS, '..', 'chars_street', name + '.glb')
+def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0):
+    path = path or os.path.join(CHARS, '..', 'chars_street', name + '.glb')
     if not os.path.exists(path): log('no figure', path); return
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
     objs = [o for o in bpy.data.objects if o not in before]; arm = next(o for o in objs if o.type == 'ARMATURE'); dead = []
@@ -104,13 +107,25 @@ def walker(name, s_, d_, heading, k):
         if o.type != 'MESH': continue
         nm = o.name.lower()
         if nm.startswith('icosphere') or 'eyebrow' in nm or 'eyelash' in nm: dead.append(o); continue
-        o.data.materials.clear(); o.data.materials.append(M_CRAY)
+        o.data.materials.clear(); o.data.materials.append(mat_ or M_CRAY)
         for p in o.data.polygons: p.use_smooth = True
     for o in dead: objs.remove(o); bpy.data.objects.remove(o)
     x, y = (_m0 + _t0 * s_ + _o0 * d_); z = ground_at(x, y)
-    dx, dy = (_t0 * heading)
+    dx, dy = (_t0 * heading + _o0 * side)
     arm.rotation_mode = 'XYZ'; arm.location = (x, y, z - 0.05); arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
-    bpy.context.view_layer.update(); walk_pose(arm, k)
+    bpy.context.view_layer.update(); walk_pose(arm, k, 0.8 if cases else 1.0)
+    if cases:                                                   # arms down, a suitcase in each hand
+        for sd in ('l', 'r'):
+            sg = 1 if sd == 'l' else -1
+            aim(arm, f'upperarm_{sd}', cdir(arm, sg * 0.16, 0.02, -1)); aim(arm, f'lowerarm_{sd}', cdir(arm, sg * 0.1, 0.03, -1)); aim(arm, f'hand_{sd}', cdir(arm, sg * 0.05, 0.0, -1))
+        bpy.context.view_layer.update()
+        for sd in ('l', 'r'):
+            hb = arm.pose.bones[f'hand_{sd}']; hp = arm.matrix_world @ hb.tail
+            bpy.ops.mesh.primitive_cube_add(size=1); cs = bpy.context.object; cs.name = f'suitcase_{sd}'
+            cs.scale = (0.14, 0.5, 0.36); cs.rotation_euler = arm.rotation_euler.copy()
+            sg = 1 if sd == 'l' else -1; side_v = arm.matrix_world.to_3x3().normalized() @ Vector((sg * 0.09, 0, 0))
+            cs.location = hp + side_v + Vector((0, 0, -0.22)); bm_ = cs.modifiers.new('bev', 'BEVEL'); bm_.width = 0.025; bm_.segments = 3
+            cs.data.materials.append(mat_ or M_CRAY); objs.append(cs)
     arm.parent = proot; arm.matrix_parent_inverse = Matrix.Identity(4)
     for o in objs:
         if o.parent is None and o is not arm: o.parent = proot
@@ -126,8 +141,11 @@ def _inside(P, q):
     return c
 if _inside(_PO, _pp): _o0 = -_o0
 _m0 = _mid0
+_L0 = float(np.linalg.norm(_b0 - _a0)); _nb = max(1, int((_L0 - 1.6) / 2.7)); _st0 = (_L0 - 1.6) / _nb
+DOOR_S = float(0.8 + _st0 * (_nb // 2 + 0.5) - _L0 / 2)                 # the main door, along the long front from its middle
 if os.environ.get('NOPEOPLE') != '1':
-    for nm_, s_, d_, hd, k in (('pa_f1', 9.0, 1.5, -1, 1), ('pa_m2', 5.5, 2.2, 1, -1), ('pa_m1', 1.0, 1.4, -1, -1),
+    walker('woman', DOOR_S + 0.6, 1.3, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), cases=True, side=0.6)   # stepping out of the door
+    for nm_, s_, d_, hd, k in (('pa_f1', 9.0, 1.5, -1, 1), ('pa_m2', 5.5, 2.2, 1, -1), ('pa_m1', DOOR_S - 3.5, 1.5, -1, -1),
                                ('pa_f3', -3.5, 2.1, -1, 1), ('pa_m3', -8.0, 1.6, 1, 1), ('pa_f2', -12.0, 1.9, -1, -1)):
         walker(nm_, s_, d_, hd, k)
 
@@ -295,6 +313,24 @@ def lamp(name, kind, loc, rot, energy, size, col=0xffffff):
 SUN = lamp('sun', 'SUN', (0, 0, 5), (58, 0, 215), 4.2, 2, 0xfff4e6)      # lower south-west sun: longer shadows show the height differences
 lamp('sky_fill', 'AREA', (1.5, 2.5, 3.0), (-40, 0, 200), 120, 4, 0xdfe8f2)
 
+# ---- dusk (film shots 42/44, user 2026-12-21): blue hour, sun gone, wet street, warm light spilling out of the hotel ----
+if DUSK:
+    bg.inputs['Color'].default_value = lin(0x23345a); bg.inputs['Strength'].default_value = 0.55
+    SUN.data.energy = 0.12; SUN.data.color = lin(0x8ea6d6)[:3]; SUN.data.angle = math.radians(8)
+    sf = bpy.data.objects['sky_fill']; sf.data.energy = 35; sf.data.color = lin(0x7f97c8)[:3]
+    for m_ in (M_ROAD, M_PAVE):                                          # wet after rain: dark, glossy
+        b_ = m_.node_tree.nodes['Principled BSDF']; b_.inputs['Roughness'].default_value = 0.22
+        b_.inputs['Base Color'].default_value = tuple(c * 0.55 for c in b_.inputs['Base Color'].default_value[:3]) + (1,)
+    lg = bpy.data.materials.get('hotel_lit_glass')
+    if lg: lg.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 3.0
+    nl = 0
+    for cc_, out_, w_, h_, gf in HOTEL_LIT:                              # a warm lamp just inside every lit window, shining out
+        ld = bpy.data.lights.new(f'win_{nl}', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = w_ * 0.9 * SC; ld.size_y = h_ * 0.9 * SC
+        ld.energy = (450 if gf else 160) * SC * SC; ld.color = lin(0xffb15e)[:3]; ld.spread = math.radians(120)
+        ob = bpy.data.objects.new(f'win_{nl}', ld); sc.collection.objects.link(ob)
+        ob.location = (cc_ - out_ * 0.08) * SC; ob.rotation_euler = out_.to_track_quat('-Z', 'Y').to_euler(); nl += 1
+    sc.view_settings.exposure = 0.6; log('dusk: window lamps', nl)
+
 # ---- cameras (model metres; 1 m here = 500 m in Bergen) ----
 cams = {}
 def camera(name, loc, look, lens, fstop, focus=None):
@@ -325,6 +361,8 @@ _c6 = _b                                                    # the hotel's north 
 camera('b03', _mm(_m + _t * 17 + _o * 7 + Vector((0, 0, _G + 21))), _mm(_m - _t * 2 + Vector((0, 0, _G + 7))), 35, 320.0, _mm(_m + Vector((0, 0, _G + 7))))   # above the dead-end street, down onto the long front
 camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - _t * 12 + _o * 1.5 + Vector((0, 0, _G + 7.5))), 24, 420.0, _mm(_m - _t * 2 + Vector((0, 0, _G + 6))))  # street level in that street, a pedestrian's eye along the facade
 
+_W = _m + _t * (DOOR_S + 0.6) + _o * 1.3 + Vector((0, 0, _G))
+camera('h42', _mm(_W + _t * 7.5 + _o * 5.0 + Vector((0, 0, 1.55))), _mm(_W - _t * 1.0 - _o * 0.3 + Vector((0, 0, 1.25))), 35, 260.0, _mm(_W + Vector((0, 0, 1.2))))
 cy = sc.cycles; r.engine = 'CYCLES'; cy.samples = SAMPLES; cy.use_denoising = True; cy.max_bounces = 6
 cy.device = 'CPU'; r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_percentage = int(os.environ.get('PCT', '100'))
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'

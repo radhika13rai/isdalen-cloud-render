@@ -17,6 +17,8 @@ def _wood(name, a, b, scale=140, rough=0.55):
     nt.links.new(w.outputs['Fac'], rp.inputs['Fac']); nt.links.new(rp.outputs['Color'], bs.inputs['Base Color']); bs.inputs['Roughness'].default_value = rough
     return m
 
+HOTEL_LIT = []                                             # lit windows: (centre, outward, width, height, ground floor?) for light spill
+
 def hotel_materials():
     g = bpy.data.materials.new('hotel_glass'); g.use_nodes = True; b = g.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = _lin(0x2b2622); b.inputs['Roughness'].default_value = 0.15
@@ -90,6 +92,7 @@ def build_hotel(path, mats=None, col=None):
                 _box(cut, cc, w_, 0.9, h_, t, out)
                 lit_ = shop or _rng.random() < 0.3                                   # every ground-floor window lit, about a third above
                 _box(lit if lit_ else gl, cc - out * 0.16, w_, 0.03, h_, t, out)      # glass set 16 cm into the wall
+                if lit_: HOTEL_LIT.append((cc.copy(), out.copy(), w_, h_, bool(shop)))
                 _box(tr, cc - out * 0.13, 0.07, 0.05, h_, t, out)                     # vertical mullion
                 _box(tr, cc - out * 0.13 + Vector((0, 0, h_ * (0.18 if shop else 0.2))), w_, 0.05, 0.07, t, out)   # transom
                 if zb > G + 0.5: _box(tr, c + Vector((0, 0, zb - 0.05)) + out * 0.06, w_ + 0.22, 0.2, 0.08, t, out)  # sill
