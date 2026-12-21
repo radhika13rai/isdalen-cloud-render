@@ -74,7 +74,7 @@ cb.inputs['Roughness'].default_value = 0.7
 try: cb.inputs['Sheen Weight'].default_value = 0.25
 except Exception: pass
 M_RED = M_CRAY.copy(); M_RED.name = 'crimson_crayon'                 # the Isdal Woman: same crayon, muted crimson (user 2026-12-21)
-_rr = M_RED.node_tree.nodes['crayon_color'].color_ramp; _rr.elements[0].color = lin(0x5e1519); _rr.elements[1].color = lin(0xa8343a)
+_rr = M_RED.node_tree.nodes['crayon_color'].color_ramp; _rr.elements[0].color = lin(0x8c2329); _rr.elements[1].color = lin(0xd24a50)
 def cdir(arm, left, fwd, up): return (arm.matrix_world.to_3x3().normalized() @ Vector((left, -fwd, up))).normalized()
 CHILD = {'upperarm_l': 'lowerarm_l', 'lowerarm_l': 'hand_l', 'hand_l': 'middle_01_l', 'upperarm_r': 'lowerarm_r', 'lowerarm_r': 'hand_r', 'hand_r': 'middle_01_r',
          'thigh_l': 'calf_l', 'calf_l': 'foot_l', 'thigh_r': 'calf_r', 'calf_r': 'foot_r', 'foot_l': 'ball_l', 'foot_r': 'ball_r'}
@@ -326,9 +326,36 @@ if DUSK:
     nl = 0
     for cc_, out_, w_, h_, gf in HOTEL_LIT:                              # a warm lamp just inside every lit window, shining out
         ld = bpy.data.lights.new(f'win_{nl}', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = w_ * 0.9 * SC; ld.size_y = h_ * 0.9 * SC
-        ld.energy = (14 if gf else 5) * SC * SC; ld.color = lin(0xffb15e)[:3]; ld.spread = math.radians(120)
+        ld.energy = (6 if gf else 5) * SC * SC; ld.color = lin(0xffb15e)[:3]; ld.spread = math.radians(120)
         ob = bpy.data.objects.new(f'win_{nl}', ld); sc.collection.objects.link(ob)
         ob.location = (cc_ - out_ * 0.08) * SC; ob.rotation_euler = out_.to_track_quat('-Z', 'Y').to_euler(); nl += 1
+    # furnished rooms behind the ground-floor glass: a pendant bulb under a small shade, a table, half-drawn curtains
+    M_FAB = mat('curtain', 0xb98a5a, 0.9, 0.0); M_DARK = mat('furniture', 0x3b2a1e, 0.6, 0.0)
+    M_BULB = bpy.data.materials.new('bulb'); M_BULB.use_nodes = True; _bb = M_BULB.node_tree.nodes['Principled BSDF']
+    _bb.inputs['Emission Color'].default_value = lin(0xffc27a); _bb.inputs['Emission Strength'].default_value = 25.0
+    fb = {k: bmesh.new() for k in ('fab', 'dark', 'bulb')}
+    def rbox(k, c, x, y, z, ax, ay):
+        az = Vector((0, 0, 1)); vs = [fb[k].verts.new((c + ax * (sx * x / 2) + ay * (sy * y / 2) + az * (sz * z / 2)) * SC) for sz in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]
+        for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)): fb[k].faces.new([vs[i] for i in f])
+    for i, (cc_, out_, t_, w_, h_, zb_) in enumerate(HOTEL_ROOMS):
+        fl = Vector((cc_.x, cc_.y, zb_)); ceil_ = zb_ + h_ + 0.5
+        bp = fl - out_ * 2.1 + t_ * (0.25 if i % 2 else -0.25) + Vector((0, 0, h_ - 0.35))      # the bulb hangs in the room's middle
+        rbox('dark', Vector((bp.x, bp.y, (bp.z + 0.12 + ceil_) / 2)), 0.015, 0.015, ceil_ - bp.z - 0.12, t_, out_)   # cord
+        rbox('fab', bp + Vector((0, 0, 0.1)), 0.34, 0.34, 0.14, t_, out_)                     # fabric shade
+        rbox('bulb', bp, 0.09, 0.09, 0.11, t_, out_)
+        ld = bpy.data.lights.new(f'bulb_{i}', 'POINT'); ld.energy = 80 * SC * SC; ld.shadow_soft_size = 0.05 * SC; ld.color = lin(0xffb46b)[:3]
+        ob = bpy.data.objects.new(f'bulb_{i}', ld); sc.collection.objects.link(ob); ob.location = (bp - Vector((0, 0, 0.03))) * SC
+        if zb_ > _HJ0.get('ground', 0) + 0.3 or h_ < 3.0:                                    # shops get a table; the door bay stays open (lobby)
+            tc = fl - out_ * 2.3 + t_ * (-0.3 if i % 2 else 0.3)
+            rbox('dark', tc + Vector((0, 0, 0.74)), 0.9, 0.7, 0.04, t_, out_)
+            for sx in (-1, 1):
+                for sy in (-1, 1): rbox('dark', tc + t_ * (sx * 0.4) + out_ * (sy * 0.3) + Vector((0, 0, 0.37)), 0.04, 0.04, 0.74, t_, out_)
+        for sx in (-1, 1):                                                                      # curtains, drawn to the sides
+            rbox('fab', fl - out_ * 0.45 + t_ * (sx * (w_ / 2 - 0.12)) + Vector((0, 0, h_ / 2 + 0.1)), 0.3, 0.05, h_ + 0.2, t_, out_)
+    for k, m_ in (('fab', M_FAB), ('dark', M_DARK), ('bulb', M_BULB)):
+        me = bpy.data.meshes.new('room_' + k); fb[k].to_mesh(me); fb[k].free(); me.materials.append(m_)
+        sc.collection.objects.link(bpy.data.objects.new('room_' + k, me))
+    log('dusk: rooms', len(HOTEL_ROOMS))
     sc.view_settings.exposure = 0.0; log('dusk: window lamps', nl)
 
 # ---- cameras (model metres; 1 m here = 500 m in Bergen) ----
@@ -369,6 +396,25 @@ if DUSK:
     _sp = _W + _t * 4 + _o * 9 + Vector((0, 0, 7)); _so.location = _mm(_sp)
     _so.rotation_euler = (_W + Vector((0, 0, 1)) - _sp).to_track_quat('-Z', 'Y').to_euler()
 camera('h42', _mm(_W + _t * 5.5 + _o * 3.8 + Vector((0, 0, 1.5))), _mm(_W - _t * 1.0 - _o * 0.3 + Vector((0, 0, 1.25))), 35, 260.0, _mm(_W + Vector((0, 0, 1.2))))
+cams['h42'].data.clip_start = 0.0004                       # ground right in front of the lens was clipped (black strip)
+if DUSK:
+    _kl = bpy.data.lights.new('her_key', 'AREA'); _kl.size = 0.9 * SC; _kl.energy = 22 * SC * SC; _kl.color = lin(0xffb46b)[:3]
+    _ko = bpy.data.objects.new('her_key', _kl); sc.collection.objects.link(_ko); _kp = _W + _t * 1.6 - _o * 0.2 + Vector((0, 0, 2.4)); _ko.location = _mm(_kp)
+    _ko.rotation_euler = (_W + Vector((0, 0, 1.2)) - _kp).to_track_quat('-Z', 'Y').to_euler()
+    if os.environ.get('RAIN', '1') != '0':                     # light drizzle: thin streaks between the lens and the facade
+        import random as _rd; _rr_ = _rd.Random(7); rb = bmesh.new(); _cp = cams['h42'].location / SC
+        for _ in range(2600):
+            p_ = _W + _t * _rr_.uniform(-8, 6) + _o * _rr_.uniform(-0.5, 4.2) + Vector((0, 0, _rr_.uniform(0, 6)))
+            if (p_ - _cp).length < 1.2: continue
+            v_ = p_ - _cp; side_ = Vector((-v_.y, v_.x, 0)).normalized() * 0.003; L_ = _rr_.uniform(0.22, 0.4)
+            d_ = Vector((0.04, 0.02, -1)).normalized() * L_
+            vs_ = [rb.verts.new(q * SC) for q in (p_ - side_, p_ + side_, p_ + side_ + d_, p_ - side_ + d_)]; rb.faces.new(vs_)
+        M_RAIN = bpy.data.materials.new('rain'); M_RAIN.use_nodes = True; nt_ = M_RAIN.node_tree; nt_.nodes.clear()
+        o_ = nt_.nodes.new('ShaderNodeOutputMaterial'); mx_ = nt_.nodes.new('ShaderNodeMixShader'); tr_ = nt_.nodes.new('ShaderNodeBsdfTransparent')
+        em_ = nt_.nodes.new('ShaderNodeEmission'); em_.inputs['Color'].default_value = lin(0xdfe6f2); em_.inputs['Strength'].default_value = 0.9
+        mx_.inputs['Fac'].default_value = 0.35; nt_.links.new(tr_.outputs[0], mx_.inputs[1]); nt_.links.new(em_.outputs[0], mx_.inputs[2]); nt_.links.new(mx_.outputs[0], o_.inputs['Surface'])
+        me_ = bpy.data.meshes.new('rain'); rb.to_mesh(me_); rb.free(); me_.materials.append(M_RAIN); ro_ = bpy.data.objects.new('rain', me_)
+        ro_.visible_shadow = False; sc.collection.objects.link(ro_); log('dusk: drizzle')
 cy = sc.cycles; r.engine = 'CYCLES'; cy.samples = SAMPLES; cy.use_denoising = True; cy.max_bounces = 6
 cy.device = 'CPU'; r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_percentage = int(os.environ.get('PCT', '100'))
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'

@@ -17,6 +17,7 @@ def _wood(name, a, b, scale=140, rough=0.55):
     nt.links.new(w.outputs['Fac'], rp.inputs['Fac']); nt.links.new(rp.outputs['Color'], bs.inputs['Base Color']); bs.inputs['Roughness'].default_value = rough
     return m
 
+HOTEL_ROOMS = []                                           # dusk: lit rooms behind the ground-floor windows: (centre, outward, along, width, height)
 HOTEL_LIT = []                                             # lit windows: (centre, outward, width, height, ground floor?) for light spill
 
 def hotel_materials():
@@ -35,6 +36,16 @@ def _lit():
     ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = _lin(0xa8591a); ramp.color_ramp.elements[1].color = _lin(0xffb854)
     nt.links.new(gr.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], b.inputs['Emission Color'])
     b.inputs['Emission Strength'].default_value = 1.6
+    return m
+
+def _clear_glass():
+    # see-through shop glass for the dusk rooms: mostly transparent (lets lamp light and shadows through), a little reflection
+    m = bpy.data.materials.get('hotel_room_glass')
+    if m: return m
+    m = bpy.data.materials.new('hotel_room_glass'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+    o = nt.nodes.new('ShaderNodeOutputMaterial'); mx = nt.nodes.new('ShaderNodeMixShader'); tr = nt.nodes.new('ShaderNodeBsdfTransparent')
+    gl = nt.nodes.new('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value = 0.04; mx.inputs['Fac'].default_value = 0.12
+    nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], o.inputs['Surface'])
     return m
 
 def _box(bm, c, x, y, z, ax, ay):
@@ -64,7 +75,7 @@ def build_hotel(path, mats=None, col=None):
     for v in top: v.co.z = D['ground'] + EAVE
     body = _obj('hotel_body', bm, mats['wall'], col)
     # ---- facade openings, glass, mullions, sills, bands ----
-    cut = bmesh.new(); gl = bmesh.new(); tr = bmesh.new(); dor = bmesh.new(); dgl = bmesh.new(); lit = bmesh.new(); _rng = __import__("random").Random(18)
+    cut = bmesh.new(); gl = bmesh.new(); tr = bmesh.new(); dor = bmesh.new(); dgl = bmesh.new(); lit = bmesh.new(); rgl = bmesh.new(); _rng = __import__("random").Random(18)
     G = D['ground']; edges = []
     for i in range(n):
         a, b = P[i], P[(i + 1) % n]; L = (b - a).length; t = (b - a).normalized()
@@ -91,7 +102,12 @@ def build_hotel(path, mats=None, col=None):
                 cc = c + Vector((0, 0, zb + h_ / 2))
                 _box(cut, cc, w_, 0.9, h_, t, out)
                 lit_ = shop or _rng.random() < 0.3                                   # every ground-floor window lit, about a third above
-                _box(lit if lit_ else gl, cc - out * 0.16, w_, 0.03, h_, t, out)      # glass set 16 cm into the wall
+                room_ = bool(shop) and globals().get('DUSK', False)                  # dusk: a real lit room behind every ground-floor window
+                if room_:
+                    _box(cut, cc - out * 2.2 + Vector((0, 0, 0.25)), min(w_ + 1.0, step - 0.35), 3.4, h_ + 0.5, t, out)   # the room
+                    _box(rgl, cc - out * 0.16, w_, 0.02, h_, t, out)
+                    HOTEL_ROOMS.append((cc.copy(), out.copy(), t.copy(), w_, h_, zb))
+                else: _box(lit if lit_ else gl, cc - out * 0.16, w_, 0.03, h_, t, out)      # glass set 16 cm into the wall
                 if lit_: HOTEL_LIT.append((cc.copy(), out.copy(), w_, h_, bool(shop)))
                 _box(tr, cc - out * 0.13, 0.07, 0.05, h_, t, out)                     # vertical mullion
                 _box(tr, cc - out * 0.13 + Vector((0, 0, h_ * (0.18 if shop else 0.2))), w_, 0.05, 0.07, t, out)   # transom
@@ -109,7 +125,7 @@ def build_hotel(path, mats=None, col=None):
     bo = body.modifiers.new('openings', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.object = cutter; bo.solver = 'EXACT'
     bpy.context.view_layer.objects.active = body; body.select_set(True)
     bpy.ops.object.modifier_apply(modifier='openings'); bpy.data.objects.remove(cutter)
-    objs = [body, _obj('hotel_glass', gl, mats['glass'], col), _obj('hotel_lit_glass', lit, mats.get('lit') or _lit(), col), _obj('hotel_trim', tr, mats['trim'], col)]
+    objs = [body, _obj('hotel_glass', gl, mats['glass'], col), _obj('hotel_lit_glass', lit, mats.get('lit') or _lit(), col), _obj('hotel_room_glass', rgl, _clear_glass(), col), _obj('hotel_trim', tr, mats['trim'], col)]
     # ---- mansard roof: inset from the cornice, rising to the flat top read from the scan ----
     bm = bmesh.new(); vs = [bm.verts.new(p + Vector((0, 0, G + EAVE + 0.12))) for p in P]
     f0 = bm.faces.new(vs); f0.normal_update()
