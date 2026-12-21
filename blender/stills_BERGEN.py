@@ -117,14 +117,14 @@ def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0
     if cases:                                                   # arms down, a suitcase in each hand
         for sd in ('l', 'r'):
             sg = 1 if sd == 'l' else -1
-            aim(arm, f'upperarm_{sd}', cdir(arm, sg * 0.16, 0.02, -1)); aim(arm, f'lowerarm_{sd}', cdir(arm, sg * 0.1, 0.03, -1)); aim(arm, f'hand_{sd}', cdir(arm, sg * 0.05, 0.0, -1))
+            aim(arm, f'upperarm_{sd}', cdir(arm, sg * 0.2, 0.02, -1)); aim(arm, f'lowerarm_{sd}', cdir(arm, sg * 0.12, 0.03, -1)); aim(arm, f'hand_{sd}', cdir(arm, sg * 0.05, 0.0, -1))
         bpy.context.view_layer.update()
         for sd in ('l', 'r'):
             hb = arm.pose.bones[f'hand_{sd}']; hp = arm.matrix_world @ hb.tail
             bpy.ops.mesh.primitive_cube_add(size=1); cs = bpy.context.object; cs.name = f'suitcase_{sd}'
             cs.scale = (0.14, 0.5, 0.36); cs.rotation_euler = arm.rotation_euler.copy()
             sg = 1 if sd == 'l' else -1; side_v = arm.matrix_world.to_3x3().normalized() @ Vector((sg * 0.09, 0, 0))
-            cs.location = hp + side_v + Vector((0, 0, -0.22)); bm_ = cs.modifiers.new('bev', 'BEVEL'); bm_.width = 0.025; bm_.segments = 3
+            cs.location = hp + side_v * 0.2 + Vector((0, 0, -0.2)); bm_ = cs.modifiers.new('bev', 'BEVEL'); bm_.width = 0.025; bm_.segments = 3
             cs.data.materials.append(mat_ or M_CRAY); objs.append(cs)
     arm.parent = proot; arm.matrix_parent_inverse = Matrix.Identity(4)
     for o in objs:
@@ -145,7 +145,7 @@ _L0 = float(np.linalg.norm(_b0 - _a0)); _nb = max(1, int((_L0 - 1.6) / 2.7)); _s
 DOOR_S = float(0.8 + _st0 * (_nb // 2 + 0.5) - _L0 / 2)                 # the main door, along the long front from its middle
 if os.environ.get('NOPEOPLE') != '1':
     walker('woman', DOOR_S + 0.6, 1.3, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), cases=True, side=0.6)   # stepping out of the door
-    for nm_, s_, d_, hd, k in (('pa_f1', 9.0, 1.5, -1, 1), ('pa_m2', 5.5, 2.2, 1, -1), ('pa_m1', DOOR_S - 3.5, 1.5, -1, -1),
+    for nm_, s_, d_, hd, k in (('pa_f1', 9.0, 1.5, -1, 1), ('pa_m2', DOOR_S - 6.5, 2.2, 1, -1), ('pa_m1', DOOR_S - 3.5, 1.5, -1, -1),
                                ('pa_f3', -3.5, 2.1, -1, 1), ('pa_m3', -8.0, 1.6, 1, 1), ('pa_f2', -12.0, 1.9, -1, -1)):
         walker(nm_, s_, d_, hd, k)
 
@@ -322,14 +322,14 @@ if DUSK:
         b_ = m_.node_tree.nodes['Principled BSDF']; b_.inputs['Roughness'].default_value = 0.22
         b_.inputs['Base Color'].default_value = tuple(c * 0.55 for c in b_.inputs['Base Color'].default_value[:3]) + (1,)
     lg = bpy.data.materials.get('hotel_lit_glass')
-    if lg: lg.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 3.0
+    if lg: lg.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1.4
     nl = 0
     for cc_, out_, w_, h_, gf in HOTEL_LIT:                              # a warm lamp just inside every lit window, shining out
         ld = bpy.data.lights.new(f'win_{nl}', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = w_ * 0.9 * SC; ld.size_y = h_ * 0.9 * SC
-        ld.energy = (450 if gf else 160) * SC * SC; ld.color = lin(0xffb15e)[:3]; ld.spread = math.radians(120)
+        ld.energy = (28 if gf else 10) * SC * SC; ld.color = lin(0xffb15e)[:3]; ld.spread = math.radians(120)
         ob = bpy.data.objects.new(f'win_{nl}', ld); sc.collection.objects.link(ob)
         ob.location = (cc_ - out_ * 0.08) * SC; ob.rotation_euler = out_.to_track_quat('-Z', 'Y').to_euler(); nl += 1
-    sc.view_settings.exposure = 0.6; log('dusk: window lamps', nl)
+    sc.view_settings.exposure = 0.2; log('dusk: window lamps', nl)
 
 # ---- cameras (model metres; 1 m here = 500 m in Bergen) ----
 cams = {}
@@ -362,7 +362,7 @@ camera('b03', _mm(_m + _t * 17 + _o * 7 + Vector((0, 0, _G + 21))), _mm(_m - _t 
 camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - _t * 12 + _o * 1.5 + Vector((0, 0, _G + 7.5))), 24, 420.0, _mm(_m - _t * 2 + Vector((0, 0, _G + 6))))  # street level in that street, a pedestrian's eye along the facade
 
 _W = _m + _t * (DOOR_S + 0.6) + _o * 1.3 + Vector((0, 0, _G))
-camera('h42', _mm(_W + _t * 7.5 + _o * 5.0 + Vector((0, 0, 1.55))), _mm(_W - _t * 1.0 - _o * 0.3 + Vector((0, 0, 1.25))), 35, 260.0, _mm(_W + Vector((0, 0, 1.2))))
+camera('h42', _mm(_W + _t * 5.5 + _o * 3.8 + Vector((0, 0, 1.5))), _mm(_W - _t * 1.0 - _o * 0.3 + Vector((0, 0, 1.25))), 35, 260.0, _mm(_W + Vector((0, 0, 1.2))))
 cy = sc.cycles; r.engine = 'CYCLES'; cy.samples = SAMPLES; cy.use_denoising = True; cy.max_bounces = 6
 cy.device = 'CPU'; r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_percentage = int(os.environ.get('PCT', '100'))
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
