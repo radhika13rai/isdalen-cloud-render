@@ -3,7 +3,7 @@
 # cleaned by /root/isdal-v2/bergen/prep_bergen.py into data/bergen_model.npz (heights in dm, classes, tree crowns, hotel outline).
 # Scale 1:500 (1 m -> 2 mm), so the camera, depth of field and light behave like a real table model.
 import bpy, bmesh, math, os, sys, json, numpy as np
-from mathutils import Vector
+from mathutils import Vector, Matrix, Quaternion
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT = argv[0]; SAMPLES = int(argv[3]) if len(argv) > 3 else 128
 HERE = os.path.dirname(os.path.abspath(globals().get('__file__') or sys.argv[sys.argv.index('-P') + 1]))
@@ -43,6 +43,83 @@ M_WOOD = bpy.data.materials.new('hotel_wood'); M_WOOD.use_nodes = True; nt = M_W
 w = nt.nodes.new('ShaderNodeTexWave'); w.inputs['Scale'].default_value = 140; w.inputs['Distortion'].default_value = 6; w.inputs['Detail'].default_value = 4
 ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = lin(0xb9824f); ramp.color_ramp.elements[1].color = lin(0xd9a56c)
 nt.links.new(w.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.55
+
+# ---- people (user 2026-12-21): white crayon-textured model figures walking on the hotel footpath ----
+# bodies: the film's own MPFB passers-by (scene/chars_street, CC0 bodies + CC0/CC BY clothes), every surface one waxy white crayon
+CHARS = argv[1] if len(argv) > 1 and os.path.isdir(argv[1]) else os.path.join(HERE, '..', 'scene', 'chars')
+M_CRAY = bpy.data.materials.new('white_crayon'); M_CRAY.use_nodes = True; nt = M_CRAY.node_tree; cb = nt.nodes['Principled BSDF']
+_tc = nt.nodes.new('ShaderNodeTexCoord'); _mp = nt.nodes.new('ShaderNodeMapping'); _mp.inputs['Scale'].default_value = (6, 6, 60)
+_mp.inputs['Rotation'].default_value = (0.5, 0.3, 0.7); nt.links.new(_tc.outputs['Object'], _mp.inputs['Vector'])
+_st = nt.nodes.new('ShaderNodeTexNoise'); _st.inputs['Scale'].default_value = 4; _st.inputs['Detail'].default_value = 8; _st.inputs['Roughness'].default_value = 0.7
+nt.links.new(_mp.outputs['Vector'], _st.inputs['Vector'])                                  # stretched noise = crayon strokes
+_gr = nt.nodes.new('ShaderNodeTexNoise'); _gr.inputs['Scale'].default_value = 900; _gr.inputs['Detail'].default_value = 4   # waxy paper grain
+_cr = nt.nodes.new('ShaderNodeValToRGB'); _cr.color_ramp.elements[0].position = 0.35; _cr.color_ramp.elements[1].position = 0.7
+_cr.color_ramp.elements[0].color = lin(0xdcd8cf); _cr.color_ramp.elements[1].color = lin(0xf7f5f0)
+nt.links.new(_st.outputs['Fac'], _cr.inputs['Fac']); nt.links.new(_cr.outputs['Color'], cb.inputs['Base Color'])
+_mx = nt.nodes.new('ShaderNodeMath'); _mx.operation = 'ADD'; nt.links.new(_st.outputs['Fac'], _mx.inputs[0]); nt.links.new(_gr.outputs['Fac'], _mx.inputs[1])
+_bp = nt.nodes.new('ShaderNodeBump'); _bp.inputs['Strength'].default_value = 0.35; _bp.inputs['Distance'].default_value = 0.004
+nt.links.new(_mx.outputs['Value'], _bp.inputs['Height']); nt.links.new(_bp.outputs['Normal'], cb.inputs['Normal'])
+cb.inputs['Roughness'].default_value = 0.88
+try: cb.inputs['Sheen Weight'].default_value = 0.25
+except Exception: pass
+def cdir(arm, left, fwd, up): return (arm.matrix_world.to_3x3().normalized() @ Vector((left, -fwd, up))).normalized()
+CHILD = {'upperarm_l': 'lowerarm_l', 'lowerarm_l': 'hand_l', 'hand_l': 'middle_01_l', 'upperarm_r': 'lowerarm_r', 'lowerarm_r': 'hand_r', 'hand_r': 'middle_01_r',
+         'thigh_l': 'calf_l', 'calf_l': 'foot_l', 'thigh_r': 'calf_r', 'calf_r': 'foot_r', 'foot_l': 'ball_l', 'foot_r': 'ball_r'}
+def aim(arm, b, d):
+    bpy.context.view_layer.update()
+    pb = arm.pose.bones.get(b); ch = arm.pose.bones.get(CHILD.get(b, ''))
+    if pb is None or ch is None: return
+    mw = arm.matrix_world; cur = (mw @ ch.head - mw @ pb.head).normalized()
+    R = mw.to_3x3().normalized(); qa = R.inverted() @ cur.rotation_difference(d).to_matrix() @ R
+    M = pb.matrix.copy(); pb.matrix = Matrix.Translation(M.to_translation()) @ (qa @ M.to_3x3()).to_4x4()
+def walk_pose(arm, k, sz=1.0):
+    f, b_ = ('l', 'r') if k > 0 else ('r', 'l'); sg = {'l': 1, 'r': -1}
+    aim(arm, f'thigh_{f}', cdir(arm, sg[f] * 0.04, 0.42 * sz, -1)); aim(arm, f'calf_{f}', cdir(arm, sg[f] * 0.03, 0.14 * sz, -1)); aim(arm, f'foot_{f}', cdir(arm, 0, 1, -0.45))
+    aim(arm, f'thigh_{b_}', cdir(arm, sg[b_] * 0.04, -0.30 * sz, -1)); aim(arm, f'calf_{b_}', cdir(arm, sg[b_] * 0.03, -0.75 * sz, -1)); aim(arm, f'foot_{b_}', cdir(arm, 0, 0.55, -1))
+    aim(arm, f'upperarm_{b_}', cdir(arm, sg[b_] * 0.13, 0.30 * sz, -1)); aim(arm, f'lowerarm_{b_}', cdir(arm, sg[b_] * 0.08, 0.65 * sz, -1)); aim(arm, f'hand_{b_}', cdir(arm, sg[b_] * 0.05, 0.55, -1))
+    aim(arm, f'upperarm_{f}', cdir(arm, sg[f] * 0.13, -0.26 * sz, -1)); aim(arm, f'lowerarm_{f}', cdir(arm, sg[f] * 0.08, -0.12 * sz, -1)); aim(arm, f'hand_{f}', cdir(arm, sg[f] * 0.05, 0.0, -1))
+    bpy.context.view_layer.update()
+proot = bpy.data.objects.new('people_root', None); sc.collection.objects.link(proot); proot.scale = (SC, SC, SC)
+_GV = D['V']; _GF = D['F']; _GM = D['M']; _pv = np.isin(_GM, (4, 5)); _GC = _GV[_GF[_pv]].mean(1)
+def ground_at(x, y):                                     # top of the paving / road under (x, y), from the traced city data
+    d2 = (_GC[:, 0] - x) ** 2 + (_GC[:, 1] - y) ** 2; i = np.argsort(d2)[:6]
+    return float(_GC[i, 2].max()) if d2[i[0]] < 4 else _HJ0['ground'] + 0.14
+_HJ0 = json.load(open(os.path.join(HERE, 'data', 'hotel_hordaheimen.json')))
+def walker(name, s_, d_, heading, k):
+    path = os.path.join(CHARS, '..', 'chars_street', name + '.glb')
+    if not os.path.exists(path): log('no figure', path); return
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
+    objs = [o for o in bpy.data.objects if o not in before]; arm = next(o for o in objs if o.type == 'ARMATURE'); dead = []
+    for o in objs:
+        if o.type != 'MESH': continue
+        nm = o.name.lower()
+        if nm.startswith('icosphere') or 'eyebrow' in nm or 'eyelash' in nm: dead.append(o); continue
+        o.data.materials.clear(); o.data.materials.append(M_CRAY)
+        for p in o.data.polygons: p.use_smooth = True
+    for o in dead: objs.remove(o); bpy.data.objects.remove(o)
+    x, y = (_m0 + _t0 * s_ + _o0 * d_); z = ground_at(x, y)
+    dx, dy = (_t0 * heading)
+    arm.rotation_mode = 'XYZ'; arm.location = (x, y, z - 0.05); arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
+    bpy.context.view_layer.update(); walk_pose(arm, k)
+    arm.parent = proot; arm.matrix_parent_inverse = Matrix.Identity(4)
+    for o in objs:
+        if o.parent is None and o is not arm: o.parent = proot
+    log('walker', name, round(x, 1), round(y, 1), round(z, 2))
+_PO = np.array(_HJ0['outline'])[:, :2]; _Le = [np.linalg.norm(_PO[(i + 1) % len(_PO)] - _PO[i]) for i in range(len(_PO))]; _ei = int(np.argmax(_Le))
+_a0, _b0 = _PO[_ei], _PO[(_ei + 1) % len(_PO)]; _t0 = (_b0 - _a0) / np.linalg.norm(_b0 - _a0); _o0 = np.array([_t0[1], -_t0[0]])
+_mid0 = (_a0 + _b0) / 2; _pp = _mid0 + _o0 * 0.5
+def _inside(P, q):
+    c = False; n = len(P)
+    for i in range(n):
+        x1, y1 = P[i]; x2, y2 = P[(i + 1) % n]
+        if (y1 > q[1]) != (y2 > q[1]) and q[0] < (x2 - x1) * (q[1] - y1) / (y2 - y1) + x1: c = not c
+    return c
+if _inside(_PO, _pp): _o0 = -_o0
+_m0 = _mid0
+if os.environ.get('NOPEOPLE') != '1':
+    for nm_, s_, d_, hd, k in (('pa_f1', 9.0, 1.5, -1, 1), ('pa_m2', 5.5, 2.2, 1, -1), ('pa_m1', 1.0, 1.4, -1, -1),
+                               ('pa_f3', -3.5, 2.1, -1, 1), ('pa_m3', -8.0, 1.6, 1, 1), ('pa_f2', -12.0, 1.9, -1, -1)):
+        walker(nm_, s_, d_, hd, k)
 
 # ---- city: traced buildings (flat roofs, vertical walls), draped roads / kerbed pavements / grass, quay walls ----
 V = D['V'] * SC; Fc = D['F']; Mi = D['M'].astype('int32')
@@ -144,6 +221,8 @@ for row in WF:
             facade(a + n_in * vo, t, -n_in, u0, w, zb, nfl, door=not (frontwat and di == 0), balc=frontwat and di == 0 and rngh.random() < 0.5, gable_z=eave + 0.3)
             ob = a + n_in * (vo + Dp)
             facade(ob, t, n_in, u0, w, zb, nfl, door=True, balc=False, gable_z=eave + 0.3)
+            for us_, nn_ in ((u0, -t), (u1, t)):                                     # side walls get windows too (user 2026-12-21)
+                facade(a + t * us_ + n_in * vo, n_in, nn_, 0.0, Dp, zb, nfl, door=False, balc=False)
             nh += 1
 if HV:
     BV = np.concatenate(HV) * SC
