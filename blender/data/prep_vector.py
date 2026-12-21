@@ -121,19 +121,19 @@ def _rectish(p):
 isw = [i for i, (p, h) in enumerate(B) if p.centroid.distance(HC) < 600 and 30 < p.area < 2500 and (_wf(p) or _rectish(p))]
 isw.sort(key=lambda i: -B[i][0].area)
 others = unary_union([B[i][0] for i in range(len(B)) if i not in set(isw)])
-placed = Polygon(); WF = []
+placed = Polygon(); WF = []; DONE = set()
 for i in isw:
     p, h = B[i]
     r = p.minimum_rotated_rectangle.intersection(land).difference(others.buffer(0.9)).difference(placed.buffer(0.9)).difference(HOTEL.buffer(1.5))
     r = max(polys(r), key=lambda a: a.area, default=None) if not r.is_empty else None
-    if r is None or r.area < 25: B[i] = (Polygon(), h); continue
+    if r is None or r.area < 12: continue                      # keep it; the flat-block pass below handles it
     m_ = r.minimum_rotated_rectangle
     if r.area / m_.area > 0.92: r = m_
     else:
         r = r.buffer(-1.5, join_style='mitre').buffer(1.5, join_style='mitre')
         r = max(polys(r), key=lambda a: a.area, default=Polygon())
         r = r.minimum_rotated_rectangle.intersection(r.buffer(0.01)) if not r.is_empty else r
-        if r.is_empty or r.area < 25: B[i] = (Polygon(), h); continue
+        if r.is_empty or r.area < 12: continue
         r = r.minimum_rotated_rectangle if r.area / r.minimum_rotated_rectangle.area > 0.85 else r
     B[i] = (r, h); placed = placed.union(r)
     if len(r.exterior.coords) == 5:
@@ -145,6 +145,47 @@ for i in isw:
             fl.append(float(dwat([mid[0] + n[0] * 7], [mid[1] + n[1] * 7])[0] < 3))
         zb = float(gz(*cc.T).min())
         WF.append([*np.array([(x - CX, -(y - CY)) for x, y in cc]).ravel(), zb, h, *fl])
+        DONE.add(i)
+# flat blocks near the hotel that were too big or too irregular (user 2026-12-20: make them gabled too):
+# cut each into the largest axis-aligned rectangles of its own grid, each rectangle a row of gabled houses
+def _rows(r, h):
+    cc = np.asarray(r.exterior.coords)[:4]
+    if Polygon(cc).exterior.is_ccw is False: cc = cc[::-1]
+    c0 = cc.mean(0); fl = []
+    for e in range(4):
+        a, b = cc[e], cc[(e + 1) % 4]; mid = (a + b) / 2; n = mid - c0; n /= np.linalg.norm(n)
+        fl.append(float(dwat([mid[0] + n[0] * 7], [mid[1] + n[1] * 7])[0] < 3))
+    return [*np.array([(x - CX, -(y - CY)) for x, y in cc]).ravel(), float(gz(*cc.T).min()), h, *fl]
+def _maxrect(m):
+    best = (0, 0, 0, 0, 0); hgt = np.zeros(m.shape[1], int)
+    for r0 in range(m.shape[0]):
+        hgt = np.where(m[r0], hgt + 1, 0); st = []
+        for c in range(len(hgt) + 1):
+            hc = hgt[c] if c < len(hgt) else 0; start = c
+            while st and st[-1][1] >= hc:
+                s0, hs = st.pop(); ar = hs * (c - s0)
+                if ar > best[0]: best = (ar, r0 - hs + 1, s0, hs, c - s0)
+                start = s0
+            st.append((start, hc))
+    return best
+nflat = 0
+for i, (p, h) in enumerate(B):
+    if p.is_empty or i in DONE or p.centroid.distance(HC) > 300 or p.area < 12: continue
+    rr = np.asarray(p.minimum_rotated_rectangle.exterior.coords); e_ = rr[1] - rr[0]; ang = np.degrees(np.arctan2(e_[1], e_[0]))
+    c = p.centroid; q = affinity.rotate(p, -ang, origin=c); x0, y0, x1, y1 = q.bounds
+    Wd, Hd = int(np.ceil(x1 - x0)), int(np.ceil(y1 - y0))
+    m = features.rasterize([(q, 1)], out_shape=(Hd, Wd), transform=Affine.translation(x0, y0)).astype(bool)
+    got = []
+    for _ in range(12):
+        ar, r0, c0_, hh, ww = _maxrect(m)
+        if ar < 12 or min(hh, ww) < 3: break
+        m[r0:r0 + hh, c0_:c0_ + ww] = False
+        got.append(box(x0 + c0_ + 0.25, y0 + r0 + 0.25, x0 + c0_ + ww - 0.25, y0 + r0 + hh - 0.25))
+    if not got: continue
+    for g_ in got:
+        WF.append(_rows(affinity.rotate(g_, ang, origin=c), h))
+    B[i] = (Polygon(), h); nflat += 1
+print('flat blocks near hotel made gabled', nflat)
 B = [(p, h) for p, h in B if not p.is_empty]
 BU = unary_union([p for p, _ in B]).buffer(0)
 WF = np.array(WF, 'float32').reshape(-1, 14)

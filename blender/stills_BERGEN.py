@@ -108,10 +108,12 @@ for row in WF:
     cc = row[:8].reshape(4, 2).astype('float64'); zb = float(row[8]); hmax = float(row[9]); wat = row[10:14] > 0.5; c0 = cc.mean(0)
     L = [np.linalg.norm(cc[(e + 1) % 4] - cc[e]) for e in range(4)]
     cand = [e for e in range(4) if wat[e]] or list(range(4)); e0 = max(cand, key=lambda e: L[e])
+    if max(L) / max(min(L), 0.1) > 2.2 and min(L) < 7:                         # slender block: gable at the narrow end
+        e0 = min(range(4), key=lambda e: (L[e], not wat[e]))
     a = cc[e0]; b = cc[(e0 + 1) % 4]; W = L[e0]; t = (b - a) / W; n_in = np.array([-t[1], t[0]])
     if np.dot(c0 - a, n_in) < 0: n_in = -n_in
     D0 = L[(e0 + 1) % 4]
-    if W < 4 or D0 < 4: continue
+    if W < 2.5 or D0 < 2.5: continue
     # split along the front into houses 6-10 m wide
     cuts = [0.0]
     while W - cuts[-1] > 11: cuts.append(cuts[-1] + float(rngh.uniform(6.0, 10.0)))
@@ -119,7 +121,7 @@ for row in WF:
     segs = [(0.0, D0)] if D0 <= 18 else [(0.0, D0 * 0.5 - 0.12), (D0 * 0.5 + 0.12, D0 - (D0 * 0.5 + 0.12))]
     for k in range(len(cuts) - 1):
         u0, u1 = cuts[k] + 0.12, cuts[k + 1] - 0.12; w = u1 - u0
-        if w < 3: continue
+        if w < 2.3: continue
         for di, (vo, Dp) in enumerate(segs):
             nreal = int(round((hmax - zb - 2.0) / 2.9))                                  # floors the scan says (roof minus pitch)
             nfl = int(np.clip(nreal + rngh.integers(-1, 1), 2, 6)); eave = zb + 0.6 + 2.9 * nfl
