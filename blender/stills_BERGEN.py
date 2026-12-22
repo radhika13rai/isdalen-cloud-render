@@ -157,7 +157,7 @@ if os.environ.get('NOPEOPLE') != '1':
         cs.rotation_euler = (0, 0, math.atan2(_t0[1], _t0[0])); bv = cs.modifiers.new('bev', 'BEVEL'); bv.width = 0.025; bv.segments = 3
         cs.data.materials.append(M_RED); cs.parent = proot
     # shot 42: stepping out of the open main door onto the footpath with both suitcases
-    walker('woman', 0, 0, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), cases=True, at=(*(_D0 + _o0 * 0.5), ground_at(*(_D0 + _o0 * 0.5))), face=_o0 * 0.75 + _t0 * 0.66, only='h42')
+    walker('woman', 0, 0, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), cases=True, at=(*(_D0 + _o0 * 0.12), _GZ), face=_o0 * 0.75 + _t0 * 0.66, only='h42')
     for nm_, s_, d_, hd, k in (('pa_f1', 9.0, 1.5, -1, 1), ('pa_m2', DOOR_S - 6.5, 2.2, 1, -1), ('pa_m1', DOOR_S - 3.5, 1.5, -1, -1),
                                ('pa_f3', -3.5, 2.1, -1, 1), ('pa_m3', -8.0, 1.6, 1, 1), ('pa_f2', -12.0, 1.9, -1, -1)):
         walker(nm_, s_, d_, hd, k)
@@ -378,15 +378,21 @@ if DUSK:
         LB = HOTEL_LOBBY; lt, lo = LB['t'], LB['out']
         def LP(u, v, z): return LB['door'] + lt * u - lo * v + Vector((0, 0, z))
         rbox('dark', LP(-2.0, 4.6, 0.53), 2.6, 0.6, 1.06, lt, lo); rbox('dark', LP(-2.0, 4.55, 1.09), 2.8, 0.78, 0.05, lt, lo)
-        rbox('dark', LP(-2.0, 7.55, 1.85), 1.7, 0.06, 1.1, lt, lo)                         # key board on the back wall
+        UE = -LB['w'] / 2                                                                   # the end wall the side view looks at
+        rbox('dark', LP(UE + 0.03, 5.2, 1.85), 0.06, 1.7, 1.1, lt, lo)                     # key board behind the clerk
         for r_ in range(4):
-            for c_ in range(7): rbox('paper', LP(-2.0 - 0.72 + c_ * 0.24, 7.5, 1.45 + r_ * 0.26), 0.05, 0.02, 0.09, lt, lo)
+            for c_ in range(7): rbox('paper', LP(UE + 0.08, 5.2 - 0.72 + c_ * 0.24, 1.45 + r_ * 0.26), 0.02, 0.05, 0.09, lt, lo)
+        rbox('dark', LP(UE + 0.03, 3.3, 2.45), 0.05, 0.36, 0.36, lt, lo); rbox('paper', LP(UE + 0.06, 3.3, 2.45), 0.02, 0.3, 0.3, lt, lo)   # wall clock
+        rbox('dark', LP(UE + 0.07, 3.3, 2.45), 0.02, 0.02, 0.12, lt, lo); rbox('dark', LP(UE + 0.07, 3.35, 2.45), 0.02, 0.1, 0.02, lt, lo)
+        rbox('dark', LP(UE + 0.03, 1.6, 1.75), 0.05, 0.9, 0.65, lt, lo); rbox('fab', LP(UE + 0.06, 1.6, 1.75), 0.02, 0.78, 0.53, lt, lo)     # framed picture
+        for (u0, v0, du_, dv_) in ((UE + 0.04, 4.0, 0.04, 7.2), (0.0, LB['d1'] - 0.04, LB['w'], 0.04)):                 # dark panelling + rail
+            rbox('dark', LP(u0, v0, 0.5), du_ + 0.02, dv_, 1.0, lt, lo); rbox('dark', LP(u0, v0, 1.03), du_ + 0.06, dv_, 0.05, lt, lo)
         for j, (du, dv) in enumerate(((-0.12, 4.32), (0.0, 4.36), (0.13, 4.31))):            # banknotes on the counter
             rbox('paper', LP(-2.0 + du, dv, 1.118 + j * 0.002), 0.16, 0.08, 0.003, lt, lo)
         rbox('dark', LP(-2.95, 4.62, 1.13), 0.16, 0.16, 0.03, lt, lo); rbox('dark', LP(-2.95, 4.62, 1.3), 0.02, 0.02, 0.34, lt, lo)
         rbox('fab', LP(-2.95, 4.55, 1.48), 0.26, 0.18, 0.1, lt, lo); rbox('bulb', LP(-2.95, 4.55, 1.42), 0.06, 0.06, 0.04, lt, lo)
         rbox('rug', LP(0.2, 3.0, 0.01), 3.2, 2.2, 0.02, lt, lo)
-        lamps = [(LP(-2.95, 4.55, 1.4), 22), (LP(-2.0, 4.1, 2.55), 110), (LP(1.4, 2.6, 2.55), 110)]
+        lamps = [(LP(-2.95, 4.55, 1.4), 22), (LP(-2.0, 4.1, 2.55), 110), (LP(1.4, 2.6, 2.55), 110), (LP(0.0, 1.5, 2.6), 130)]
         for i, (bp, en) in enumerate(lamps):
             if en > 50:
                 rbox('dark', bp + Vector((0, 0, (LB['h'] - (bp.z - LB['door'].z)) / 2 + 0.1)), 0.015, 0.015, LB['h'] - (bp.z - LB['door'].z) - 0.2, lt, lo)
@@ -438,8 +444,8 @@ camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - 
 
 _DV = _m + _t * DOOR_S + Vector((0, 0, _G))                   # main door, facade line, floor level
 def _LV(u, v, z): return _DV + _t * u - _o * v + Vector((0, 0, z))
-camera('h41', _mm(_LV(2.4, 4.2, 1.45)), _mm(_LV(-2.0, 4.3, 1.15)), 35, 260.0, _mm(_LV(-2.0, 3.9, 1.2)))   # reception, side on: her at the desk
-_W = _DV + _o * 0.5
+camera('h41', _mm(_LV(2.6, 4.4, 1.45)), _mm(_LV(-2.0, 3.3, 1.35)), 24, 260.0, _mm(_LV(-2.0, 3.9, 1.2)))   # reception, side on: her at the desk
+_W = _DV + _o * 0.12
 if DUSK:
     _sk = bpy.data.lights.new('street_sky', 'AREA'); _sk.shape = 'RECTANGLE'; _sk.size = 14 * SC; _sk.size_y = 6 * SC
     _sk.energy = 900 * SC * SC; _sk.color = lin(0x7a96d4)[:3]
