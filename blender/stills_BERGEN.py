@@ -157,7 +157,7 @@ if os.environ.get('NOPEOPLE') != '1':
         cs.rotation_euler = (0, 0, math.atan2(_t0[1], _t0[0])); bv = cs.modifiers.new('bev', 'BEVEL'); bv.width = 0.025; bv.segments = 3
         cs.data.materials.append(M_RED); cs.parent = proot
     # shot 42: stepping out of the open main door onto the footpath with both suitcases
-    walker('woman', 0, 0, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), cases=True, at=(*(_D0 + _o0 * 0.12), _GZ), face=_o0 * 0.75 + _t0 * 0.66, only='h42')
+    walker('woman', 0, 0, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), cases=True, at=(*(_D0 + _o0 * 0.12), max(_GZ, ground_at(*(_D0 + _o0 * 0.7)) - 0.02)), face=_o0 * 0.75 + _t0 * 0.66, only='h42')
     for nm_, s_, d_, hd, k in (('pa_f1', 9.0, 1.5, -1, 1), ('pa_m2', DOOR_S - 6.5, 2.2, 1, -1), ('pa_m1', DOOR_S - 3.5, 1.5, -1, -1),
                                ('pa_f3', -3.5, 2.1, -1, 1), ('pa_m3', -8.0, 1.6, 1, 1), ('pa_f2', -12.0, 1.9, -1, -1)):
         walker(nm_, s_, d_, hd, k)

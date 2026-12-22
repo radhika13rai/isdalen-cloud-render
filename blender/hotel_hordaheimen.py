@@ -89,6 +89,12 @@ def build_hotel(path, mats=None, col=None):
         edges.append((a, b, L, t, out))
         # bands on every edge: plinth, string course over the shop floor, cornice
         for zc, hgt, pr in ((G + 0.35, 0.7, 0.07), (G + GF + 0.12, 0.25, 0.12), (G + EAVE - 0.25, 0.5, 0.42), (G + EAVE + 0.06, 0.12, 0.55)):
+            Lmax = max((P[(k + 1) % n] - P[k]).length for k in range(n))
+            if zc == G + 0.35 and street[i] and L == Lmax and L >= 3.0:           # plinth stops either side of the main door
+                nb_ = max(1, int((L - 1.6) / 2.7)); st_ = (L - 1.6) / nb_; dc_ = 0.8 + st_ * (nb_ // 2 + 0.5); hw_ = 0.85
+                for s0, s1 in ((-pr * 0.6, dc_ - hw_), (dc_ + hw_, L + pr * 0.6)):
+                    _box(tr, a + t * ((s0 + s1) / 2) + out * (pr / 2) + Vector((0, 0, zc)), s1 - s0, pr, hgt, t, out)
+                continue
             _box(tr, (a + b) / 2 + out * (pr / 2) + Vector((0, 0, zc)), L + pr * 1.2, pr, hgt, t, out)
         if not street[i] or L < 3.0: continue
         nb = max(1, int((L - 1.6) / 2.7)); step = (L - 1.6) / nb
