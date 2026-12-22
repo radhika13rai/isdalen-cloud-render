@@ -343,14 +343,19 @@ if DUSK:
         for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)): fb[k].faces.new([vs[i] for i in f])
     for i, (cc_, out_, t_, w_, h_, zb_) in enumerate(HOTEL_ROOMS):
         fl = Vector((cc_.x, cc_.y, zb_)); ceil_ = zb_ + h_ + 0.5
-        bp = fl - out_ * 2.1 + t_ * (0.25 if i % 2 else -0.25) + Vector((0, 0, h_ - 0.75))      # the bulb hangs in the room's middle
+        bp = fl - out_ * 1.5 + t_ * (0.5 if i % 2 else -0.5) + Vector((0, 0, 1.45))   # low over the table, clear of the transom and mullion so it shows through the glass      # the bulb hangs in the room's middle
         rbox('dark', Vector((bp.x, bp.y, (bp.z + 0.12 + ceil_) / 2)), 0.015, 0.015, ceil_ - bp.z - 0.12, t_, out_)   # cord
-        rbox('fab', bp + Vector((0, 0, 0.1)), 0.34, 0.34, 0.14, t_, out_)                     # fabric shade
-        rbox('bulb', bp, 0.09, 0.09, 0.11, t_, out_)
+        rbox('fab', bp + Vector((0, 0, 0.13)), 0.42, 0.42, 0.16, t_, out_)                     # fabric shade
+        rbox('bulb', bp, 0.13, 0.13, 0.15, t_, out_)
         ld = bpy.data.lights.new(f'bulb_{i}', 'POINT'); ld.energy = 110 * SC * SC; ld.shadow_soft_size = 0.05 * SC; ld.color = lin(0xffb46b)[:3]
         ob = bpy.data.objects.new(f'bulb_{i}', ld); sc.collection.objects.link(ob); ob.location = (bp - Vector((0, 0, 0.03))) * SC
+        # the same lamp throws a window-shaped pool onto the footpath outside (mullion shadows included)
+        sd = bpy.data.lights.new(f'pool_{i}', 'SPOT'); sd.energy = 240 * SC * SC; sd.spot_size = math.radians(55); sd.spot_blend = 0.7
+        sd.shadow_soft_size = 0.1 * SC; sd.color = lin(0xffb46b)[:3]; so = bpy.data.objects.new(f'pool_{i}', sd); sc.collection.objects.link(so)
+        so.location = bp * SC; tg = Vector((cc_.x, cc_.y, _HJ0.get('ground', fl.z))) + out_ * 1.9
+        so.rotation_euler = (tg - bp).to_track_quat('-Z', 'Y').to_euler()
         if zb_ > _HJ0.get('ground', 0) + 0.3 or h_ < 3.0:                                    # shops get a table; the door bay stays open (lobby)
-            tc = fl - out_ * 2.3 + t_ * (-0.3 if i % 2 else 0.3)
+            tc = fl - out_ * 1.6 + t_ * (0.5 if i % 2 else -0.5)
             rbox('dark', tc + Vector((0, 0, 0.74)), 0.9, 0.7, 0.04, t_, out_)
             for sx in (-1, 1):
                 for sy in (-1, 1): rbox('dark', tc + t_ * (sx * 0.4) + out_ * (sy * 0.3) + Vector((0, 0, 0.37)), 0.04, 0.04, 0.74, t_, out_)
