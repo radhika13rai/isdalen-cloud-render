@@ -18,7 +18,8 @@ def _wood(name, a, b, scale=140, rough=0.55):
     return m
 
 HOTEL_ROOMS = []                                           # dusk: lit rooms behind the ground-floor windows: (centre, outward, along, width, height)
-HOTEL_LIT = []                                             # lit windows: (centre, outward, width, height, ground floor?) for light spill
+HOTEL_LIT = []
+HOTEL_LOBBY = {}                                           # dusk: reception lobby behind the main door (shots 41/42)                                             # lit windows: (centre, outward, width, height, ground floor?) for light spill
 
 def hotel_materials():
     g = bpy.data.materials.new('hotel_glass'); g.use_nodes = True; b = g.node_tree.nodes['Principled BSDF']
@@ -103,7 +104,10 @@ def build_hotel(path, mats=None, col=None):
                 _box(cut, cc, w_, 0.9, h_, t, out)
                 lit_ = shop or _rng.random() < 0.3                                   # every ground-floor window lit, about a third above
                 room_ = bool(shop) and globals().get('DUSK', False)                  # dusk: a real lit room behind every ground-floor window
-                if room_:
+                in_lobby = door_bay >= 0 and abs(k - door_bay) <= 1                 # the door bay and its two neighbours open into the lobby
+                if room_ and in_lobby:
+                    if k != door_bay: _box(rgl, cc - out * 0.16, w_, 0.02, h_, t, out)  # lobby windows; the door itself stands open
+                elif room_:
                     _box(cut, cc - out * 2.1 + Vector((0, 0, 0.25)), min(w_ + 1.0, step - 0.35), 3.6, h_ + 0.5, t, out)   # the room
                     _box(rgl, cc - out * 0.16, w_, 0.02, h_, t, out)
                     HOTEL_ROOMS.append((cc.copy(), out.copy(), t.copy(), w_, h_, zb))
@@ -112,6 +116,10 @@ def build_hotel(path, mats=None, col=None):
                 _box(tr, cc - out * 0.13, 0.07, 0.05, h_, t, out)                     # vertical mullion
                 _box(tr, cc - out * 0.13 + Vector((0, 0, h_ * (0.18 if shop else 0.2))), w_, 0.05, 0.07, t, out)   # transom
                 if zb > G + 0.5: _box(tr, c + Vector((0, 0, zb - 0.05)) + out * 0.06, w_ + 0.22, 0.2, 0.08, t, out)  # sill
+            if k == door_bay and globals().get('DUSK', False):                  # the reception lobby: 3 bays wide, 7.2 m deep, 3.8 m high
+                LW = 3 * step - 0.4
+                _box(cut, c - out * (0.4 + 3.6) + Vector((0, 0, G + 1.9)), LW, 7.2, 3.8, t, out)
+                HOTEL_LOBBY.update(door=c + Vector((0, 0, G)), t=t.copy(), out=out.copy(), w=LW, d0=0.4, d1=7.6, h=3.8, step=step)
             # dormer in the mansard above every bay
             dc = c - out * 0.9 + Vector((0, 0, G + EAVE + 1.25))
             _box(dor, dc, 1.4, 1.5, 1.6, t, out)

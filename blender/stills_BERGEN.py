@@ -98,7 +98,7 @@ def ground_at(x, y):                                     # top of the paving / r
     d2 = (_GC[:, 0] - x) ** 2 + (_GC[:, 1] - y) ** 2; i = np.argsort(d2)[:6]
     return float(_GC[i, 2].max()) if d2[i[0]] < 4 else _HJ0['ground'] + 0.14
 _HJ0 = json.load(open(os.path.join(HERE, 'data', 'hotel_hordaheimen.json')))
-def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0):
+def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0, at=None, face=None, sz=None, only=None):
     path = path or os.path.join(CHARS, '..', 'chars_street', name + '.glb')
     if not os.path.exists(path): log('no figure', path); return
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
@@ -110,10 +110,10 @@ def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0
         o.data.materials.clear(); o.data.materials.append(mat_ or M_CRAY)
         for p in o.data.polygons: p.use_smooth = True
     for o in dead: objs.remove(o); bpy.data.objects.remove(o)
-    x, y = (_m0 + _t0 * s_ + _o0 * d_); z = ground_at(x, y)
-    dx, dy = (_t0 * heading + _o0 * side)
+    x, y = (_m0 + _t0 * s_ + _o0 * d_) if at is None else at[:2]; z = ground_at(x, y) if at is None else at[2] + 0.05
+    dx, dy = (_t0 * heading + _o0 * side) if face is None else face
     arm.rotation_mode = 'XYZ'; arm.location = (x, y, z - 0.05); arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
-    bpy.context.view_layer.update(); walk_pose(arm, k, 0.8 if cases else 1.0)
+    bpy.context.view_layer.update(); walk_pose(arm, k, sz if sz is not None else (0.8 if cases else 1.0))
     if cases:                                                   # arms down, a suitcase in each hand
         for sd in ('l', 'r'):
             sg = 1 if sd == 'l' else -1
@@ -129,7 +129,9 @@ def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0
     arm.parent = proot; arm.matrix_parent_inverse = Matrix.Identity(4)
     for o in objs:
         if o.parent is None and o is not arm: o.parent = proot
-    log('walker', name, round(x, 1), round(y, 1), round(z, 2))
+    if only:
+        for o in objs: o['only'] = only
+    log('walker', name, round(x, 1), round(y, 1), round(z, 2)); return objs
 _PO = np.array(_HJ0['outline'])[:, :2]; _Le = [np.linalg.norm(_PO[(i + 1) % len(_PO)] - _PO[i]) for i in range(len(_PO))]; _ei = int(np.argmax(_Le))
 _a0, _b0 = _PO[_ei], _PO[(_ei + 1) % len(_PO)]; _t0 = (_b0 - _a0) / np.linalg.norm(_b0 - _a0); _o0 = np.array([_t0[1], -_t0[0]])
 _mid0 = (_a0 + _b0) / 2; _pp = _mid0 + _o0 * 0.5
@@ -144,7 +146,18 @@ _m0 = _mid0
 _L0 = float(np.linalg.norm(_b0 - _a0)); _nb = max(1, int((_L0 - 1.6) / 2.7)); _st0 = (_L0 - 1.6) / _nb
 DOOR_S = float(0.8 + _st0 * (_nb // 2 + 0.5) - _L0 / 2)                 # the main door, along the long front from its middle
 if os.environ.get('NOPEOPLE') != '1':
-    walker('woman', DOOR_S + 0.6, 1.3, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), cases=True, side=0.6)   # stepping out of the door
+    _D0 = _m0 + _t0 * DOOR_S; _GZ = _HJ0['ground']                     # the main door, on the facade line, at floor level
+    def _lob(u, v): return _D0 + _t0 * u - _o0 * v                     # lobby frame: u along the front, v into the building
+    # shot 41: at the reception desk, side on, paying; the clerk behind the desk; her suitcases at her feet
+    walker('woman', 0, 0, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), at=(*_lob(-2.0, 3.85), _GZ), face=-_o0, sz=0.06, only='h41')
+    walker('pa_m3', 0, 0, 1, 1, at=(*_lob(-2.0, 5.3), _GZ), face=_o0, sz=0.04, only='h41')
+    for du in (-0.42, 0.42):
+        bpy.ops.mesh.primitive_cube_add(size=1); cs = bpy.context.object; cs.name = 'desk_case'; cs['only'] = 'h41'
+        q = _lob(-2.0 + du, 3.35); cs.location = (q[0], q[1], _GZ + 0.19); cs.scale = (0.5, 0.15, 0.37)
+        cs.rotation_euler = (0, 0, math.atan2(_t0[1], _t0[0])); bv = cs.modifiers.new('bev', 'BEVEL'); bv.width = 0.025; bv.segments = 3
+        cs.data.materials.append(M_RED); cs.parent = proot
+    # shot 42: stepping out of the open main door onto the footpath with both suitcases
+    walker('woman', 0, 0, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), cases=True, at=(*(_D0 + _o0 * 0.5), ground_at(*(_D0 + _o0 * 0.5))), face=_o0 * 0.75 + _t0 * 0.66, only='h42')
     for nm_, s_, d_, hd, k in (('pa_f1', 9.0, 1.5, -1, 1), ('pa_m2', DOOR_S - 6.5, 2.2, 1, -1), ('pa_m1', DOOR_S - 3.5, 1.5, -1, -1),
                                ('pa_f3', -3.5, 2.1, -1, 1), ('pa_m3', -8.0, 1.6, 1, 1), ('pa_f2', -12.0, 1.9, -1, -1)):
         walker(nm_, s_, d_, hd, k)
@@ -337,7 +350,7 @@ if DUSK:
     M_FAB = mat('curtain', 0xb98a5a, 0.9, 0.0); M_DARK = mat('furniture', 0x3b2a1e, 0.6, 0.0)
     M_BULB = bpy.data.materials.new('bulb'); M_BULB.use_nodes = True; _bb = M_BULB.node_tree.nodes['Principled BSDF']
     _bb.inputs['Emission Color'].default_value = lin(0xffc27a); _bb.inputs['Emission Strength'].default_value = 25.0
-    fb = {k: bmesh.new() for k in ('fab', 'dark', 'bulb')}
+    fb = {k: bmesh.new() for k in ('fab', 'dark', 'bulb', 'paper', 'rug')}
     def rbox(k, c, x, y, z, ax, ay):
         az = Vector((0, 0, 1)); vs = [fb[k].verts.new((c + ax * (sx * x / 2) + ay * (sy * y / 2) + az * (sz * z / 2)) * SC) for sz in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]
         for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)): fb[k].faces.new([vs[i] for i in f])
@@ -361,7 +374,33 @@ if DUSK:
                 for sy in (-1, 1): rbox('dark', tc + t_ * (sx * 0.4) + out_ * (sy * 0.3) + Vector((0, 0, 0.37)), 0.04, 0.04, 0.74, t_, out_)
         for sx in (-1, 1):                                                                      # curtains, drawn to the sides
             rbox('fab', fl - out_ * 0.45 + t_ * (sx * (w_ / 2 - 0.12)) + Vector((0, 0, h_ / 2 + 0.1)), 0.3, 0.05, h_ + 0.2, t_, out_)
-    for k, m_ in (('fab', M_FAB), ('dark', M_DARK), ('bulb', M_BULB)):
+    if HOTEL_LOBBY:                                                     # reception: desk, key board, desk lamp, pendants, rug, banknotes
+        LB = HOTEL_LOBBY; lt, lo = LB['t'], LB['out']
+        def LP(u, v, z): return LB['door'] + lt * u - lo * v + Vector((0, 0, z))
+        rbox('dark', LP(-2.0, 4.6, 0.53), 2.6, 0.6, 1.06, lt, lo); rbox('dark', LP(-2.0, 4.55, 1.09), 2.8, 0.78, 0.05, lt, lo)
+        rbox('dark', LP(-2.0, 7.55, 1.85), 1.7, 0.06, 1.1, lt, lo)                         # key board on the back wall
+        for r_ in range(4):
+            for c_ in range(7): rbox('paper', LP(-2.0 - 0.72 + c_ * 0.24, 7.5, 1.45 + r_ * 0.26), 0.05, 0.02, 0.09, lt, lo)
+        for j, (du, dv) in enumerate(((-0.12, 4.32), (0.0, 4.36), (0.13, 4.31))):            # banknotes on the counter
+            rbox('paper', LP(-2.0 + du, dv, 1.118 + j * 0.002), 0.16, 0.08, 0.003, lt, lo)
+        rbox('dark', LP(-2.95, 4.62, 1.13), 0.16, 0.16, 0.03, lt, lo); rbox('dark', LP(-2.95, 4.62, 1.3), 0.02, 0.02, 0.34, lt, lo)
+        rbox('fab', LP(-2.95, 4.55, 1.48), 0.26, 0.18, 0.1, lt, lo); rbox('bulb', LP(-2.95, 4.55, 1.42), 0.06, 0.06, 0.04, lt, lo)
+        rbox('rug', LP(0.2, 3.0, 0.01), 3.2, 2.2, 0.02, lt, lo)
+        lamps = [(LP(-2.95, 4.55, 1.4), 22), (LP(-2.0, 4.1, 2.55), 110), (LP(1.4, 2.6, 2.55), 110)]
+        for i, (bp, en) in enumerate(lamps):
+            if en > 50:
+                rbox('dark', bp + Vector((0, 0, (LB['h'] - (bp.z - LB['door'].z)) / 2 + 0.1)), 0.015, 0.015, LB['h'] - (bp.z - LB['door'].z) - 0.2, lt, lo)
+                rbox('fab', bp + Vector((0, 0, 0.13)), 0.42, 0.42, 0.16, lt, lo); rbox('bulb', bp, 0.13, 0.13, 0.15, lt, lo)
+            ld = bpy.data.lights.new(f'lobby_{i}', 'POINT'); ld.energy = en * SC * SC; ld.shadow_soft_size = 0.05 * SC; ld.color = lin(0xffb46b)[:3]
+            ob = bpy.data.objects.new(f'lobby_{i}', ld); sc.collection.objects.link(ob); ob.location = (bp - Vector((0, 0, 0.03))) * SC
+        for i, du in enumerate((-LB['step'], 0.0, LB['step'])):                              # pools out of the lobby windows and the open door
+            bp = LP(du, 2.0, 2.4); sd = bpy.data.lights.new(f'lpool_{i}', 'SPOT'); sd.energy = (300 if du == 0 else 240) * SC * SC
+            sd.spot_size = math.radians(55); sd.spot_blend = 0.7; sd.shadow_soft_size = 0.1 * SC; sd.color = lin(0xffb46b)[:3]
+            so = bpy.data.objects.new(f'lpool_{i}', sd); sc.collection.objects.link(so); so.location = bp * SC
+            so.rotation_euler = (LP(du, -1.9, 0.0) - bp).to_track_quat('-Z', 'Y').to_euler()
+        log('dusk: lobby')
+    M_PAPER = mat('paper', 0xc9cfb8, 0.8, 0.0); M_RUG = mat('rug', 0x2f4a3a, 0.95, 0.0)
+    for k, m_ in (('fab', M_FAB), ('dark', M_DARK), ('bulb', M_BULB), ('paper', M_PAPER), ('rug', M_RUG)):
         me = bpy.data.meshes.new('room_' + k); fb[k].to_mesh(me); fb[k].free(); me.materials.append(m_)
         sc.collection.objects.link(bpy.data.objects.new('room_' + k, me))
     log('dusk: rooms', len(HOTEL_ROOMS))
@@ -397,23 +436,26 @@ _c6 = _b                                                    # the hotel's north 
 camera('b03', _mm(_m + _t * 17 + _o * 7 + Vector((0, 0, _G + 21))), _mm(_m - _t * 2 + Vector((0, 0, _G + 7))), 35, 320.0, _mm(_m + Vector((0, 0, _G + 7))))   # above the dead-end street, down onto the long front
 camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - _t * 12 + _o * 1.5 + Vector((0, 0, _G + 7.5))), 24, 420.0, _mm(_m - _t * 2 + Vector((0, 0, _G + 6))))  # street level in that street, a pedestrian's eye along the facade
 
-_W = _m + _t * (DOOR_S + 0.6) + _o * 1.3 + Vector((0, 0, _G))
+_DV = _m + _t * DOOR_S + Vector((0, 0, _G))                   # main door, facade line, floor level
+def _LV(u, v, z): return _DV + _t * u - _o * v + Vector((0, 0, z))
+camera('h41', _mm(_LV(2.4, 4.2, 1.45)), _mm(_LV(-2.0, 4.3, 1.15)), 35, 260.0, _mm(_LV(-2.0, 3.9, 1.2)))   # reception, side on: her at the desk
+_W = _DV + _o * 0.5
 if DUSK:
     _sk = bpy.data.lights.new('street_sky', 'AREA'); _sk.shape = 'RECTANGLE'; _sk.size = 14 * SC; _sk.size_y = 6 * SC
     _sk.energy = 900 * SC * SC; _sk.color = lin(0x7a96d4)[:3]
     _so = bpy.data.objects.new('street_sky', _sk); sc.collection.objects.link(_so)
     _sp = _W + _t * 4 + _o * 9 + Vector((0, 0, 7)); _so.location = _mm(_sp)
     _so.rotation_euler = (_W + Vector((0, 0, 1)) - _sp).to_track_quat('-Z', 'Y').to_euler()
-camera('h42', _mm(_W + _t * 5.5 + _o * 3.8 + Vector((0, 0, 1.5))), _mm(_W - _t * 1.0 - _o * 0.3 + Vector((0, 0, 1.25))), 35, 260.0, _mm(_W + Vector((0, 0, 1.2))))
-cams['h42'].data.clip_start = 0.0004                       # ground right in front of the lens was clipped (black strip)
+camera('h42', _mm(_W + _t * 6.0 + _o * 2.6 + Vector((0, 0, 1.5))), _mm(_W - _t * 0.6 - _o * 0.2 + Vector((0, 0, 1.3))), 35, 260.0, _mm(_W + Vector((0, 0, 1.2))))   # street: she steps out of the main door
+cams['h42'].data.clip_start = 0.0004; cams['h41'].data.clip_start = 0.0004                       # ground right in front of the lens was clipped (black strip)
 if DUSK:
     _kl = bpy.data.lights.new('her_key', 'AREA'); _kl.size = 0.9 * SC; _kl.energy = 22 * SC * SC; _kl.color = lin(0xffb46b)[:3]
-    _ko = bpy.data.objects.new('her_key', _kl); sc.collection.objects.link(_ko); _kp = _W + _t * 1.6 - _o * 0.2 + Vector((0, 0, 2.4)); _ko.location = _mm(_kp)
+    _ko = bpy.data.objects.new('her_key', _kl); sc.collection.objects.link(_ko); _kp = _W + _t * 1.4 + _o * 0.9 + Vector((0, 0, 2.4)); _ko.location = _mm(_kp)
     _ko.rotation_euler = (_W + Vector((0, 0, 1.2)) - _kp).to_track_quat('-Z', 'Y').to_euler()
     if os.environ.get('RAIN', '1') != '0':                     # light drizzle: thin streaks between the lens and the facade
         import random as _rd; _rr_ = _rd.Random(7); rb = bmesh.new(); _cp = cams['h42'].location / SC
         for _ in range(1100):
-            p_ = _W + _t * _rr_.uniform(-8, 6) + _o * _rr_.uniform(-0.5, 4.2) + Vector((0, 0, _rr_.uniform(0, 6)))
+            p_ = _W + _t * _rr_.uniform(-8, 6) + _o * _rr_.uniform(0.1, 4.2) + Vector((0, 0, _rr_.uniform(0, 6)))
             if (p_ - _cp).length < 3.0: continue
             v_ = p_ - _cp; side_ = Vector((-v_.y, v_.x, 0)).normalized() * 0.0016; L_ = _rr_.uniform(0.15, 0.28)
             d_ = Vector((0.04, 0.02, -1)).normalized() * L_
@@ -435,4 +477,6 @@ if os.environ.get('ANIM'):
     exec(open(os.path.join(HERE, 'anim_moves.py')).read())
 else:
     for k in ONLY:
+        for o in bpy.data.objects:
+            if 'only' in o: o.hide_render = o['only'] != k
         sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; bpy.ops.render.render(write_still=True); log('rendered', k)
