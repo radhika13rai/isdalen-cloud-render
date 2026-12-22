@@ -318,15 +318,19 @@ if DUSK:
     bg.inputs['Color'].default_value = lin(0x3a5488); bg.inputs['Strength'].default_value = 1.3
     SUN.data.energy = 0.12; SUN.data.color = lin(0x8ea6d6)[:3]; SUN.data.angle = math.radians(8)
     sf = bpy.data.objects['sky_fill']; sf.data.energy = 90; sf.data.color = lin(0x6f8cc8)[:3]
-    for m_ in (M_ROAD, M_PAVE):                                          # wet after rain: dark, glossy
-        b_ = m_.node_tree.nodes['Principled BSDF']; b_.inputs['Roughness'].default_value = 0.22
-        b_.inputs['Base Color'].default_value = tuple(c * 0.55 for c in b_.inputs['Base Color'].default_value[:3]) + (1,)
+    for m_, r0, r1, dk in ((M_ROAD, 0.3, 0.6, 0.6), (M_PAVE, 0.48, 0.8, 0.78)):   # damp after rain, not icy: patchy wet sheen (user: "too slippery")
+        nt_ = m_.node_tree; b_ = nt_.nodes['Principled BSDF']
+        b_.inputs['Base Color'].default_value = tuple(c * dk for c in b_.inputs['Base Color'].default_value[:3]) + (1,)
+        nz = nt_.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 900.0; nz.inputs['Detail'].default_value = 6.0
+        mr = nt_.nodes.new('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = 0.38; mr.inputs['From Max'].default_value = 0.62
+        mr.inputs['To Min'].default_value = r0; mr.inputs['To Max'].default_value = r1
+        nt_.links.new(nz.outputs['Fac'], mr.inputs['Value']); nt_.links.new(mr.outputs['Result'], b_.inputs['Roughness'])
     lg = bpy.data.materials.get('hotel_lit_glass')
     if lg: lg.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0.55
     nl = 0
     for cc_, out_, w_, h_, gf in HOTEL_LIT:                              # a warm lamp just inside every lit window, shining out
         ld = bpy.data.lights.new(f'win_{nl}', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = w_ * 0.9 * SC; ld.size_y = h_ * 0.9 * SC
-        ld.energy = (6 if gf else 5) * SC * SC; ld.color = lin(0xffb15e)[:3]; ld.spread = math.radians(120)
+        ld.energy = (12 if gf else 5) * SC * SC; ld.color = lin(0xffb15e)[:3]; ld.spread = math.radians(120)
         ob = bpy.data.objects.new(f'win_{nl}', ld); sc.collection.objects.link(ob)
         ob.location = (cc_ - out_ * 0.08) * SC; ob.rotation_euler = out_.to_track_quat('-Z', 'Y').to_euler(); nl += 1
     # furnished rooms behind the ground-floor glass: a pendant bulb under a small shade, a table, half-drawn curtains
@@ -339,11 +343,11 @@ if DUSK:
         for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)): fb[k].faces.new([vs[i] for i in f])
     for i, (cc_, out_, t_, w_, h_, zb_) in enumerate(HOTEL_ROOMS):
         fl = Vector((cc_.x, cc_.y, zb_)); ceil_ = zb_ + h_ + 0.5
-        bp = fl - out_ * 2.1 + t_ * (0.25 if i % 2 else -0.25) + Vector((0, 0, h_ - 0.35))      # the bulb hangs in the room's middle
+        bp = fl - out_ * 2.1 + t_ * (0.25 if i % 2 else -0.25) + Vector((0, 0, h_ - 0.75))      # the bulb hangs in the room's middle
         rbox('dark', Vector((bp.x, bp.y, (bp.z + 0.12 + ceil_) / 2)), 0.015, 0.015, ceil_ - bp.z - 0.12, t_, out_)   # cord
         rbox('fab', bp + Vector((0, 0, 0.1)), 0.34, 0.34, 0.14, t_, out_)                     # fabric shade
         rbox('bulb', bp, 0.09, 0.09, 0.11, t_, out_)
-        ld = bpy.data.lights.new(f'bulb_{i}', 'POINT'); ld.energy = 80 * SC * SC; ld.shadow_soft_size = 0.05 * SC; ld.color = lin(0xffb46b)[:3]
+        ld = bpy.data.lights.new(f'bulb_{i}', 'POINT'); ld.energy = 110 * SC * SC; ld.shadow_soft_size = 0.05 * SC; ld.color = lin(0xffb46b)[:3]
         ob = bpy.data.objects.new(f'bulb_{i}', ld); sc.collection.objects.link(ob); ob.location = (bp - Vector((0, 0, 0.03))) * SC
         if zb_ > _HJ0.get('ground', 0) + 0.3 or h_ < 3.0:                                    # shops get a table; the door bay stays open (lobby)
             tc = fl - out_ * 2.3 + t_ * (-0.3 if i % 2 else 0.3)
