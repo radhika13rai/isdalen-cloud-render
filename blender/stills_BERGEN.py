@@ -92,13 +92,45 @@ def walk_pose(arm, k, sz=1.0):
     aim(arm, f'upperarm_{b_}', cdir(arm, sg[b_] * 0.13, 0.30 * sz, -1)); aim(arm, f'lowerarm_{b_}', cdir(arm, sg[b_] * 0.08, 0.65 * sz, -1)); aim(arm, f'hand_{b_}', cdir(arm, sg[b_] * 0.05, 0.55, -1))
     aim(arm, f'upperarm_{f}', cdir(arm, sg[f] * 0.13, -0.26 * sz, -1)); aim(arm, f'lowerarm_{f}', cdir(arm, sg[f] * 0.08, -0.12 * sz, -1)); aim(arm, f'hand_{f}', cdir(arm, sg[f] * 0.05, 0.0, -1))
     bpy.context.view_layer.update()
+def _prim(kind, loc, scale, rot, mat, **kw):
+    (bpy.ops.mesh.primitive_cube_add if kind == 'cube' else bpy.ops.mesh.primitive_cylinder_add if kind == 'cyl' else bpy.ops.mesh.primitive_cone_add)(**kw)
+    o = bpy.context.object; o.location = loc; o.scale = scale; o.rotation_euler = rot; o.data.materials.append(mat)
+    if kind == 'cube': b = o.modifiers.new('bev', 'BEVEL'); b.width = 0.02; b.segments = 2
+    for p in o.data.polygons: p.use_smooth = kind != 'cube'
+    return o
+def crowd_pose(arm, pose, mat):
+    """street extras, all built here (no outside assets): umbrella, pockets, briefcase, bag, standing at a window"""
+    sg = {'l': 1, 'r': -1}; mw = arm.matrix_world; rot = arm.rotation_euler.copy(); out = []
+    def hand(sd): bpy.context.view_layer.update(); return arm.matrix_world @ arm.pose.bones[f'hand_{sd}'].tail
+    def arm_down(sd, fwd=0.02):
+        aim(arm, f'upperarm_{sd}', cdir(arm, sg[sd] * 0.16, fwd, -1)); aim(arm, f'lowerarm_{sd}', cdir(arm, sg[sd] * 0.1, fwd + 0.02, -1)); aim(arm, f'hand_{sd}', cdir(arm, sg[sd] * 0.05, 0, -1))
+    def pocket(sd):
+        aim(arm, f'upperarm_{sd}', cdir(arm, sg[sd] * 0.12, -0.08, -1)); aim(arm, f'lowerarm_{sd}', cdir(arm, sg[sd] * 0.12, 0.45, -0.75)); aim(arm, f'hand_{sd}', cdir(arm, sg[sd] * 0.05, 0.3, -1))
+    if pose == 'umbrella':                                  # right hand up at the chest, stick up, canopy over the head
+        aim(arm, 'upperarm_r', cdir(arm, -0.22, 0.3, -1)); aim(arm, 'lowerarm_r', cdir(arm, 0.25, 0.55, 0.85)); aim(arm, 'hand_r', cdir(arm, 0.05, 0.2, 1))
+        pocket('l'); h = hand('r')
+        out.append(_prim('cyl', h + Vector((0, 0, 0.42)), (0.012, 0.012, 0.5), (0, 0, 0), mat, vertices=8))
+        out.append(_prim('cone', h + Vector((0, 0, 0.86)), (0.58, 0.58, 0.14), (0, 0, rot.z), mat, vertices=8, depth=1.0, radius1=1.0, radius2=0.0))
+    elif pose == 'pockets':                                 # collar-up walker, both hands in the coat pockets
+        pocket('l'); pocket('r')
+    elif pose in ('briefcase', 'bag'):                      # one arm straight down carrying it
+        arm_down('r'); h = hand('r')
+        sx, sy, sz_ = (0.09, 0.42, 0.3) if pose == 'briefcase' else (0.12, 0.3, 0.34)
+        out.append(_prim('cube', h + Vector((0, 0, -sz_ / 2 + 0.02)), (sx, sy, sz_), rot, mat, size=1))
+    elif pose == 'stand':                                   # stopped, looking into a lit window, hands behind the back
+        for sd in ('l', 'r'):
+            aim(arm, f'thigh_{sd}', cdir(arm, sg[sd] * 0.07, 0.02, -1)); aim(arm, f'calf_{sd}', cdir(arm, sg[sd] * 0.05, 0, -1)); aim(arm, f'foot_{sd}', cdir(arm, sg[sd] * 0.15, 1, -0.5))
+            aim(arm, f'upperarm_{sd}', cdir(arm, sg[sd] * 0.1, -0.25, -1)); aim(arm, f'lowerarm_{sd}', cdir(arm, -sg[sd] * 0.45, -0.45, -0.3))
+    bpy.context.view_layer.update()
+    for o in out: o.parent = None
+    return out
 proot = bpy.data.objects.new('people_root', None); sc.collection.objects.link(proot); proot.scale = (SC, SC, SC)
 _GV = D['V']; _GF = D['F']; _GM = D['M']; _pv = np.isin(_GM, (4, 5)); _GC = _GV[_GF[_pv]].mean(1)
 def ground_at(x, y):                                     # top of the paving / road under (x, y), from the traced city data
     d2 = (_GC[:, 0] - x) ** 2 + (_GC[:, 1] - y) ** 2; i = np.argsort(d2)[:6]
     return float(_GC[i, 2].max()) if d2[i[0]] < 4 else _HJ0['ground'] + 0.14
 _HJ0 = json.load(open(os.path.join(HERE, 'data', 'hotel_hordaheimen.json')))
-def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0, at=None, face=None, sz=None, only=None):
+def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0, at=None, face=None, sz=None, only=None, pose='walk', scl=1.0):
     path = path or os.path.join(CHARS, '..', 'chars_street', name + '.glb')
     if not os.path.exists(path): log('no figure', path); return
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
@@ -114,6 +146,8 @@ def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0
     dx, dy = (_t0 * heading + _o0 * side) if face is None else face
     arm.rotation_mode = 'XYZ'; arm.location = (x, y, z - 0.05); arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
     bpy.context.view_layer.update(); walk_pose(arm, k, sz if sz is not None else (0.8 if cases else 1.0))
+    arm.scale = (scl, scl, scl); bpy.context.view_layer.update()
+    if pose != 'walk': objs += crowd_pose(arm, pose, mat_ or M_CRAY)
     if cases:                                                   # arms down, a suitcase in each hand
         for sd in ('l', 'r'):
             sg = 1 if sd == 'l' else -1
@@ -158,9 +192,13 @@ if os.environ.get('NOPEOPLE') != '1':
         cs.data.materials.append(M_RED); cs.parent = proot
     # shot 42: stepping out of the open main door onto the footpath with both suitcases
     walker('woman', 0, 0, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), cases=True, at=(*(_D0 + _o0 * 1.0 + _t0 * 0.45), ground_at(*(_D0 + _o0 * 1.0 + _t0 * 0.45))), face=_o0 * 0.6 + _t0 * 0.8, only='h42')   # just out, clear of the open leaf
-    for nm_, s_, d_, hd, k in (('pa_f1', 9.0, 1.5, -1, 1), ('pa_m2', DOOR_S - 6.5, 2.2, 1, -1), ('pa_m1', DOOR_S - 3.5, 1.5, -1, -1),
-                               ('pa_f3', -3.5, 2.1, -1, 1), ('pa_m3', -8.0, 1.6, 1, 1), ('pa_f2', -12.0, 1.9, -1, -1)):
-        walker(nm_, s_, d_, hd, k)
+    # varied street extras (user 2026-12-23: walkers looked repetitive): each a different pose, prop, height and stride
+    for nm_, s_, d_, hd, k, ps, sc_, st in (('pa_f1', 9.0, 1.5, -1, 1, 'umbrella', 0.97, 0.8), ('pa_m2', DOOR_S - 6.5, 2.2, 1, -1, 'briefcase', 1.05, 1.0),
+                               ('pa_m1', DOOR_S - 3.5, 1.5, -1, -1, 'pockets', 1.0, 0.65), ('pa_f3', -3.5, 2.1, -1, 1, 'umbrella', 1.02, 0.9),
+                               ('pa_m3', -8.0, 1.05, 0, 1, 'stand', 0.96, 1.0), ('pa_f2', -12.0, 1.9, -1, -1, 'bag', 0.94, 0.75),
+                               ('pa_m2', DOOR_S - 15.0, 2.5, 1, 1, 'umbrella', 0.99, 0.85)):
+        if ps == 'stand': walker(nm_, s_, d_, 1, k, pose=ps, scl=sc_, face=-_o0)
+        else: walker(nm_, s_, d_, hd, k, pose=ps, scl=sc_, sz=st)
 
 # ---- city: traced buildings (flat roofs, vertical walls), draped roads / kerbed pavements / grass, quay walls ----
 V = D['V'] * SC; Fc = D['F']; Mi = D['M'].astype('int32')
