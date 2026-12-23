@@ -523,7 +523,9 @@ os.makedirs(OUT, exist_ok=True)
 MOVES = {'b01': (6.0, dict(orbit=6, push=0.04)), 'b02': (5.0, dict(right0=-0.05, right=0.1)), 'b03': (5.0, dict(orbit=8)), 'b04': (5.0, dict(right0=-0.004, right=0.008))}
 CALM = True; HANDLE = 5; CAP_ORBIT = 2.0
 if os.environ.get('DBG'): exec(open(os.environ['DBG']).read()); sys.exit(0)   # local debugging hook
-if os.environ.get('ANIM'):
+if os.environ.get('ANIM') and 'h4142' in ONLY:                 # shot 41 -> hidden cut -> shot 42 motion test
+    exec(open(os.path.join(HERE, 'anim_h4142.py')).read())
+elif os.environ.get('ANIM'):
     exec(open(os.path.join(HERE, 'anim_moves.py')).read())
 else:
     for k in ONLY:
