@@ -76,7 +76,7 @@ def build_hotel(path, mats=None, col=None):
     for v in top: v.co.z = D['ground'] + EAVE
     body = _obj('hotel_body', bm, mats['wall'], col)
     # ---- facade openings, glass, mullions, sills, bands ----
-    cut = bmesh.new(); gl = bmesh.new(); tr = bmesh.new(); dor = bmesh.new(); dgl = bmesh.new(); lit = bmesh.new(); rgl = bmesh.new(); _rng = __import__("random").Random(18)
+    cut = bmesh.new(); gl = bmesh.new(); tr = bmesh.new(); dor = bmesh.new(); dgl = bmesh.new(); lit = bmesh.new(); rgl = bmesh.new(); drw = bmesh.new(); _rng = __import__("random").Random(18)
     G = D['ground']; edges = []
     for i in range(n):
         a, b = P[i], P[(i + 1) % n]; L = (b - a).length; t = (b - a).normalized()
@@ -119,8 +119,27 @@ def build_hotel(path, mats=None, col=None):
                     HOTEL_ROOMS.append((cc.copy(), out.copy(), t.copy(), w_, h_, zb))
                 else: _box(lit if lit_ else gl, cc - out * 0.16, w_, 0.03, h_, t, out)      # glass set 16 cm into the wall
                 if lit_: HOTEL_LIT.append((cc.copy(), out.copy(), w_, h_, bool(shop)))
-                _box(tr, cc - out * 0.13, 0.07, 0.05, h_, t, out)                     # vertical mullion
-                _box(tr, cc - out * 0.13 + Vector((0, 0, h_ * (0.18 if shop else 0.2))), w_, 0.05, 0.07, t, out)   # transom
+                if k == door_bay and shop and globals().get('DUSK', False):
+                    # a real entrance, not a window (user 2026-12-23): fanlight, two panelled leaves (one swung open inward),
+                    # a walnut surround, a stone step
+                    ft = zb + h_ - 0.6                                                # top of the leaves; fanlight above
+                    _box(drw, cc - out * 0.13 + Vector((0, 0, ft - cc.z + 0.04)), w_, 0.12, 0.08, t, out)        # head of the leaves
+                    _box(drw, cc - out * 0.13 + Vector((0, 0, ft - cc.z + 0.3)), 0.05, 0.05, 0.6, t, out)        # fanlight bar
+                    _box(rgl, cc - out * 0.16 + Vector((0, 0, ft - cc.z + 0.3)), w_, 0.02, 0.6, t, out)           # fanlight glass
+                    lw = w_ / 2; base = Vector((cc.x, cc.y, zb))
+                    lc = base - t * (lw / 2) - out * 0.16 + Vector((0, 0, (ft - zb) / 2))                         # closed left leaf
+                    _box(drw, lc, lw - 0.02, 0.06, ft - zb, t, out)
+                    _box(rgl, lc + out * 0.035 + Vector((0, 0, (ft - zb) * 0.18)), lw - 0.22, 0.01, (ft - zb) * 0.5, t, out)
+                    hc = base + t * (lw - 0.04) - out * (0.16 + lw / 2) + Vector((0, 0, (ft - zb) / 2))           # right leaf, open 90 deg inward
+                    _box(drw, hc, 0.06, lw - 0.02, ft - zb, t, out)
+                    for sg in (-1, 1):                                                                              # surround (jambs + head)
+                        _box(drw, base + t * (sg * (w_ / 2 + 0.09)) + out * 0.05 + Vector((0, 0, h_ / 2 + 0.05)), 0.18, 0.12, h_ + 0.1, t, out)
+                    _box(drw, base + out * 0.05 + Vector((0, 0, h_ + 0.12)), w_ + 0.36, 0.14, 0.2, t, out)
+                    _box(tr, base + out * 0.22 + Vector((0, 0, 0.07)), w_ + 0.5, 0.44, 0.14, t, out)                   # stone step
+                    HOTEL_LOBBY['door_top'] = zb + h_
+                else:
+                    _box(tr, cc - out * 0.13, 0.07, 0.05, h_, t, out)                     # vertical mullion
+                    _box(tr, cc - out * 0.13 + Vector((0, 0, h_ * (0.18 if shop else 0.2))), w_, 0.05, 0.07, t, out)   # transom
                 if zb > G + 0.5: _box(tr, c + Vector((0, 0, zb - 0.05)) + out * 0.06, w_ + 0.22, 0.2, 0.08, t, out)  # sill
             if k == door_bay and globals().get('DUSK', False):                  # the reception lobby: 3 bays wide, 7.2 m deep, 3.8 m high
                 LW = 3 * step - 0.4
@@ -139,7 +158,7 @@ def build_hotel(path, mats=None, col=None):
     bo = body.modifiers.new('openings', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.object = cutter; bo.solver = 'EXACT'; bo.use_self = True
     bpy.context.view_layer.objects.active = body; body.select_set(True)
     bpy.ops.object.modifier_apply(modifier='openings'); bpy.data.objects.remove(cutter)
-    objs = [body, _obj('hotel_glass', gl, mats['glass'], col), _obj('hotel_lit_glass', lit, mats.get('lit') or _lit(), col), _obj('hotel_room_glass', rgl, _clear_glass(), col), _obj('hotel_trim', tr, mats['trim'], col)]
+    objs = [body, _obj('hotel_glass', gl, mats['glass'], col), _obj('hotel_lit_glass', lit, mats.get('lit') or _lit(), col), _obj('hotel_room_glass', rgl, _clear_glass(), col), _obj('hotel_door', drw, mats['roof'], col), _obj('hotel_trim', tr, mats['trim'], col)]
     # ---- mansard roof: inset from the cornice, rising to the flat top read from the scan ----
     bm = bmesh.new(); vs = [bm.verts.new(p + Vector((0, 0, G + EAVE + 0.12))) for p in P]
     f0 = bm.faces.new(vs); f0.normal_update()

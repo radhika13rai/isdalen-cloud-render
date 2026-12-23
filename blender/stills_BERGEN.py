@@ -392,7 +392,7 @@ if DUSK:
         rbox('dark', LP(-2.95, 4.62, 1.13), 0.16, 0.16, 0.03, lt, lo); rbox('dark', LP(-2.95, 4.62, 1.3), 0.02, 0.02, 0.34, lt, lo)
         rbox('fab', LP(-2.95, 4.55, 1.48), 0.26, 0.18, 0.1, lt, lo); rbox('bulb', LP(-2.95, 4.55, 1.42), 0.06, 0.06, 0.04, lt, lo)
         rbox('rug', LP(0.2, 3.0, 0.01), 3.2, 2.2, 0.02, lt, lo)
-        lamps = [(LP(-2.95, 4.55, 1.4), 22), (LP(-2.0, 4.1, 2.55), 110), (LP(1.4, 2.6, 2.55), 110), (LP(0.0, 1.5, 2.6), 130)]
+        lamps = [(LP(-2.95, 4.55, 1.4), 22), (LP(-2.0, 4.1, 2.55), 110), (LP(1.4, 2.6, 2.55), 110), (LP(0.0, 1.6, 2.35), 200)]
         for i, (bp, en) in enumerate(lamps):
             if en > 50:
                 rbox('dark', bp + Vector((0, 0, (LB['h'] - (bp.z - LB['door'].z)) / 2 + 0.1)), 0.015, 0.015, LB['h'] - (bp.z - LB['door'].z) - 0.2, lt, lo)
@@ -404,6 +404,12 @@ if DUSK:
             sd.spot_size = math.radians(55); sd.spot_blend = 0.7; sd.shadow_soft_size = 0.1 * SC; sd.color = lin(0xffb46b)[:3]
             so = bpy.data.objects.new(f'lpool_{i}', sd); sc.collection.objects.link(so); so.location = bp * SC
             so.rotation_euler = (LP(du, -1.9, 0.0) - bp).to_track_quat('-Z', 'Y').to_euler()
+        for sg in (-1, 1):                                                                   # wall lanterns flanking the entrance
+            lp = LP(sg * 1.25, -0.22, LB.get('door_top', 3.1) - 0.2)
+            rbox('bulb', lp, 0.1, 0.1, 0.16, lt, lo); rbox('dark', lp + Vector((0, 0, 0.11)), 0.2, 0.2, 0.05, lt, lo)   # bulb under a cap
+            rbox('dark', lp - lo * 0.12 + Vector((0, 0, 0.11)), 0.03, 0.24, 0.03, lt, lo)                                  # bracket to the wall
+            ld = bpy.data.lights.new(f'lantern_{sg}', 'POINT'); ld.energy = 30 * SC * SC; ld.shadow_soft_size = 0.04 * SC; ld.color = lin(0xffb46b)[:3]
+            ob = bpy.data.objects.new(f'lantern_{sg}', ld); sc.collection.objects.link(ob); ob.location = (lp + lo * 0.09 - Vector((0, 0, 0.05))) * SC
         log('dusk: lobby')
     M_PAPER = mat('paper', 0xc9cfb8, 0.8, 0.0); M_RUG = mat('rug', 0x2f4a3a, 0.95, 0.0)
     for k, m_ in (('fab', M_FAB), ('dark', M_DARK), ('bulb', M_BULB), ('paper', M_PAPER), ('rug', M_RUG)):
