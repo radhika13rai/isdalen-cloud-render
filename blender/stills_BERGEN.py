@@ -109,8 +109,8 @@ def crowd_pose(arm, pose, mat):
     if pose == 'umbrella':                                  # right hand up at the chest, stick up, canopy over the head
         aim(arm, 'upperarm_r', cdir(arm, -0.22, 0.3, -1)); aim(arm, 'lowerarm_r', cdir(arm, 0.25, 0.55, 0.85)); aim(arm, 'hand_r', cdir(arm, 0.05, 0.2, 1))
         pocket('l'); h = hand('r')
-        out.append(_prim('cyl', h + Vector((0, 0, 0.42)), (0.012, 0.012, 0.5), (0, 0, 0), mat, vertices=8))
-        out.append(_prim('cone', h + Vector((0, 0, 0.86)), (0.58, 0.58, 0.14), (0, 0, rot.z), mat, vertices=8, depth=1.0, radius1=1.0, radius2=0.0))
+        out.append(_prim('cyl', h + Vector((0, 0, 0.3)), (0.016, 0.016, 0.4), (0, 0, 0), mat, vertices=8))          # handle: hand to canopy
+        out.append(_prim('cone', h + Vector((0, 0, 0.62)), (0.55, 0.55, 0.3), (0, 0, rot.z), mat, vertices=10, depth=1.0, radius1=1.0, radius2=0.0))   # domed canopy, rim just above the head
     elif pose == 'pockets':                                 # collar-up walker, both hands in the coat pockets
         pocket('l'); pocket('r')
     elif pose in ('briefcase', 'bag'):                      # one arm straight down carrying it
