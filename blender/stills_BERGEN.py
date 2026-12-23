@@ -157,7 +157,7 @@ if os.environ.get('NOPEOPLE') != '1':
         cs.rotation_euler = (0, 0, math.atan2(_t0[1], _t0[0])); bv = cs.modifiers.new('bev', 'BEVEL'); bv.width = 0.025; bv.segments = 3
         cs.data.materials.append(M_RED); cs.parent = proot
     # shot 42: stepping out of the open main door onto the footpath with both suitcases
-    walker('woman', 0, 0, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), cases=True, at=(*(_D0 + _o0 * 0.12), max(_GZ, ground_at(*(_D0 + _o0 * 0.7)) - 0.02)), face=_o0 * 0.75 + _t0 * 0.66, only='h42')
+    walker('woman', 0, 0, 1, 1, mat_=M_RED, path=os.path.join(CHARS, 'woman.glb'), cases=True, at=(*(_D0 + _o0 * 1.0 + _t0 * 0.45), ground_at(*(_D0 + _o0 * 1.0 + _t0 * 0.45))), face=_o0 * 0.6 + _t0 * 0.8, only='h42')   # just out, clear of the open leaf
     for nm_, s_, d_, hd, k in (('pa_f1', 9.0, 1.5, -1, 1), ('pa_m2', DOOR_S - 6.5, 2.2, 1, -1), ('pa_m1', DOOR_S - 3.5, 1.5, -1, -1),
                                ('pa_f3', -3.5, 2.1, -1, 1), ('pa_m3', -8.0, 1.6, 1, 1), ('pa_f2', -12.0, 1.9, -1, -1)):
         walker(nm_, s_, d_, hd, k)
@@ -404,7 +404,7 @@ if DUSK:
             sd.spot_size = math.radians(55); sd.spot_blend = 0.7; sd.shadow_soft_size = 0.1 * SC; sd.color = lin(0xffb46b)[:3]
             so = bpy.data.objects.new(f'lpool_{i}', sd); sc.collection.objects.link(so); so.location = bp * SC
             so.rotation_euler = (LP(du, -1.9, 0.0) - bp).to_track_quat('-Z', 'Y').to_euler()
-        for sg in (0,):                                                                      # a lantern on a bracket over the entrance
+        for sg in ():                                                                        # (lantern removed: never read in frame)
             lp = LP(0.0, -0.45, LB.get('door_top', 3.1) + 0.35)
             rbox('bulb', lp, 0.1, 0.1, 0.16, lt, lo); rbox('dark', lp + Vector((0, 0, 0.11)), 0.2, 0.2, 0.05, lt, lo)   # bulb under a cap
             rbox('dark', lp - lo * 0.24 + Vector((0, 0, 0.11)), 0.03, 0.5, 0.03, lt, lo)                                   # bracket to the wall
@@ -451,7 +451,7 @@ camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - 
 _DV = _m + _t * DOOR_S + Vector((0, 0, _G))                   # main door, facade line, floor level
 def _LV(u, v, z): return _DV + _t * u - _o * v + Vector((0, 0, z))
 camera('h41', _mm(_LV(2.6, 4.4, 1.45)), _mm(_LV(-2.0, 3.3, 1.35)), 24, 260.0, _mm(_LV(-2.0, 3.9, 1.2)))   # reception, side on: her at the desk
-_W = _DV + _o * 0.12
+_W = _DV + _o * 1.0 + _t * 0.45
 if DUSK:
     _sk = bpy.data.lights.new('street_sky', 'AREA'); _sk.shape = 'RECTANGLE'; _sk.size = 14 * SC; _sk.size_y = 6 * SC
     _sk.energy = 900 * SC * SC; _sk.color = lin(0x7a96d4)[:3]
