@@ -13,11 +13,20 @@ def p42(t):                                              # approved h42 framing 
     back = _o * (V * (D42 - t)); c = _W + _t * 6.0 + _o * 2.6 + Vector((0, 0, 1.5)) - back
     l = _W - _t * 0.6 - _o * 0.2 + Vector((0, 0, 1.3)) - back * 0.5; return c, l
 FOC41 = _LV(-2.0, 3.9, 1.2); FOC42 = _W + Vector((0, 0, 1.2))
-# the covers: placed so the lens passes right behind them on the cut frame
-c1, l1 = p41(D41); d1 = (l1 - c1); d1.z = 0; d1.normalize(); g1 = c1 + d1 * 0.30
-c2, l2 = p42(0.0); d2 = (l2 - c2); d2.z = 0; d2.normalize(); g2 = c2 + d2 * 0.44     # 35 mm vs 24 mm: further away for the same screen speed
-walker('pa_m1', 0, 0, 1, 1, at=(g1.x, g1.y, _GZ), face=(d1.x, d1.y), only='h41', pose='stand', scl=1.04)
-walker('pa_f2', 0, 0, 1, 1, at=(g2.x, g2.y, ground_at(g2.x, g2.y)), face=(d2.x, d2.y), only='h42', pose='stand', scl=1.04)
+# the covers: a guest / a pedestrian WALKING across, close to the lens (user 2026-12-24: the block must last a fraction of a
+# second; static covers blocked for a whole second). They cross the lens axis exactly on the cut frame, moving towards the
+# building (-out), the same screen direction as the camera's truck, so each wipe takes about half a second.
+WV = 1.3                                                  # walking speed (m/s)
+c1, l1 = p41(D41); d1 = (l1 - c1); d1.z = 0; d1.normalize(); g1 = c1 + d1 * 0.32
+c2, l2 = p42(0.0); d2 = (l2 - c2); d2.z = 0; d2.normalize(); g2 = c2 + d2 * 0.41     # 35 mm vs 24 mm: further away for the same screen size
+wo = -_o; wo.z = 0; wo.normalize()
+cov1 = walker('pa_m1', 0, 0, 1, 1, at=(g1.x, g1.y, _GZ), face=(wo.x, wo.y), only='h41', scl=1.06)
+cov2 = walker('pa_m2', 0, 0, 1, 1, at=(g2.x, g2.y, ground_at(g2.x, g2.y)), face=(wo.x, wo.y), only='h42', scl=1.04)
+A1 = next(o for o in cov1 if o.type == 'ARMATURE'); A2 = next(o for o in cov2 if o.type == 'ARMATURE')
+B1 = A1.location.copy(); B2 = A2.location.copy()
+def cover_at(A, B, cov, dt):                              # dt: seconds from the cut; hidden when well out of frame
+    A.location = B + wo * (WV * dt)
+    for o in cov: o['vis'] = abs(dt) < 0.9
 log('covers', [round(x, 2) for x in g1], [round(x, 2) for x in g2])
 cd = bpy.data.cameras.new('cut'); cam = bpy.data.objects.new('cut', cd); sc.collection.objects.link(cam); sc.camera = cam
 cd.sensor_width = 36; cd.dof.use_dof = True; cd.dof.aperture_fstop = 260.0; cd.clip_start = 0.00012; cd.clip_end = 50
@@ -29,8 +38,9 @@ for f in range(fa, fb + 1):
     i = f - 1
     if i < H + N41: k = 'h41'; t = (i - H) / FPS; c, l = p41(t); foc = FOC41; cd.lens = 24; cd.shift_y = 0.0
     else: k = 'h42'; t = (i - H - N41) / FPS; c, l = p42(t); foc = FOC42; cd.lens = 35; cd.shift_y = 0.07
+    cover_at(A1, B1, cov1, t - D41 if k == 'h41' else 9); cover_at(A2, B2, cov2, t if k == 'h42' else 9)
     for o in bpy.data.objects:
-        if 'only' in o: o.hide_render = o['only'] != k
+        if 'only' in o: o.hide_render = o['only'] != k or not o.get('vis', True)
     cam.location = c * SC; cam.rotation_euler = (l - c).to_track_quat('-Z', 'Y').to_euler()
     cd.dof.focus_distance = (foc - c).length * SC
     if rain:                                             # fresh drizzle every frame (static streaks would hang in the air)
