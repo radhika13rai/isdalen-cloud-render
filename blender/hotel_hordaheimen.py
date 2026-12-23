@@ -120,28 +120,24 @@ def build_hotel(path, mats=None, col=None):
                 else: _box(lit if lit_ else gl, cc - out * 0.16, w_, 0.03, h_, t, out)      # glass set 16 cm into the wall
                 if lit_: HOTEL_LIT.append((cc.copy(), out.copy(), w_, h_, bool(shop)))
                 if k == door_bay and shop and globals().get('DUSK', False):
-                    # a real entrance, not a window (user 2026-12-23): fanlight, two panelled leaves (one swung open inward),
-                    # a walnut surround, a stone step
-                    ft = zb + h_ - 0.6                                                # top of the leaves; fanlight above
-                    _box(drw, cc - out * 0.13 + Vector((0, 0, ft - cc.z + 0.04)), w_, 0.12, 0.08, t, out)        # head of the leaves
-                    _box(drw, cc - out * 0.13 + Vector((0, 0, ft - cc.z + 0.3)), 0.05, 0.05, 0.6, t, out)        # fanlight bar
-                    _box(rgl, cc - out * 0.16 + Vector((0, 0, ft - cc.z + 0.3)), w_, 0.02, 0.6, t, out)           # fanlight glass
-                    lw = w_ / 2; base = Vector((cc.x, cc.y, zb))
-                    lc = base - t * (lw / 2) - out * 0.16 + Vector((0, 0, (ft - zb) / 2))                         # closed left leaf
-                    _box(drw, lc, lw - 0.02, 0.06, ft - zb, t, out)
-                    _box(rgl, lc + out * 0.035 + Vector((0, 0, (ft - zb) * 0.18)), lw - 0.22, 0.01, (ft - zb) * 0.5, t, out)
-                    # right leaf swung OUT about 110 deg on its hinge at the right jamb: a door leaf standing open into the street,
-                    # its glass panel and handle visible, the opening behind her left clear so the lit vestibule shows
+                    # a real entrance (user 2026-12-23): two GLAZED leaves, each the full height of the frame opening,
+                    # the right leaf swung open INWARD into the lobby (never out onto the street)
                     import math as _m
-                    th = _m.radians(110); d_ = (-t * _m.cos(th) + out * _m.sin(th)).normalized(); n_ = Vector((d_.y, -d_.x, 0))
-                    if n_.dot(t) < 0: n_ = -n_                                                           # face toward the +t side (camera)
-                    hinge = base + t * (w_ / 2 - 0.02) + out * 0.02
-                    ho = hinge + d_ * (lw / 2) + Vector((0, 0, (ft - zb) / 2))
-                    _box(drw, ho, lw - 0.02, 0.06, ft - zb, d_, n_)
-                    _box(rgl, ho + n_ * 0.035 + Vector((0, 0, (ft - zb) * 0.18)), lw - 0.22, 0.01, (ft - zb) * 0.5, d_, n_)
-                    _box(drw, ho + n_ * 0.04 + Vector((0, 0, -(ft - zb) * 0.3)), lw - 0.24, 0.02, (ft - zb) * 0.22, d_, n_)    # raised panel
-                    _box(tr, ho + n_ * 0.06 + d_ * (lw / 2 - 0.1) + Vector((0, 0, 1.05 - (ft - zb) / 2)), 0.03, 0.05, 0.22, d_, n_)   # handle
-                    _box(tr, lc + out * 0.06 + t * (lw / 2 - 0.1) + Vector((0, 0, 1.05 - (ft - zb) / 2)), 0.03, 0.05, 0.22, t, out)   # handle
+                    lw = w_ / 2; hl = h_ - 0.02; base = Vector((cc.x, cc.y, zb))
+                    def _gleaf(ctr, d, nn):                                           # walnut stiles + rails round one big glass pane
+                        st, rt, rb, th_ = 0.09, 0.12, 0.26, 0.05
+                        for sg in (-1, 1): _box(drw, ctr + d * (sg * (lw / 2 - st / 2)), st, th_, hl, d, nn)
+                        _box(drw, ctr + Vector((0, 0, hl / 2 - rt / 2)), lw, th_, rt, d, nn)
+                        _box(drw, ctr + Vector((0, 0, -hl / 2 + rb / 2)), lw, th_, rb, d, nn)
+                        _box(rgl, ctr + Vector((0, 0, (rb - rt) / 2)), lw - 2 * st + 0.02, 0.012, hl - rt - rb + 0.02, d, nn)
+                        for sg in (-1, 1):                                            # brass push bar across the glass, both faces
+                            _box(tr, ctr + nn * (sg * 0.05) + Vector((0, 0, 1.05 - hl / 2)), lw - 0.24, 0.03, 0.04, d, nn)
+                    lc = base - t * (lw / 2) - out * 0.16 + Vector((0, 0, 0.01 + hl / 2))                     # closed left leaf
+                    _gleaf(lc, t, out)
+                    th = _m.radians(80); d_ = (-t * _m.cos(th) - out * _m.sin(th)).normalized()   # open 80 deg, INTO the lobby
+                    n_ = Vector((d_.y, -d_.x, 0))
+                    hinge = base + t * (w_ / 2 - 0.01) - out * 0.16
+                    _gleaf(hinge + d_ * (lw / 2) + Vector((0, 0, 0.01 + hl / 2)), d_, n_)
                     for sg in (-1, 1):                                                                              # surround (jambs + head)
                         _box(drw, base + t * (sg * (w_ / 2 + 0.09)) + out * 0.05 + Vector((0, 0, h_ / 2 + 0.05)), 0.18, 0.12, h_ + 0.1, t, out)
                     _box(drw, base + out * 0.05 + Vector((0, 0, h_ + 0.12)), w_ + 0.36, 0.14, 0.2, t, out)
