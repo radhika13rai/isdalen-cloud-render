@@ -404,11 +404,11 @@ if DUSK:
             sd.spot_size = math.radians(55); sd.spot_blend = 0.7; sd.shadow_soft_size = 0.1 * SC; sd.color = lin(0xffb46b)[:3]
             so = bpy.data.objects.new(f'lpool_{i}', sd); sc.collection.objects.link(so); so.location = bp * SC
             so.rotation_euler = (LP(du, -1.9, 0.0) - bp).to_track_quat('-Z', 'Y').to_euler()
-        for sg in (-1, 1):                                                                   # wall lanterns flanking the entrance
-            lp = LP(sg * 1.25, -0.22, LB.get('door_top', 3.1) - 0.2)
+        for sg in (0,):                                                                      # a lantern on a bracket over the entrance
+            lp = LP(0.0, -0.45, LB.get('door_top', 3.1) + 0.35)
             rbox('bulb', lp, 0.1, 0.1, 0.16, lt, lo); rbox('dark', lp + Vector((0, 0, 0.11)), 0.2, 0.2, 0.05, lt, lo)   # bulb under a cap
-            rbox('dark', lp - lo * 0.12 + Vector((0, 0, 0.11)), 0.03, 0.24, 0.03, lt, lo)                                  # bracket to the wall
-            ld = bpy.data.lights.new(f'lantern_{sg}', 'POINT'); ld.energy = 30 * SC * SC; ld.shadow_soft_size = 0.04 * SC; ld.color = lin(0xffb46b)[:3]
+            rbox('dark', lp - lo * 0.24 + Vector((0, 0, 0.11)), 0.03, 0.5, 0.03, lt, lo)                                   # bracket to the wall
+            ld = bpy.data.lights.new(f'lantern_{sg}', 'POINT'); ld.energy = 45 * SC * SC; ld.shadow_soft_size = 0.04 * SC; ld.color = lin(0xffb46b)[:3]
             ob = bpy.data.objects.new(f'lantern_{sg}', ld); sc.collection.objects.link(ob); ob.location = (lp + lo * 0.09 - Vector((0, 0, 0.05))) * SC
         log('dusk: lobby')
     M_PAPER = mat('paper', 0xc9cfb8, 0.8, 0.0); M_RUG = mat('rug', 0x2f4a3a, 0.95, 0.0)
@@ -459,7 +459,7 @@ if DUSK:
     _sp = _W + _t * 4 + _o * 9 + Vector((0, 0, 7)); _so.location = _mm(_sp)
     _so.rotation_euler = (_W + Vector((0, 0, 1)) - _sp).to_track_quat('-Z', 'Y').to_euler()
 camera('h42', _mm(_W + _t * 6.0 + _o * 2.6 + Vector((0, 0, 1.5))), _mm(_W - _t * 0.6 - _o * 0.2 + Vector((0, 0, 1.3))), 35, 260.0, _mm(_W + Vector((0, 0, 1.2))))   # street: she steps out of the main door
-cams['h42'].data.clip_start = 0.0004; cams['h41'].data.clip_start = 0.0004                       # ground right in front of the lens was clipped (black strip)
+cams['h42'].data.clip_start = 0.0004; cams['h42'].data.shift_y = 0.07; cams['h41'].data.clip_start = 0.0004                       # ground right in front of the lens was clipped (black strip)
 if DUSK:
     _kl = bpy.data.lights.new('her_key', 'AREA'); _kl.size = 0.9 * SC; _kl.energy = 22 * SC * SC; _kl.color = lin(0xffb46b)[:3]
     _ko = bpy.data.objects.new('her_key', _kl); sc.collection.objects.link(_ko); _kp = _W + _t * 1.4 + _o * 0.9 + Vector((0, 0, 2.4)); _ko.location = _mm(_kp)

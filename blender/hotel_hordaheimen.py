@@ -130,8 +130,18 @@ def build_hotel(path, mats=None, col=None):
                     lc = base - t * (lw / 2) - out * 0.16 + Vector((0, 0, (ft - zb) / 2))                         # closed left leaf
                     _box(drw, lc, lw - 0.02, 0.06, ft - zb, t, out)
                     _box(rgl, lc + out * 0.035 + Vector((0, 0, (ft - zb) * 0.18)), lw - 0.22, 0.01, (ft - zb) * 0.5, t, out)
-                    hc = base + t * (lw - 0.04) - out * (0.16 + lw / 2) + Vector((0, 0, (ft - zb) / 2))           # right leaf, open 90 deg inward
-                    _box(drw, hc, 0.06, lw - 0.02, ft - zb, t, out)
+                    # right leaf swung OUT about 110 deg on its hinge at the right jamb: a door leaf standing open into the street,
+                    # its glass panel and handle visible, the opening behind her left clear so the lit vestibule shows
+                    import math as _m
+                    th = _m.radians(110); d_ = (-t * _m.cos(th) + out * _m.sin(th)).normalized(); n_ = Vector((d_.y, -d_.x, 0))
+                    if n_.dot(t) < 0: n_ = -n_                                                           # face toward the +t side (camera)
+                    hinge = base + t * (w_ / 2 - 0.02) + out * 0.02
+                    ho = hinge + d_ * (lw / 2) + Vector((0, 0, (ft - zb) / 2))
+                    _box(drw, ho, lw - 0.02, 0.06, ft - zb, d_, n_)
+                    _box(rgl, ho + n_ * 0.035 + Vector((0, 0, (ft - zb) * 0.18)), lw - 0.22, 0.01, (ft - zb) * 0.5, d_, n_)
+                    _box(drw, ho + n_ * 0.04 + Vector((0, 0, -(ft - zb) * 0.3)), lw - 0.24, 0.02, (ft - zb) * 0.22, d_, n_)    # raised panel
+                    _box(tr, ho + n_ * 0.06 + d_ * (lw / 2 - 0.1) + Vector((0, 0, 1.05 - (ft - zb) / 2)), 0.03, 0.05, 0.22, d_, n_)   # handle
+                    _box(tr, lc + out * 0.06 + t * (lw / 2 - 0.1) + Vector((0, 0, 1.05 - (ft - zb) / 2)), 0.03, 0.05, 0.22, t, out)   # handle
                     for sg in (-1, 1):                                                                              # surround (jambs + head)
                         _box(drw, base + t * (sg * (w_ / 2 + 0.09)) + out * 0.05 + Vector((0, 0, h_ / 2 + 0.05)), 0.18, 0.12, h_ + 0.1, t, out)
                     _box(drw, base + out * 0.05 + Vector((0, 0, h_ + 0.12)), w_ + 0.36, 0.14, 0.2, t, out)
