@@ -518,7 +518,7 @@ if any(k in ONLY for k in ('d43', 'd44')):
     for i, p in enumerate(_RP): _spl.points[i].co = (p.x * SC, p.y * SC, p.z * SC, 1)
     _ro = bpy.data.objects.new('route', _cu); sc.collection.objects.link(_ro); _ro.data.materials.append(M_ROUTE); _ro['only'] = 'd43'
     for nm_, p in (('pin_hotel', _RP[0]), ('pin_station', Vector((772, -641, 0)))):      # flat crimson discs at both ends
-        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=11 * SC, depth=1.0 * SC, location=(p.x * SC, p.y * SC, (zat(p.x, p.y) + 1.0) * SC))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=11 * SC, depth=1.0 * SC, location=(p.x * SC, p.y * SC, (max(zat(p.x, p.y), _HJ0['ground'] + _HJ0['top'] if nm_ == 'pin_hotel' else 0) + 1.5) * SC))   # hotel pin sits on the roof, not inside it
         o = bpy.context.object; o.name = nm_; o.data.materials.append(M_ROUTE); o['only'] = 'd43'
     _c43 = camera('d43', (386 * SC, -330 * SC, 1450 * SC), (386 * SC, -330 * SC, 0), 35, 11.0, (386 * SC, -330 * SC, 0))   # v2: model extended south, station well inside frame
     _c43.rotation_euler = (0, 0, 0); _c43.data.clip_end = 100
@@ -534,9 +534,9 @@ if any(k in ONLY for k in ('d43', 'd44')):
     def _at(u, v): p = _Q + _dR * u + _nR * v; return (p.x, p.y, zat(p.x, p.y))
     _hd = lambda s: (_dR.x * s, _dR.y * s)
     walker('woman', 0, 0, 1, 1, mat_=M_FADE, path=os.path.join(CHARS, 'woman.glb'), at=_at(3.0, 0.2), face=_hd(1), only='d44', sz=0.9)
-    for nm_, u, v, s, k, ps, sc_ in (('pa_m1', 1.2, -1.1, 1, -1, 'umbrella', 1.0), ('pa_f3', 4.6, 1.2, 1, 1, 'walk', 0.97), ('pa_m2', 5.4, -0.9, -1, 1, 'pockets', 1.04),
-                                     ('pa_f1', 7.5, 0.6, 1, -1, 'umbrella', 0.98), ('pa_m3', 2.2, 1.9, -1, -1, 'briefcase', 0.96), ('pa_f2', 9.0, -1.4, -1, 1, 'bag', 0.95),
-                                     ('pa_m1', 10.5, 1.0, 1, 1, 'pockets', 1.02), ('pa_f3', -1.5, 1.5, 1, -1, 'umbrella', 1.0), ('pa_m2', 12.0, -0.2, -1, -1, 'umbrella', 0.99),
+    for nm_, u, v, s, k, ps, sc_ in (('pa_m1', 1.2, -0.3, 1, -1, 'umbrella', 1.0), ('pa_f3', 4.6, 1.2, 1, 1, 'walk', 0.97), ('pa_m2', 5.4, -0.1, -1, 1, 'pockets', 1.04),
+                                     ('pa_f1', 7.5, 0.6, 1, -1, 'umbrella', 0.98), ('pa_m3', 2.2, 1.9, -1, -1, 'briefcase', 0.96), ('pa_f2', 9.0, 0.3, -1, 1, 'bag', 0.95),
+                                     ('pa_m1', 10.5, 1.0, 1, 1, 'pockets', 1.02), ('pa_f3', -1.5, 1.5, 1, -1, 'umbrella', 1.0), ('pa_m2', 12.0, 0.5, -1, -1, 'umbrella', 0.99),
                                      ('pa_f1', 6.4, 2.4, -1, 1, 'walk', 0.96)):
         walker(nm_, 0, 0, 1, k, at=_at(u, v), face=_hd(s), only='d44', pose=ps, scl=sc_, sz=0.85)
     # v2 (user 2026-12-24): crane-high end frame, ~30 m up looking down the street, so roofs, pavement and road read as a street
