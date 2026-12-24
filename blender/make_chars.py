@@ -194,6 +194,8 @@ if os.environ.get('CHARSET') == 'street':   # 2026-12-14: distinct passers-by fo
     'pa_f3': dict(race=dict(caucasian=0.85, asian=0.1, african=0.05), t={'head-oval': 0.5, 'nose-point-up': 0.4, 'nose-scale-horiz-decr': 0.25, 'eye-trans-in': 0.15,
                   'eye-scale-incr': 0.3, 'mouth-lowerlip-volume-incr': 0.25, 'chin-cleft-incr': 0.2, 'forehead-scale-vert-incr': 0.2}),
   })
+if os.environ.get('CHARSET') == 'mannequin':  # 2026-12-24: bare full human body (no clothes, hair, eyes) for the puppet-bank mannequin
+  CHARS = {'mannequin': dict(macro=dict(gender=1.0, age=0.5, muscle=0.62, weight=0.5, height=0.6, proportions=0.7), clothes=[], skin=[], hair=[], brows='', bare=True)}
 report = {}
 for name, spec in CHARS.items():
   clear()
@@ -206,9 +208,9 @@ for name, spec in CHARS.items():
     p = os.path.join(COMM, c, c + '.mhclo') if COMM and os.path.exists(os.path.join(COMM, c, c + '.mhclo')) else AS.find_asset_absolute_path(c + '/' + c + '.mhclo', 'clothes')
     if not p: print('[warn] missing clothes', c); continue
     HS.add_mhclo_asset(p, body, asset_type='Clothes', subdiv_levels=0); got.append(c)
-  sk = first_asset(spec['skin'], 'skins', '.mhmat')
+  sk = first_asset(spec['skin'], 'skins', '.mhmat') if spec['skin'] else None
   if sk: HS.set_character_skin(sk, body, skin_type='GAMEENGINE'); got.append('skin:' + os.path.basename(sk))
-  for kind, names, at in (('eyes', ['brown', 'high-poly', 'low-poly'], 'Eyes'), ('hair', spec['hair'], 'Hair'), ('eyebrows', [spec['brows'], 'eyebrow001'], 'Eyebrows'), ('eyelashes', ['eyelashes01', 'eyelashes02'], 'Eyelashes')):
+  for kind, names, at in () if spec.get('bare') else (('eyes', ['brown', 'high-poly', 'low-poly'], 'Eyes'), ('hair', spec['hair'], 'Hair'), ('eyebrows', [spec['brows'], 'eyebrow001'], 'Eyebrows'), ('eyelashes', ['eyelashes01', 'eyelashes02'], 'Eyelashes')):
     p = first_asset(names, kind, '.mhclo')
     if p:
       try: HS.add_mhclo_asset(p, body, asset_type=at, subdiv_levels=0, material_type='MAKESKIN'); got.append(kind + ':' + os.path.basename(p))
