@@ -5,7 +5,7 @@
 # the cut happens on a frame where the frame is fully covered. Low quality for the test: 50 % size, samples from the run input.
 import random
 FPS = 30; H = 5; D41, D42, V = 4.9, 2.4, 0.3            # durations (s, from the VO), truck speed (m/s, calm)
-sc.render.fps = FPS; r.resolution_percentage = int(os.environ.get('PCT', '50'))
+sc.render.fps = FPS; r.resolution_percentage = int(os.environ.get('PCT', '50' if os.environ.get('LITE') == 'test' else '100'))   # full quality unless lite=test
 N41 = int(round(D41 * FPS)); N42 = int(round(D42 * FPS)); NF = H + N41 + N42 + H
 def p41(t):                                              # approved h41 framing at t=0, trucking towards the front wall
     c = _LV(2.6, 4.4 - V * t, 1.45); l = _LV(-2.0, 3.3 - V * t * 0.5, 1.35); return c, l
@@ -23,7 +23,7 @@ wo = -_o; wo.z = 0; wo.normalize()
 cov1 = walker('pa_m1', 0, 0, 1, 1, at=(g1.x, g1.y, _GZ), face=(wo.x, wo.y), only='h41', scl=1.06)
 cov2 = walker('pa_m2', 0, 0, 1, 1, at=(g2.x, g2.y, ground_at(g2.x, g2.y)), face=(wo.x, wo.y), only='h42', scl=1.04)
 A1 = next(o for o in cov1 if o.type == 'ARMATURE'); A2 = next(o for o in cov2 if o.type == 'ARMATURE')
-B1 = A1.location.copy() + wo * 0.10; B2 = A2.location.copy() - wo * 0.035   # v3: 0.12 overshot (a third of the frame showed)   # v2 check: on the cut frames a sliver showed at the left (41) / right (42)
+B1 = A1.location.copy() + wo * 0.06; B2 = A2.location.copy() - wo * 0.075   # v3: 0.12 overshot (a third of the frame showed)   # v5 check: a sliver still showed at the right edge on both cut frames -> both 4 cm back
 # v2 check: the guest blurred to near-black brown, the street man to blue-grey -> a soft light on the guest's back near the cut
 gl_ = bpy.data.lights.new('cover_fill', 'POINT'); gl_.shadow_soft_size = 0.15 * SC; gl_.color = lin(0xd8dce6)[:3]
 GL = bpy.data.objects.new('cover_fill', gl_); sc.collection.objects.link(GL)
