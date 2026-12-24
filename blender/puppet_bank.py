@@ -93,7 +93,7 @@ M_FIG.node_tree.links.new(lw.outputs['Facing'], cr.inputs['Fac']); M_FIG.node_tr
 _p.inputs['Emission Strength'].default_value = 2.2
 # the figure dissolves into the dark below the bank, like the original's fade (no green legs under the building)
 _g = _n.new('ShaderNodeNewGeometry'); _sx = _n.new('ShaderNodeSeparateXYZ'); _mr = _n.new('ShaderNodeMapRange')
-_mr.inputs['From Min'].default_value = 0.35; _mr.inputs['From Max'].default_value = 1.15
+_mr.inputs['From Min'].default_value = 0.95; _mr.inputs['From Max'].default_value = 1.6
 _bk = _n.new('ShaderNodeEmission'); _bk.inputs['Strength'].default_value = 0.0; _mx = _n.new('ShaderNodeMixShader'); _out = _n['Material Output']
 M_FIG.node_tree.links.new(_g.outputs['Position'], _sx.inputs[0]); M_FIG.node_tree.links.new(_sx.outputs['Z'], _mr.inputs['Value'])
 M_FIG.node_tree.links.new(_mr.outputs['Result'], _mx.inputs['Fac']); M_FIG.node_tree.links.new(_bk.outputs[0], _mx.inputs[1])
@@ -200,13 +200,9 @@ HOOKS_L, HOOKS_R = _hooks(-1), _hooks(1)
 path = os.path.join(CHARS, 'detective.glb')
 before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
 objs = [o for o in bpy.data.objects if o not in before]; arm = next(o for o in objs if o.type == 'ARMATURE')
-for o in objs:
-    if o.type != 'MESH': continue
-    nm = o.name.lower()
-    if any(k in nm for k in ('hat', 'trench', 'coat', 'boot', 'eyebrow', 'eyelash', 'high-poly', 'icosphere')): bpy.data.objects.remove(o); continue
-    o.data.materials.clear(); o.data.materials.append(M_FIG)
-    for p in o.data.polygons: p.use_smooth = True
-arm.rotation_mode = 'XYZ'; FS = 2.4; arm.location = (0, 0.8, -2.2); arm.rotation_euler = (0, 0, 0); arm.scale = (FS, FS, FS)
+for o in objs:                                                       # body meshes go: the figure is rebuilt as a jointed mannequin
+    if o.type == 'MESH': bpy.data.objects.remove(o)
+arm.rotation_mode = 'XYZ'; FS = 2.4; arm.location = (0, 0.8, -1.85); arm.rotation_euler = (0, 0, 0); arm.scale = (FS, FS, FS)
 bpy.context.view_layer.update()
 mw = lambda: arm.matrix_world
 def cdir(left, fwd, up): return (arm.matrix_world.to_3x3().normalized() @ Vector((left, -fwd, up))).normalized()
@@ -222,7 +218,7 @@ def aim(b, d, child=None):
     M = pb.matrix.copy(); pb.matrix = Matrix.Translation(M.to_translation()) @ (qa @ M.to_3x3()).to_4x4()
 def bone_tip(b): bpy.context.view_layer.update(); return mw() @ arm.pose.bones[b].tail
 
-POSE = dict(ua=(0.65, 0.55, 0.25), la=(-0.15, 0.75, 0.75), hd=(-0.05, 0.3, -1.0))
+POSE = dict(ua=(0.7, 0.35, -0.6), la=(0.15, 0.7, 0.75), hd=(0.0, 1.0, -0.5))   # v3: firm working hands in front, not hanging limp
 FING = {'index': -0.16, 'middle': 0.0, 'ring': 0.14, 'pinky': 0.3}        # sideways spread (outward +)
 for sd, sg in (('l', 1), ('r', -1)):
     aim(f'clavicle_{sd}', cdir(sg * 1.0, 0.1, 0.25), f'upperarm_{sd}')
@@ -230,33 +226,63 @@ for sd, sg in (('l', 1), ('r', -1)):
     aim(f'lowerarm_{sd}', cdir(sg * POSE['la'][0], POSE['la'][1], POSE['la'][2]), f'hand_{sd}')
     aim(f'hand_{sd}', cdir(sg * POSE['hd'][0], POSE['hd'][1], POSE['hd'][2]), f'middle_01_{sd}')
     for f, sp in FING.items():                                         # fingers hang down, gently curled, spread
-        aim(f'{f}_01_{sd}', cdir(sg * sp, 0.05, -1.0), f'{f}_02_{sd}')     # hand hangs, back to camera: fingers drop and curl
-        aim(f'{f}_02_{sd}', cdir(sg * sp * 0.9, -0.3, -1.0), f'{f}_03_{sd}')  # gently in towards the palm
-        aim(f'{f}_03_{sd}', cdir(sg * sp * 0.8, -0.5, -1.0))
-    aim(f'thumb_01_{sd}', cdir(-sg * 0.7, -0.3, -0.6), f'thumb_02_{sd}')
-    aim(f'thumb_02_{sd}', cdir(-sg * 0.5, -0.4, -0.9), f'thumb_03_{sd}')
-    aim(f'thumb_03_{sd}', cdir(-sg * 0.3, -0.5, -1.0))
+        aim(f'{f}_01_{sd}', cdir(sg * sp, 0.9, -0.45), f'{f}_02_{sd}')     # fingers reach forward, then hook down onto the strings
+        aim(f'{f}_02_{sd}', cdir(sg * sp * 0.9, 0.35, -1.0), f'{f}_03_{sd}')
+        aim(f'{f}_03_{sd}', cdir(sg * sp * 0.8, 0.0, -1.0))
+    aim(f'thumb_01_{sd}', cdir(-sg * 0.55, 0.8, -0.25), f'thumb_02_{sd}')
+    aim(f'thumb_02_{sd}', cdir(-sg * 0.45, 0.8, -0.45), f'thumb_03_{sd}')
+    aim(f'thumb_03_{sd}', cdir(-sg * 0.3, 0.7, -0.6))
 aim('neck_01', cdir(0, 0.3, 1), 'head'); aim('head', cdir(0, 0.6, 1))
 bpy.context.view_layer.update()
-# faceless (user 2026-12-24): inside a soft ball over the face the figure turns to dark green shadow with only its rim glowing
-_hb = arm.pose.bones['head']; _hc = mw() @ (_hb.head + (_hb.tail - _hb.head) * 0.45)
-_fc = _hc + cdir(0, 1, 0) * (0.07 * FS) + Vector((0, 0, -0.035 * FS))
-_n = M_FIG.node_tree.nodes; _L = M_FIG.node_tree.links; _out = _n['Material Output']; _prev = _out.inputs['Surface'].links[0].from_socket
-_g2 = _n.new('ShaderNodeNewGeometry'); _vd = _n.new('ShaderNodeVectorMath'); _vd.operation = 'DISTANCE'; _vd.inputs[1].default_value = _fc
-_L.new(_g2.outputs['Position'], _vd.inputs[0])
-_fm = _n.new('ShaderNodeMapRange'); _fm.inputs['From Min'].default_value = 0.095 * FS; _fm.inputs['From Max'].default_value = 0.165 * FS
-_fm.inputs['To Min'].default_value = 1.0; _fm.inputs['To Max'].default_value = 0.0; _L.new(_vd.outputs['Value'], _fm.inputs['Value'])
-_lw2 = _n.new('ShaderNodeLayerWeight'); _lw2.inputs['Blend'].default_value = 0.2
-_rr = _n.new('ShaderNodeValToRGB'); _rr.color_ramp.elements[0].position = 0.55; _rr.color_ramp.elements[0].color = lin(0x052a05); _rr.color_ramp.elements[1].color = lin(0x4dff3a)
-_L.new(_lw2.outputs['Facing'], _rr.inputs['Fac'])
-_em = _n.new('ShaderNodeEmission'); _em.inputs['Strength'].default_value = 1.6; _L.new(_rr.outputs['Color'], _em.inputs['Color'])
-_dk = _n.new('ShaderNodeBsdfDiffuse'); _dk.inputs['Color'].default_value = lin(0x0a3a0a)
-_ad = _n.new('ShaderNodeAddShader'); _L.new(_em.outputs[0], _ad.inputs[0]); _L.new(_dk.outputs[0], _ad.inputs[1])
-_flat = _n.new('ShaderNodeEmission'); _flat.inputs['Strength'].default_value = 1.0   # flat: no shading, so no features; only a soft rim at the silhouette
-_rr.color_ramp.elements[0].position = 0.72; _rr.color_ramp.elements[0].color = lin(0x0e4a0c); _L.new(_rr.outputs['Color'], _flat.inputs['Color'])
-_mf = _n.new('ShaderNodeMixShader'); _L.new(_fm.outputs['Result'], _mf.inputs['Fac']); _L.new(_prev, _mf.inputs[1]); _L.new(_flat.outputs[0], _mf.inputs[2])
-_L.new(_mf.outputs[0], _out.inputs['Surface'])
-log('face centre', tuple(round(v, 2) for v in _fc))
+# ---- mannequin (user 2026-12-24): an artist's jointed figure built on the posed skeleton: firm segments, ball joints, egg head ----
+def P(b, end='head'): pb = arm.pose.bones[b]; return mw() @ (pb.head if end == 'head' else pb.tail)
+def _fin(o):
+    o.data.materials.append(M_FIG)
+    for p in o.data.polygons: p.use_smooth = True
+    return o
+def ball(c, r): bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=r * FS, location=c); return _fin(bpy.context.object)
+def seg(a, b, r0, r1):                                  # tapered limb piece between two joints
+    d = b - a; bpy.ops.mesh.primitive_cone_add(vertices=32, radius1=r0 * FS, radius2=r1 * FS, depth=d.length, location=(a + b) / 2)
+    o = bpy.context.object; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized())
+    bv = o.modifiers.new('bev', 'BEVEL'); bv.width = min(r0, r1) * FS * 0.25; bv.segments = 3; return _fin(o)
+def ell(c, rx, ry, rz, up=None):                       # ellipsoid, z axis along `up`
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=1, location=c); o = bpy.context.object; o.scale = (rx * FS, ry * FS, rz * FS)
+    if up is not None: o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(up.normalized())
+    return _fin(o)
+def slab(c, X, Y, Z, w, l, t):                         # rounded block on axes X (width), Y (length), Z (thickness)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=c); o = bpy.context.object
+    o.matrix_world = Matrix.Translation(c) @ Matrix((X.normalized(), Y.normalized(), Z.normalized())).transposed().to_4x4() @ Matrix.Diagonal((w * FS, l * FS, t * FS, 1))
+    bv = o.modifiers.new('bev', 'BEVEL'); bv.width = 0.35; bv.segments = 4; bv.affect = 'EDGES'; bv.limit_method = 'NONE'
+    o.modifiers.new('sub', 'SUBSURF').levels = 2; return _fin(o)
+UP = Vector((0, 0, 1))
+# torso hung from the shoulders so chest, yoke and neck all meet
+_Sl, _Sr = P('upperarm_l'), P('upperarm_r'); _sc = (_Sl + _Sr) / 2; _sw = (_Sl - _Sr).length / FS
+_ch = _sc + Vector((0, 0.05 * FS, -0.08 * FS)); ell(_ch, _sw * 0.46, 0.105, 0.13)          # broad ribcage at armpit level
+_ab = _ch + Vector((0, 0.005 * FS, -0.17 * FS)); ell(_ab, 0.115, 0.09, 0.12)              # narrower abdomen below it
+seg(_Sr, _Sl, 0.047, 0.047)                                                  # shoulder yoke
+_pv = P('pelvis') + Vector((0, 0, 0.05 * FS)); seg(_pv, _ab, 0.1, 0.1); ell(_pv, 0.155, 0.1, 0.1)
+for sd in 'lr':
+    seg(P(f'thigh_{sd}'), P(f'calf_{sd}'), 0.075, 0.055); ball(P(f'thigh_{sd}'), 0.07)
+# neck + egg head (no face at all)
+_nk0 = _sc + Vector((0, 0.01 * FS, -0.01 * FS)); seg(_nk0, P('head'), 0.045, 0.042); ball(P('head'), 0.047)
+_hd = (P('head', 'tail') - P('head')).normalized(); ell(P('head') + _hd * 0.07 * FS + cdir(0, 1, 0) * 0.012 * FS, 0.08, 0.092, 0.112, _hd)
+# arms
+for sd in 'lr':
+    ball(P(f'upperarm_{sd}'), 0.058); seg(P(f'upperarm_{sd}'), P(f'lowerarm_{sd}'), 0.05, 0.04)
+    ball(P(f'lowerarm_{sd}'), 0.042); seg(P(f'lowerarm_{sd}'), P(f'hand_{sd}'), 0.04, 0.03); ball(P(f'hand_{sd}'), 0.031)
+    # palm: a firm block from wrist to knuckles
+    _w, _k = P(f'hand_{sd}'), P(f'middle_01_{sd}'); _ac = P(f'index_01_{sd}') - P(f'pinky_01_{sd}'); _ln = _k - _w; _nz = _ln.cross(_ac)
+    slab((_w + _k) / 2, _ac, _ln, _nz, 0.085, (_ln.length / FS) * 1.05, 0.032)
+    for f in ('index', 'middle', 'ring', 'pinky'):     # three hard segments per finger, knuckle balls between
+        rr = {'index': 0.0095, 'middle': 0.01, 'ring': 0.0093, 'pinky': 0.0082}[f]
+        pts = [P(f'{f}_01_{sd}'), P(f'{f}_02_{sd}'), P(f'{f}_03_{sd}'), P(f'{f}_03_{sd}', 'tail')]
+        for j in range(3):
+            seg(pts[j], pts[j + 1], rr * (1 - 0.08 * j), rr * (0.92 - 0.08 * j)); ball(pts[j], rr * (1.05 - 0.08 * j))
+        ball(pts[3], rr * 0.72)
+    tp = [P(f'thumb_01_{sd}'), P(f'thumb_02_{sd}'), P(f'thumb_03_{sd}'), P(f'thumb_03_{sd}', 'tail')]
+    for j in range(3): seg(tp[j], tp[j + 1], 0.013 - 0.0015 * j, 0.012 - 0.0015 * j); ball(tp[j], 0.0135 - 0.0015 * j)
+    ball(tp[3], 0.009)
+for _b in ('pelvis','spine_01','spine_02','spine_03','neck_01','head','clavicle_l','upperarm_l','lowerarm_l','hand_l','middle_01_l','thigh_l'): log(_b, tuple(round(v, 2) for v in P(_b)), tuple(round(v, 2) for v in P(_b, 'tail')))
 
 # ---------------- strings: ring at each fingertip, taut line to an eye-hook ----------------
 def ring(c, axis, r=0.0105):
@@ -272,7 +298,7 @@ for sd, hooks in (('l', HOOKS_R), ('r', HOOKS_L)):          # his left hand is o
     # outermost finger -> outermost hook
     for f, hk in zip(('pinky', 'ring', 'middle', 'index'), hooks):
         pb = arm.pose.bones[f'{f}_03_{sd}']; a = mw() @ pb.head; b = mw() @ pb.tail; ax = (b - a).normalized()
-        ring(a + (b - a) * 0.45, ax, 0.024); tip = b + ax * 0.004
+        ring(a + (b - a) * 0.45, ax, 0.029); tip = b + ax * 0.004
         top = eyehook(hk); rod(f'str_{f}_{sd}', tip, top, 0.0032, M_STR)
 log('fingertips', [tuple(round(v, 2) for v in bone_tip(f'index_03_{s}')) for s in 'lr'])
 
