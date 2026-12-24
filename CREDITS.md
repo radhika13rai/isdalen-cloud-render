@@ -27,3 +27,8 @@ Bodies: MakeHuman / MPFB system assets (CC0). Environment: Poly Haven (CC0).
 - "Low-heeled boots" by scailman (CC BY)
 - "Winter coat" by punkduck (CC BY)
 - Hair, eyebrows, eyelashes, eyes and base skins: MakeHuman system assets (CC0)
+
+## puppet_bank.py (Neon Puppeteer Over the Bank, Blender rebuild)
+- Figure: MakeHuman "detective" model from scene/chars (MakeHuman CC0 + clothes listed above)
+- Font: Liberation Serif Bold, (c) Red Hat, SIL Open Font License 1.1 (blender/data/fonts)
+- Bank, strings, paper, lights: built procedurally in the script
