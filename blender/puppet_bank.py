@@ -215,7 +215,7 @@ log('body mesh', BODY.name if BODY else None)
 REF = dict(head=(0.505, 0.10), head_w=0.17,                 # head centre, head width
            wrist_r=(0.14, 0.27), knuck_r=(0.29, 0.15),        # his right hand = screen left
            wrist_l=(0.86, 0.27), knuck_l=(0.735, 0.16),       # his left hand = screen right
-           bank_base=0.99, bank_depth=3.1, head_depth_k=1.65)
+           bank_base=0.91, bank_depth=3.4, head_depth_k=1.65)
 CAM_F, SW = 35.0, 36.0; SH = SW * 9 / 16
 _bank_front = BANK.matrix_world @ Vector((0, YF, 0))
 CAM_LOC = Vector((0, _bank_front.y - REF['bank_depth'], BANK.location.z + (REF['bank_base'] - 0.5) * SH / CAM_F * REF['bank_depth']))
@@ -305,12 +305,12 @@ _n = M_FIG.node_tree.nodes; _L = M_FIG.node_tree.links; _out = _n['Material Outp
 _g2 = _n.new('ShaderNodeNewGeometry'); _vd = _n.new('ShaderNodeVectorMath'); _vd.operation = 'DISTANCE'; _vd.inputs[1].default_value = _fc
 _L.new(_g2.outputs['Position'], _vd.inputs[0])
 _fm = _n.new('ShaderNodeMapRange'); _fm.inputs['From Min'].default_value = 0.08 * FS; _fm.inputs['From Max'].default_value = 0.15 * FS
-_fm.inputs['To Min'].default_value = 0.85; _fm.inputs['To Max'].default_value = 0.0; _L.new(_vd.outputs['Value'], _fm.inputs['Value'])
+_fm.inputs['To Min'].default_value = 0.97; _fm.inputs['To Max'].default_value = 0.0; _L.new(_vd.outputs['Value'], _fm.inputs['Value'])
 _lw2 = _n.new('ShaderNodeLayerWeight'); _lw2.inputs['Blend'].default_value = 0.25
 _rr = _n.new('ShaderNodeValToRGB'); _rr.color_ramp.elements[0].position = 0.45; _rr.color_ramp.elements[0].color = lin(0x063006); _rr.color_ramp.elements[1].color = lin(0x3ee830)
 _L.new(_lw2.outputs['Facing'], _rr.inputs['Fac'])
-_em = _n.new('ShaderNodeEmission'); _em.inputs['Strength'].default_value = 1.3; _L.new(_rr.outputs['Color'], _em.inputs['Color'])
-_dk = _n.new('ShaderNodeBsdfDiffuse'); _dk.inputs['Color'].default_value = lin(0x0c3c0c)
+_em = _n.new('ShaderNodeEmission'); _em.inputs['Strength'].default_value = 0.55; _L.new(_rr.outputs['Color'], _em.inputs['Color'])
+_dk = _n.new('ShaderNodeBsdfDiffuse'); _dk.inputs['Color'].default_value = lin(0x041804)
 _ad = _n.new('ShaderNodeAddShader'); _L.new(_em.outputs[0], _ad.inputs[0]); _L.new(_dk.outputs[0], _ad.inputs[1])
 _mf = _n.new('ShaderNodeMixShader'); _L.new(_fm.outputs['Result'], _mf.inputs['Fac']); _L.new(_prev, _mf.inputs[1]); _L.new(_ad.outputs[0], _mf.inputs[2])
 _L.new(_mf.outputs[0], _out.inputs['Surface'])
@@ -332,6 +332,12 @@ for sd, hooks in (('l', HOOKS_R), ('r', HOOKS_L)):          # his left hand is o
         ring(a + (b - a) * 0.45, ax, 0.0105 * FS); tip = b + ax * 0.004
         top = eyehook(hk); rod(f'str_{f}_{sd}', tip, top, 0.0011 * FS, M_STR)
 _SZ = W('upperarm_l').z; _mr.inputs['From Min'].default_value = _SZ - 0.42 * FS; _mr.inputs['From Max'].default_value = _SZ - 0.12 * FS
+# outer arms sink into the dark like the original: full light up to just past the wrists, gone toward the frame edge
+_xa = abs(W('hand_l').x); _ab = _n.new('ShaderNodeMath'); _ab.operation = 'ABSOLUTE'; _L.new(_sx.outputs['X'], _ab.inputs[0])
+_xr = _n.new('ShaderNodeMapRange'); _xr.inputs['From Min'].default_value = _xa + 0.02; _xr.inputs['From Max'].default_value = _xa + 0.5
+_xr.inputs['To Min'].default_value = 1.0; _xr.inputs['To Max'].default_value = 0.0; _L.new(_ab.outputs[0], _xr.inputs['Value'])
+_mu = _n.new('ShaderNodeMath'); _mu.operation = 'MULTIPLY'; _L.new(_mr.outputs['Result'], _mu.inputs[0]); _L.new(_xr.outputs['Result'], _mu.inputs[1])
+_L.new(_mu.outputs[0], _mx.inputs['Fac'])
 log('fingertips', [tuple(round(v, 2) for v in bone_tip(f'index_03_{s}')) for s in 'lr'])
 
 # ---------------- torn red paper behind the bank ----------------
