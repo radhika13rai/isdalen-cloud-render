@@ -197,18 +197,20 @@ def _hooks(sg):            # outer -> inner, matched to pinky, ring, middle, ind
 HOOKS_L, HOOKS_R = _hooks(-1), _hooks(1)
 
 # ---------------- the puppeteer ----------------
-path = os.path.join(CHARS, '..', 'chars_mannequin', 'mannequin.glb')   # bare MakeHuman body (CC0), built by make_chars.py CHARSET=mannequin
+path = os.path.join(CHARS, 'detective.glb')   # v4 (user 2026-12-24): like the original: a man in suit and tie, smooth near-faceless head
 before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
 objs = [o for o in bpy.data.objects if o not in before]; arm = next(o for o in objs if o.type == 'ARMATURE')
 BODY = None
-for o in objs:                                                       # keep only the bare human body: clothes, hair, eyes go
+for o in objs:
     if o.type != 'MESH': continue
-    if (o.name.lower().endswith('.body') or o.name.lower().startswith('base') or o.data.name.lower().startswith('base')) and BODY is None:
-        BODY = o; o.data.materials.clear(); o.data.materials.append(M_FIG)
-        for p in o.data.polygons: p.use_smooth = True
-    else: bpy.data.objects.remove(o)
+    nm = (o.name + ' ' + o.data.name).lower()
+    if any(k in nm for k in ('hat', 'trench', 'coat', 'boot', 'eyebrow', 'eyelash', 'high-poly', 'icosphere')): bpy.data.objects.remove(o); continue
+    o.data.materials.clear(); o.data.materials.append(M_FIG)
+    for p in o.data.polygons: p.use_smooth = True
+    if ('.body' in nm or 'base' in nm) and BODY is None: BODY = o
 log('body mesh', BODY.name if BODY else None)
-arm.rotation_mode = 'XYZ'; FS = 2.4; arm.location = (0, 0.8, -1.85); arm.rotation_euler = (0, 0, 0); arm.scale = (FS, FS, FS)
+# face: keep the human head shape (brow, nose, cheeks, jaw) but melt away the detail, like the original's smooth dark face
+FS = 3.4; arm.rotation_mode = 'XYZ'; arm.location = (0, 0.9, -3.55); arm.rotation_euler = (0, 0, 0); arm.scale = (FS, FS, FS)
 bpy.context.view_layer.update()
 mw = lambda: arm.matrix_world
 def cdir(left, fwd, up): return (arm.matrix_world.to_3x3().normalized() @ Vector((left, -fwd, up))).normalized()
@@ -224,7 +226,7 @@ def aim(b, d, child=None):
     M = pb.matrix.copy(); pb.matrix = Matrix.Translation(M.to_translation()) @ (qa @ M.to_3x3()).to_4x4()
 def bone_tip(b): bpy.context.view_layer.update(); return mw() @ arm.pose.bones[b].tail
 
-POSE = dict(ua=(0.7, 0.35, -0.6), la=(0.15, 0.7, 0.75), hd=(0.0, 1.0, -0.5))   # v3: firm working hands in front, not hanging limp
+POSE = dict(ua=(0.85, 0.3, 0.12), la=(0.0, 0.65, 0.8), hd=(0.0, 0.5, -1.0))   # v4: hands raised high at the top corners like the original, wrists bent, backs to camera
 FING = {'index': -0.16, 'middle': 0.0, 'ring': 0.14, 'pinky': 0.3}        # sideways spread (outward +)
 for sd, sg in (('l', 1), ('r', -1)):
     aim(f'clavicle_{sd}', cdir(sg * 1.0, 0.1, 0.25), f'upperarm_{sd}')
@@ -232,38 +234,32 @@ for sd, sg in (('l', 1), ('r', -1)):
     aim(f'lowerarm_{sd}', cdir(sg * POSE['la'][0], POSE['la'][1], POSE['la'][2]), f'hand_{sd}')
     aim(f'hand_{sd}', cdir(sg * POSE['hd'][0], POSE['hd'][1], POSE['hd'][2]), f'middle_01_{sd}')
     for f, sp in FING.items():                                         # fingers hang down, gently curled, spread
-        aim(f'{f}_01_{sd}', cdir(sg * sp, 0.9, -0.45), f'{f}_02_{sd}')     # fingers reach forward, then hook down onto the strings
-        aim(f'{f}_02_{sd}', cdir(sg * sp * 0.9, 0.35, -1.0), f'{f}_03_{sd}')
-        aim(f'{f}_03_{sd}', cdir(sg * sp * 0.8, 0.0, -1.0))
-    aim(f'thumb_01_{sd}', cdir(-sg * 0.55, 0.8, -0.25), f'thumb_02_{sd}')
-    aim(f'thumb_02_{sd}', cdir(-sg * 0.45, 0.8, -0.45), f'thumb_03_{sd}')
-    aim(f'thumb_03_{sd}', cdir(-sg * 0.3, 0.7, -0.6))
-aim('neck_01', cdir(0, 0.3, 1), 'head'); aim('head', cdir(0, 0.6, 1))
+        aim(f'{f}_01_{sd}', cdir(sg * sp, 0.45, -1.0), f'{f}_02_{sd}')     # fingers drop toward the bank, a firm curl at each joint
+        aim(f'{f}_02_{sd}', cdir(sg * sp * 0.9, 0.1, -1.0), f'{f}_03_{sd}')
+        aim(f'{f}_03_{sd}', cdir(sg * sp * 0.8, -0.15, -1.0))
+    aim(f'thumb_01_{sd}', cdir(-sg * 0.6, 0.5, -0.5), f'thumb_02_{sd}')
+    aim(f'thumb_02_{sd}', cdir(-sg * 0.45, 0.4, -0.8), f'thumb_03_{sd}')
+    aim(f'thumb_03_{sd}', cdir(-sg * 0.3, 0.3, -1.0))
+aim('head', cdir(0, 0.3, 1))
 bpy.context.view_layer.update()
-# ---- mannequin with human structure (user 2026-12-24): the real body shape, finished as a store mannequin ----
 def P(b, end='head'): pb = arm.pose.bones[b]; return mw() @ (pb.head if end == 'head' else pb.tail)
-# 1) the human head goes; an abstract egg head takes its place (no face, no ears, no hair)
-_vg = BODY.vertex_groups.get('head')
-if _vg:
-    import bmesh as _bm
-    _b = _bm.new(); _b.from_mesh(BODY.data); _dl = _b.verts.layers.deform.verify(); _gi = _vg.index
-    _kill = [v for v in _b.verts if v[_dl].get(_gi, 0) > 0.5]
-    _bm.ops.delete(_b, geom=_kill, context='VERTS'); _b.to_mesh(BODY.data); _b.free(); log('head verts removed', len(_kill))
-_sub = BODY.modifiers.new('smooth', 'SUBSURF'); _sub.levels = 1; _sub.render_levels = 1
-_hd = (P('head', 'tail') - P('head')).normalized()
-bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=1, location=P('head') + _hd * 0.035 * FS + cdir(0, 1, 0) * 0.02 * FS)
-_eg = bpy.context.object; _eg.scale = (0.074 * FS, 0.088 * FS, 0.108 * FS); _eg.rotation_mode = 'QUATERNION'; _eg.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(_hd)
-_eg.data.materials.append(M_FIG)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.05 * FS, location=P('head') - _hd * 0.005 * FS); _pl = bpy.context.object; _pl.data.materials.append(M_FIG)   # plugs the cut neck
-for p in _pl.data.polygons: p.use_smooth = True
-for p in _eg.data.polygons: p.use_smooth = True
-# 2) thin joint seams where a mannequin comes apart: neck, shoulders, elbows, wrists
-M_SEAM = mat('seam', 0x062006, 0.5)
-def seam(c, axis, r):
-    bpy.ops.mesh.primitive_torus_add(major_radius=r * FS, minor_radius=0.0028 * FS, major_segments=48, minor_segments=8, location=c)
-    o = bpy.context.object; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(axis.normalized()); o.data.materials.append(M_SEAM)
-    for p in o.data.polygons: p.use_smooth = True
-# (neck seam dropped: read as a dark collar)
+
+# face (user 2026-12-24 "a bit human like"): the face sinks into dark green shadow; brow, nose and cheekbones still catch a faint rim
+_hb = arm.pose.bones['head']; _hc = mw() @ (_hb.head + (_hb.tail - _hb.head) * 0.45)
+_fc = _hc + cdir(0, 1, 0) * (0.07 * FS) + Vector((0, 0, -0.03 * FS))
+_n = M_FIG.node_tree.nodes; _L = M_FIG.node_tree.links; _out = _n['Material Output']; _prev = _out.inputs['Surface'].links[0].from_socket
+_g2 = _n.new('ShaderNodeNewGeometry'); _vd = _n.new('ShaderNodeVectorMath'); _vd.operation = 'DISTANCE'; _vd.inputs[1].default_value = _fc
+_L.new(_g2.outputs['Position'], _vd.inputs[0])
+_fm = _n.new('ShaderNodeMapRange'); _fm.inputs['From Min'].default_value = 0.08 * FS; _fm.inputs['From Max'].default_value = 0.15 * FS
+_fm.inputs['To Min'].default_value = 0.85; _fm.inputs['To Max'].default_value = 0.0; _L.new(_vd.outputs['Value'], _fm.inputs['Value'])
+_lw2 = _n.new('ShaderNodeLayerWeight'); _lw2.inputs['Blend'].default_value = 0.25
+_rr = _n.new('ShaderNodeValToRGB'); _rr.color_ramp.elements[0].position = 0.45; _rr.color_ramp.elements[0].color = lin(0x063006); _rr.color_ramp.elements[1].color = lin(0x3ee830)
+_L.new(_lw2.outputs['Facing'], _rr.inputs['Fac'])
+_em = _n.new('ShaderNodeEmission'); _em.inputs['Strength'].default_value = 1.3; _L.new(_rr.outputs['Color'], _em.inputs['Color'])
+_dk = _n.new('ShaderNodeBsdfDiffuse'); _dk.inputs['Color'].default_value = lin(0x0c3c0c)
+_ad = _n.new('ShaderNodeAddShader'); _L.new(_em.outputs[0], _ad.inputs[0]); _L.new(_dk.outputs[0], _ad.inputs[1])
+_mf = _n.new('ShaderNodeMixShader'); _L.new(_fm.outputs['Result'], _mf.inputs['Fac']); _L.new(_prev, _mf.inputs[1]); _L.new(_ad.outputs[0], _mf.inputs[2])
+_L.new(_mf.outputs[0], _out.inputs['Surface'])
 
 # ---------------- strings: ring at each fingertip, taut line to an eye-hook ----------------
 def ring(c, axis, r=0.0105):
@@ -279,8 +275,8 @@ for sd, hooks in (('l', HOOKS_R), ('r', HOOKS_L)):          # his left hand is o
     # outermost finger -> outermost hook
     for f, hk in zip(('pinky', 'ring', 'middle', 'index'), hooks):
         pb = arm.pose.bones[f'{f}_03_{sd}']; a = mw() @ pb.head; b = mw() @ pb.tail; ax = (b - a).normalized()
-        ring(a + (b - a) * 0.45, ax, 0.025); tip = b + ax * 0.004
-        top = eyehook(hk); rod(f'str_{f}_{sd}', tip, top, 0.0032, M_STR)
+        ring(a + (b - a) * 0.45, ax, 0.034); tip = b + ax * 0.004
+        top = eyehook(hk); rod(f'str_{f}_{sd}', tip, top, 0.0042, M_STR)
 log('fingertips', [tuple(round(v, 2) for v in bone_tip(f'index_03_{s}')) for s in 'lr'])
 
 # ---------------- torn red paper behind the bank ----------------
@@ -303,19 +299,19 @@ def area(name, loc, look, size, E, col):
     l = bpy.data.lights.new(name, 'AREA'); l.size = size; l.energy = E; l.color = lin(col)[:3]
     o = bpy.data.objects.new(name, l); sc.collection.objects.link(o); o.location = loc
     o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, -1)).rotation_difference((Vector(look) - Vector(loc)).normalized()); return o
-area('rimL', (-2.8, 2.2, 3.0), (0, 0.8, 1.4), 2.0, 900, 0x39ff2e)
-area('rimR', (2.8, 2.2, 3.0), (0, 0.8, 1.4), 2.0, 900, 0x39ff2e)
+area('rimL', (-3.8, 2.8, 4.0), (0, 0.9, 2.0), 2.6, 1700, 0x39ff2e)
+area('rimR', (3.8, 2.8, 4.0), (0, 0.9, 2.0), 2.6, 1700, 0x39ff2e)
 FIGC = bpy.data.collections.new('FIG'); sc.collection.children.link(FIGC)
 for o in bpy.data.objects:
     if o.type == 'MESH' and M_FIG.name in [m.name for m in o.data.materials]: FIGC.objects.link(o)
 for nm in ('rimL', 'rimR'): bpy.data.objects[nm].light_linking.receiver_collection = FIGC    # green light only on the figure
-area('figfill', (0, -3.0, 3.6), (0, 0.8, 1.6), 2.0, 70, 0x5cff4a)
+area('figfill', (0, -3.2, 4.6), (0, 0.9, 2.2), 2.4, 160, 0x5cff4a)
 bpy.data.objects['figfill'].light_linking.receiver_collection = FIGC
 area('bankkey', (1.2, -3.6, 0.6), (0, -0.95, 0.95), 2.0, 260, 0xffd8a0)
 area('bankfill', (-1.6, -3.0, 2.0), (0, -0.95, 1.0), 1.6, 90, 0xffe6c8)
 
 # ---------------- camera: straight on, so the bank's perspective is honest ----------------
-cd = bpy.data.cameras.new('cam'); cd.lens = 42; cam = bpy.data.objects.new('cam', cd); sc.collection.objects.link(cam); sc.camera = cam
+cd = bpy.data.cameras.new('cam'); cd.lens = 34; cam = bpy.data.objects.new('cam', cd); sc.collection.objects.link(cam); sc.camera = cam
 cam.location = (0, -5.6, 1.22); look = Vector((0, -0.95, 1.22))
 cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = (look - cam.location).to_track_quat('-Z', 'Y')
 cd.dof.use_dof = True; cd.dof.focus_object = None; cd.dof.focus_distance = (Vector((0, -0.95, 0.95)) - cam.location).length; cd.dof.aperture_fstop = 11
