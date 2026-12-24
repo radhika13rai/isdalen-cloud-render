@@ -23,7 +23,7 @@ wo = -_o; wo.z = 0; wo.normalize()
 cov1 = walker('pa_m1', 0, 0, 1, 1, at=(g1.x, g1.y, _GZ), face=(wo.x, wo.y), only='h41', scl=1.06)
 cov2 = walker('pa_m2', 0, 0, 1, 1, at=(g2.x, g2.y, ground_at(g2.x, g2.y)), face=(wo.x, wo.y), only='h42', scl=1.04)
 A1 = next(o for o in cov1 if o.type == 'ARMATURE'); A2 = next(o for o in cov2 if o.type == 'ARMATURE')
-B1 = A1.location.copy() + wo * 0.10; B2 = A2.location.copy() - wo * 0.12   # v2 check: on the cut frames a sliver showed at the left (41) / right (42)
+B1 = A1.location.copy() + wo * 0.10; B2 = A2.location.copy() - wo * 0.035   # v3: 0.12 overshot (a third of the frame showed)   # v2 check: on the cut frames a sliver showed at the left (41) / right (42)
 # v2 check: the guest blurred to near-black brown, the street man to blue-grey -> a soft light on the guest's back near the cut
 gl_ = bpy.data.lights.new('cover_fill', 'POINT'); gl_.shadow_soft_size = 0.15 * SC; gl_.color = lin(0xd8dce6)[:3]
 GL = bpy.data.objects.new('cover_fill', gl_); sc.collection.objects.link(GL)
@@ -42,7 +42,7 @@ for f in range(fa, fb + 1):
     if i < H + N41: k = 'h41'; t = (i - H) / FPS; c, l = p41(t); foc = FOC41; cd.lens = 24; cd.shift_y = 0.0
     else: k = 'h42'; t = (i - H - N41) / FPS; c, l = p42(t); foc = FOC42; cd.lens = 35; cd.shift_y = 0.07
     cover_at(A1, B1, cov1, t - D41 if k == 'h41' else 9); cover_at(A2, B2, cov2, t if k == 'h42' else 9)
-    GL.location = (c + Vector((0, 0, 0.35)) - d1 * 0.05) * SC; gl_.energy = (14.0 * SC * SC) if (k == 'h41' and t > D41 - 0.9) else 0.0
+    GL.location = (c + Vector((0, 0, 0.05)) - d1 * 0.08) * SC; gl_.energy = (3.5 * SC * SC) if (k == 'h41' and t > D41 - 0.9) else 0.0   # v3: lit from above, his near side went black
     for o in bpy.data.objects:
         if 'only' in o: o.hide_render = o['only'] != k or not o.get('vis', True)
     cam.location = c * SC; cam.rotation_euler = (l - c).to_track_quat('-Z', 'Y').to_euler()
