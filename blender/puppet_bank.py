@@ -3,7 +3,7 @@
 # every string runs taut from a ringed fingertip to an eye-hook on the roof.
 # argv after --: OUT CHARS CACHE SAMPLES ; env PREVIEW=1 -> fast Eevee/low-res check
 import bpy, os, sys, math, random
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Quaternion
 import bmesh
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -93,7 +93,7 @@ M_FIG.node_tree.links.new(lw.outputs['Facing'], cr.inputs['Fac']); M_FIG.node_tr
 _p.inputs['Emission Strength'].default_value = 2.2
 # the figure dissolves into the dark below the bank, like the original's fade (no green legs under the building)
 _g = _n.new('ShaderNodeNewGeometry'); _sx = _n.new('ShaderNodeSeparateXYZ'); _mr = _n.new('ShaderNodeMapRange')
-_mr.inputs['From Min'].default_value = 0.95; _mr.inputs['From Max'].default_value = 1.6
+_mr.inputs['From Min'].default_value = 0.6; _mr.inputs['From Max'].default_value = 1.25
 _bk = _n.new('ShaderNodeEmission'); _bk.inputs['Strength'].default_value = 0.0; _mx = _n.new('ShaderNodeMixShader'); _out = _n['Material Output']
 M_FIG.node_tree.links.new(_g.outputs['Position'], _sx.inputs[0]); M_FIG.node_tree.links.new(_sx.outputs['Z'], _mr.inputs['Value'])
 M_FIG.node_tree.links.new(_mr.outputs['Result'], _mx.inputs['Fac']); M_FIG.node_tree.links.new(_bk.outputs[0], _mx.inputs[1])
@@ -184,7 +184,7 @@ for x in (-0.26, 0, 0.26, -0.73, -0.63, 0.63, 0.73):
     o = bpy.data.objects.new('in', l); sc.collection.objects.link(o); o.parent = BANK; o.location = (x, YF + 0.04, 0.3)
 
 # hang the bank: in front of and below the hands, a hair of tilt so it reads as suspended
-BANK.location = (0, -0.95, 0.42); BANK.rotation_euler = (0, math.radians(-1.2), 0)
+BANK.location = (0, -0.95, 0.08); BANK.rotation_euler = (0, math.radians(-1.2), 0)
 bpy.context.view_layer.update()
 
 # eye-hooks on the roofline (world positions)
@@ -210,11 +210,37 @@ for o in objs:
     if ('.body' in nm or 'base' in nm) and BODY is None: BODY = o
 log('body mesh', BODY.name if BODY else None)
 # face: keep the human head shape (brow, nose, cheeks, jaw) but melt away the detail, like the original's smooth dark face
-FS = 3.4; arm.rotation_mode = 'XYZ'; arm.location = (0, 0.9, -3.55); arm.rotation_euler = (0, 0, 0); arm.scale = (FS, FS, FS)
+# ===== v6 (user 2026-12-24 "use the pose from my original image"): measured, not guessed =====
+# Reference (1671x941) read on a grid, in frame fractions (u right, v down):
+REF = dict(head=(0.505, 0.10), head_w=0.17,                 # head centre, head width
+           wrist_r=(0.14, 0.27), knuck_r=(0.29, 0.15),        # his right hand = screen left
+           wrist_l=(0.86, 0.27), knuck_l=(0.735, 0.16),       # his left hand = screen right
+           bank_base=0.99, bank_depth=3.1, head_depth_k=1.65)
+CAM_F, SW = 35.0, 36.0; SH = SW * 9 / 16
+_bank_front = BANK.matrix_world @ Vector((0, YF, 0))
+CAM_LOC = Vector((0, _bank_front.y - REF['bank_depth'], BANK.location.z + (REF['bank_base'] - 0.5) * SH / CAM_F * REF['bank_depth']))
+def ray(u, v, depth):          # camera looks straight down +Y, so depth = distance along Y
+    return CAM_LOC + Vector(((u - 0.5) * SW / CAM_F * depth, depth, (0.5 - v) * SH / CAM_F * depth))
+def ray_at_dist(u, v, centre, r):   # nearest point on the pixel's ray at distance r from centre
+    d = Vector(((u - 0.5) * SW / CAM_F, 1.0, (0.5 - v) * SH / CAM_F)); o = CAM_LOC - centre
+    a = d.dot(d); b = 2 * o.dot(d); c = o.dot(o) - r * r; disc = b * b - 4 * a * c
+    t = (-b - math.sqrt(disc)) / (2 * a) if disc >= 0 else -b / (2 * a)
+    return CAM_LOC + d * t, disc >= 0
+# 1) real proportions, size from distance: measure the head at scale 1, then scale the whole figure uniformly
+arm.rotation_mode = 'XYZ'; arm.rotation_euler = (0, 0, 0); arm.scale = (1, 1, 1); arm.location = (0, 0, 0)
 bpy.context.view_layer.update()
+_hg = BODY.vertex_groups['head'].index
+_hx = [(BODY.matrix_world @ v.co).x for v in BODY.data.vertices if any(g.group == _hg and g.weight > 0.5 for g in v.groups)]
+HEAD_W1 = max(_hx) - min(_hx)
+D_HEAD = REF['bank_depth'] * REF['head_depth_k']
+FS = REF['head_w'] * SW / CAM_F * D_HEAD / HEAD_W1
+arm.scale = (FS, FS, FS); bpy.context.view_layer.update()
 mw = lambda: arm.matrix_world
+_hb = arm.pose.bones['head']; _hcen = mw() @ ((_hb.head + _hb.tail) / 2)
+arm.location = ray(REF['head'][0], REF['head'][1], D_HEAD) - _hcen
+bpy.context.view_layer.update()
+log('figure scale', round(FS, 3), 'head width @1', round(HEAD_W1, 3), 'cam', tuple(round(c, 2) for c in CAM_LOC))
 def cdir(left, fwd, up): return (arm.matrix_world.to_3x3().normalized() @ Vector((left, -fwd, up))).normalized()
-CHILD = {'upperarm': 'lowerarm', 'lowerarm': 'hand', 'hand': 'middle_01'}
 def aim(b, d, child=None):
     bpy.context.view_layer.update()
     pb = arm.pose.bones.get(b)
@@ -224,23 +250,51 @@ def aim(b, d, child=None):
     cur = (tip - mw() @ pb.head).normalized(); R = mw().to_3x3().normalized()
     qa = R.inverted() @ cur.rotation_difference(d).to_matrix() @ R
     M = pb.matrix.copy(); pb.matrix = Matrix.Translation(M.to_translation()) @ (qa @ M.to_3x3()).to_4x4()
+def spin(b, axis, ang):        # rotate a bone about a world axis through its head
+    bpy.context.view_layer.update(); pb = arm.pose.bones[b]; R = mw().to_3x3().normalized()
+    qa = R.inverted() @ Quaternion(axis, ang).to_matrix() @ R
+    M = pb.matrix.copy(); pb.matrix = Matrix.Translation(M.to_translation()) @ (qa @ M.to_3x3()).to_4x4()
 def bone_tip(b): bpy.context.view_layer.update(); return mw() @ arm.pose.bones[b].tail
-
-POSE = dict(ua=(0.85, 0.3, 0.12), la=(0.0, 0.65, 0.8), hd=(0.0, 0.5, -1.0))   # v4: hands raised high at the top corners like the original, wrists bent, backs to camera
-FING = {'index': -0.16, 'middle': 0.0, 'ring': 0.14, 'pinky': 0.3}        # sideways spread (outward +)
-for sd, sg in (('l', 1), ('r', -1)):
-    aim(f'clavicle_{sd}', cdir(sg * 1.0, 0.1, 0.25), f'upperarm_{sd}')
-    aim(f'upperarm_{sd}', cdir(sg * POSE['ua'][0], POSE['ua'][1], POSE['ua'][2]), f'lowerarm_{sd}')
-    aim(f'lowerarm_{sd}', cdir(sg * POSE['la'][0], POSE['la'][1], POSE['la'][2]), f'hand_{sd}')
-    aim(f'hand_{sd}', cdir(sg * POSE['hd'][0], POSE['hd'][1], POSE['hd'][2]), f'middle_01_{sd}')
-    for f, sp in FING.items():                                         # fingers hang down, gently curled, spread
-        aim(f'{f}_01_{sd}', cdir(sg * sp, 0.45, -1.0), f'{f}_02_{sd}')     # fingers drop toward the bank, a firm curl at each joint
-        aim(f'{f}_02_{sd}', cdir(sg * sp * 0.9, 0.1, -1.0), f'{f}_03_{sd}')
-        aim(f'{f}_03_{sd}', cdir(sg * sp * 0.8, -0.15, -1.0))
-    aim(f'thumb_01_{sd}', cdir(-sg * 0.6, 0.5, -0.5), f'thumb_02_{sd}')
-    aim(f'thumb_02_{sd}', cdir(-sg * 0.45, 0.4, -0.8), f'thumb_03_{sd}')
-    aim(f'thumb_03_{sd}', cdir(-sg * 0.3, 0.3, -1.0))
-aim('head', cdir(0, 0.3, 1))
+def W(b, end='head'): bpy.context.view_layer.update(); pb = arm.pose.bones[b]; return mw() @ (pb.head if end == 'head' else pb.tail)
+# 2) arms by IK: wrist on the reference pixel's ray at a natural reach; elbows out, down and back
+for sd, sg, key in (('l', 1, 'l'), ('r', -1, 'r')):
+    S = W(f'upperarm_{sd}'); L = (W(f'lowerarm_{sd}') - S).length + (W(f'hand_{sd}') - W(f'lowerarm_{sd}')).length
+    wt, ok = ray_at_dist(*REF[f'wrist_{key}'], S, 0.62 * L)
+    tgt = bpy.data.objects.new(f'ik_{sd}', None); sc.collection.objects.link(tgt); tgt.location = wt
+    pole = bpy.data.objects.new(f'pole_{sd}', None); sc.collection.objects.link(pole)
+    pole.location = S + Vector((sg * 0.9 * L, 0.15 * L, -0.35 * L))
+    con = arm.pose.bones[f'lowerarm_{sd}'].constraints.new('IK'); con.target = tgt; con.pole_target = pole; con.chain_count = 2
+    best = None
+    for a in range(-180, 180, 10):
+        con.pole_angle = math.radians(a); bpy.context.view_layer.update()
+        e = (W(f'lowerarm_{sd}') - pole.location).length
+        if best is None or e < best[0]: best = (e, a)
+    con.pole_angle = math.radians(best[1]); bpy.context.view_layer.update()
+    mats = {b: arm.pose.bones[b].matrix.copy() for b in (f'upperarm_{sd}', f'lowerarm_{sd}')}
+    arm.pose.bones[f'lowerarm_{sd}'].constraints.remove(con)
+    for b in (f'upperarm_{sd}', f'lowerarm_{sd}'): arm.pose.bones[b].matrix = mats[b]; bpy.context.view_layer.update()
+    log('arm', sd, 'reach ok', ok, 'pole', best[1], 'wrist err', round((W(f'hand_{sd}') - wt).length / FS, 3))
+    # 3) hand: knuckles on the reference pixel's ray, palm turned down, thumb side inward
+    H0 = W(f'hand_{sd}'); hl = (W(f'middle_01_{sd}') - H0).length
+    kt, _ = ray_at_dist(*REF[f'knuck_{key}'], H0, hl)
+    aim(f'hand_{sd}', (kt - H0).normalized(), f'middle_01_{sd}')
+    d = (W(f'middle_01_{sd}') - W(f'hand_{sd}')).normalized()
+    def palm():                # palm normal from the bones: index->pinky across the knuckles, crossed with the hand axis
+        dd = (W(f'middle_01_{sd}') - W(f'hand_{sd}')).normalized(); ss = W(f'index_01_{sd}') - W(f'pinky_01_{sd}')
+        return dd, (sg * dd.cross(ss)).normalized()
+    d, pn = palm()
+    tgt = Vector((0, 0.35, -1)); tgt = (tgt - d * tgt.dot(d)).normalized()       # palm down and a little back: we see the back of the hand, like the original
+    pp = (pn - d * pn.dot(d)).normalized(); ang = pp.angle(tgt)
+    if d.dot(pp.cross(tgt)) < 0: ang = -ang
+    spin(f'hand_{sd}', d, ang); d, n = palm(); log('hand', sd, 'roll fix deg', round(math.degrees(ang)), 'palm', tuple(round(c, 2) for c in n))
+    sx = W(f'index_01_{sd}') - W(f'pinky_01_{sd}'); sx = (sx - d * sx.dot(d)).normalized()   # toward the thumb
+    def fd(a, spread): v = d * math.cos(math.radians(a)) + n * math.sin(math.radians(a)) - sx * spread; return v.normalized()
+    for f, sp in {'index': -0.06, 'middle': 0.0, 'ring': 0.06, 'pinky': 0.13}.items():
+        aim(f'{f}_01_{sd}', fd(40, sp), f'{f}_02_{sd}'); aim(f'{f}_02_{sd}', fd(80, sp * 0.6), f'{f}_03_{sd}'); aim(f'{f}_03_{sd}', fd(100, sp * 0.4))
+    aim(f'thumb_01_{sd}', (d * 0.5 + sx * 0.8 + n * 0.25).normalized(), f'thumb_02_{sd}')     # thumb tucked in under the palm, out of sight like the original
+    aim(f'thumb_02_{sd}', (d * 0.35 + sx * 0.85 + n * 0.4).normalized(), f'thumb_03_{sd}')
+    aim(f'thumb_03_{sd}', (d * 0.15 + sx * 0.8 + n * 0.55).normalized())
+aim('head', cdir(0, 0.15, 1))
 bpy.context.view_layer.update()
 def P(b, end='head'): pb = arm.pose.bones[b]; return mw() @ (pb.head if end == 'head' else pb.tail)
 
@@ -263,7 +317,7 @@ _L.new(_mf.outputs[0], _out.inputs['Surface'])
 
 # ---------------- strings: ring at each fingertip, taut line to an eye-hook ----------------
 def ring(c, axis, r=0.0105):
-    bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=0.005, major_segments=24, minor_segments=8, location=c)
+    bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=0.0019 * FS, major_segments=24, minor_segments=8, location=c)
     o = bpy.context.object; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(axis); o.data.materials.append(M_STR)
     for p in o.data.polygons: p.use_smooth = True
 def eyehook(p):
@@ -275,8 +329,9 @@ for sd, hooks in (('l', HOOKS_R), ('r', HOOKS_L)):          # his left hand is o
     # outermost finger -> outermost hook
     for f, hk in zip(('pinky', 'ring', 'middle', 'index'), hooks):
         pb = arm.pose.bones[f'{f}_03_{sd}']; a = mw() @ pb.head; b = mw() @ pb.tail; ax = (b - a).normalized()
-        ring(a + (b - a) * 0.45, ax, 0.034); tip = b + ax * 0.004
-        top = eyehook(hk); rod(f'str_{f}_{sd}', tip, top, 0.0042, M_STR)
+        ring(a + (b - a) * 0.45, ax, 0.0105 * FS); tip = b + ax * 0.004
+        top = eyehook(hk); rod(f'str_{f}_{sd}', tip, top, 0.0011 * FS, M_STR)
+_SZ = W('upperarm_l').z; _mr.inputs['From Min'].default_value = _SZ - 0.42 * FS; _mr.inputs['From Max'].default_value = _SZ - 0.12 * FS
 log('fingertips', [tuple(round(v, 2) for v in bone_tip(f'index_03_{s}')) for s in 'lr'])
 
 # ---------------- torn red paper behind the bank ----------------
@@ -289,7 +344,7 @@ for i in range(N_):
     t = i / N_ * 2 * math.pi
     rx, rz = 1.25, 0.42 + 0.08 * math.sin(3 * t + 0.6)
     j = 1 + 0.035 * (random.random() - 0.5) + 0.03 * math.sin(17 * t)
-    outline.append((math.cos(t) * rx * j, 0.85 + math.sin(t) * rz * j))
+    outline.append((math.cos(t) * rx * j, 0.51 + math.sin(t) * rz * j))
 torn('paper_red', [(x * 0.985, z) for x, z in outline], -0.42, M_RED)
 torn('paper_edge', [(x * 1.0 + (random.random() - 0.5) * 0.004, z + (random.random() - 0.5) * 0.006) for x, z in outline], -0.415, M_PAPER)
 
@@ -299,22 +354,22 @@ def area(name, loc, look, size, E, col):
     l = bpy.data.lights.new(name, 'AREA'); l.size = size; l.energy = E; l.color = lin(col)[:3]
     o = bpy.data.objects.new(name, l); sc.collection.objects.link(o); o.location = loc
     o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, -1)).rotation_difference((Vector(look) - Vector(loc)).normalized()); return o
-area('rimL', (-3.8, 2.8, 4.0), (0, 0.9, 2.0), 2.6, 1700, 0x39ff2e)
-area('rimR', (3.8, 2.8, 4.0), (0, 0.9, 2.0), 2.6, 1700, 0x39ff2e)
+_HC = W('head'); area('rimL', tuple(_HC + Vector((-3.8, 1.9, 1.5))), tuple(_HC - Vector((0, 0, 0.6))), 2.6, 1700, 0x39ff2e)
+area('rimR', tuple(_HC + Vector((3.8, 1.9, 1.5))), tuple(_HC - Vector((0, 0, 0.6))), 2.6, 1700, 0x39ff2e)
 FIGC = bpy.data.collections.new('FIG'); sc.collection.children.link(FIGC)
 for o in bpy.data.objects:
     if o.type == 'MESH' and M_FIG.name in [m.name for m in o.data.materials]: FIGC.objects.link(o)
 for nm in ('rimL', 'rimR'): bpy.data.objects[nm].light_linking.receiver_collection = FIGC    # green light only on the figure
-area('figfill', (0, -3.2, 4.6), (0, 0.9, 2.2), 2.4, 160, 0x5cff4a)
+area('figfill', tuple(_HC + Vector((0, -4.0, 2.4))), tuple(_HC - Vector((0, 0, 0.4))), 2.4, 160, 0x5cff4a)
 bpy.data.objects['figfill'].light_linking.receiver_collection = FIGC
-area('bankkey', (1.2, -3.6, 0.6), (0, -0.95, 0.95), 2.0, 260, 0xffd8a0)
-area('bankfill', (-1.6, -3.0, 2.0), (0, -0.95, 1.0), 1.6, 90, 0xffe6c8)
+area('bankkey', (1.2, -3.6, 0.6), (0, -0.95, 0.6), 2.0, 260, 0xffd8a0)
+area('bankfill', (-1.6, -3.0, 2.0), (0, -0.95, 0.65), 1.6, 90, 0xffe6c8)
 
 # ---------------- camera: straight on, so the bank's perspective is honest ----------------
-cd = bpy.data.cameras.new('cam'); cd.lens = 34; cam = bpy.data.objects.new('cam', cd); sc.collection.objects.link(cam); sc.camera = cam
-cam.location = (0, -5.6, 1.22); look = Vector((0, -0.95, 1.22))
+cd = bpy.data.cameras.new('cam'); cd.lens = CAM_F; cam = bpy.data.objects.new('cam', cd); sc.collection.objects.link(cam); sc.camera = cam
+cam.location = CAM_LOC; look = CAM_LOC + Vector((0, 1, 0))
 cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = (look - cam.location).to_track_quat('-Z', 'Y')
-cd.dof.use_dof = True; cd.dof.focus_object = None; cd.dof.focus_distance = (Vector((0, -0.95, 0.95)) - cam.location).length; cd.dof.aperture_fstop = 11
+cd.dof.use_dof = True; cd.dof.focus_object = None; cd.dof.focus_distance = (Vector((0, -0.95, 0.6)) - cam.location).length; cd.dof.aperture_fstop = 11
 
 r = sc.render; r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_percentage = 100
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Punchy'
@@ -325,3 +380,7 @@ else:
     r.engine = 'CYCLES'; sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = True; sc.cycles.device = 'CPU'
 r.image_settings.file_format = 'PNG'; r.filepath = os.path.join(OUT, 'puppet_bank.png')
 bpy.ops.render.render(write_still=True); log('wrote', r.filepath)
+if os.environ.get('SIDE'):     # pose check from the side (memory: front AND side)
+    _mid = (CAM_LOC + W('head')) / 2; cam.location = _mid + Vector((9.0, 0, 0)); cd.lens = 35; cd.dof.use_dof = False
+    cam.rotation_quaternion = (_mid - cam.location).to_track_quat('-Z', 'Y'); r.filepath = os.path.join(OUT, 'puppet_side.png')
+    bpy.ops.render.render(write_still=True); log('wrote', r.filepath)
