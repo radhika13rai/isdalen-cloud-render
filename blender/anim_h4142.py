@@ -17,8 +17,8 @@ FOC41 = _LV(-2.0, 3.9, 1.2); FOC42 = _W + Vector((0, 0, 1.2))
 # second; static covers blocked for a whole second). They cross the lens axis exactly on the cut frame, moving towards the
 # building (-out), the same screen direction as the camera's truck, so each wipe takes about half a second.
 WV = 1.3                                                  # walking speed (m/s)
-c1, l1 = p41(D41); d1 = (l1 - c1); d1.z = 0; d1.normalize(); g1 = c1 + d1 * 0.32
-c2, l2 = p42(0.0); d2 = (l2 - c2); d2.z = 0; d2.normalize(); g2 = c2 + d2 * 0.41     # 35 mm vs 24 mm: further away for the same screen size
+c1, l1 = p41(D41); d1 = (l1 - c1); d1.z = 0; d1.normalize(); g1 = c1 + d1 * 0.40   # v4: at 0.32 the lens clipped into his sleeve (black frames)
+c2, l2 = p42(0.0); d2 = (l2 - c2); d2.z = 0; d2.normalize(); g2 = c2 + d2 * 0.36   # v4: at 0.41 his side-on profile left a fifth of the frame open     # 35 mm vs 24 mm: further away for the same screen size
 wo = -_o; wo.z = 0; wo.normalize()
 cov1 = walker('pa_m1', 0, 0, 1, 1, at=(g1.x, g1.y, _GZ), face=(wo.x, wo.y), only='h41', scl=1.06)
 cov2 = walker('pa_m2', 0, 0, 1, 1, at=(g2.x, g2.y, ground_at(g2.x, g2.y)), face=(wo.x, wo.y), only='h42', scl=1.04)
