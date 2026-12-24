@@ -498,6 +498,55 @@ if DUSK:
     _so.rotation_euler = (_W + Vector((0, 0, 1)) - _sp).to_track_quat('-Z', 'Y').to_euler()
 camera('h42', _mm(_W + _t * 6.0 + _o * 2.6 + Vector((0, 0, 1.5))), _mm(_W - _t * 0.6 - _o * 0.2 + Vector((0, 0, 1.3))), 35, 260.0, _mm(_W + Vector((0, 0, 1.2))))   # street: she steps out of the main door
 cams['h42'].data.clip_start = 0.0004; cams['h42'].data.shift_y = 0.07; cams['h41'].data.clip_start = 0.0004                       # ground right in front of the lens was clipped (black strip)
+# ---- shots 43 / 44 (user approved the plan 2026-12-24) ----
+# d43: top-down over the white city at dusk, a crimson line along the real taxi route hotel -> Bergen stasjon
+#      (NVDB road network, data/route_station.json). d44: high view onto a rainy crowd near the station; she walks into it,
+#      her crimson already fading towards white (the motion will finish the fade).
+if any(k in ONLY for k in ('d43', 'd44')):
+    _dg = bpy.context.evaluated_depsgraph_get()
+    def zat(x, y):                                            # real ground height under (x, y) from the city mesh
+        ok, hp, *_ = sc.ray_cast(_dg, Vector((x * SC, y * SC, 5.0)), Vector((0, 0, -1)))
+        return hp.z / SC if ok else _HJ0['ground']
+    _RT = json.load(open(os.path.join(HERE, 'data', 'route_station.json')))['route']
+    _RP = [Vector((x, y, 0)) for x, y in _RT[::3]] + [Vector((*_RT[-1], 0))]
+    for p in _RP: p.z = zat(p.x, p.y) + 1.5
+    M_ROUTE = bpy.data.materials.new('route'); M_ROUTE.use_nodes = True; _pb = M_ROUTE.node_tree.nodes['Principled BSDF']
+    _pb.inputs['Base Color'].default_value = lin(0xb3262e); _pb.inputs['Roughness'].default_value = 0.6
+    _pb.inputs['Emission Color'].default_value = lin(0xd23a44); _pb.inputs['Emission Strength'].default_value = 1.2
+    _cu = bpy.data.curves.new('route', 'CURVE'); _cu.dimensions = '3D'; _cu.bevel_depth = 3.2 * SC; _cu.bevel_resolution = 3
+    _spl = _cu.splines.new('POLY'); _spl.points.add(len(_RP) - 1)
+    for i, p in enumerate(_RP): _spl.points[i].co = (p.x * SC, p.y * SC, p.z * SC, 1)
+    _ro = bpy.data.objects.new('route', _cu); sc.collection.objects.link(_ro); _ro.data.materials.append(M_ROUTE); _ro['only'] = 'd43'
+    for nm_, p in (('pin_hotel', _RP[0]), ('pin_station', Vector((772, -641, 0)))):      # flat crimson discs at both ends
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=11 * SC, depth=1.0 * SC, location=(p.x * SC, p.y * SC, (zat(p.x, p.y) + 1.0) * SC))
+        o = bpy.context.object; o.name = nm_; o.data.materials.append(M_ROUTE); o['only'] = 'd43'
+    _c43 = camera('d43', (381 * SC, -296 * SC, 1210 * SC), (381 * SC, -296 * SC, 0), 35, 11.0, (381 * SC, -296 * SC, 0))
+    _c43.rotation_euler = (0, 0, 0); _c43.data.clip_end = 100
+    # d44: ~150 m before the station along the route, on the pavement side
+    _cum = [0.0]
+    for a_, b_ in zip(_RT, _RT[1:]): _cum.append(_cum[-1] + math.dist(a_, b_))
+    _iq = min(range(len(_RT)), key=lambda i: abs(_cum[-1] - _cum[i] - 150))
+    _Q = Vector((*_RT[_iq], 0)); _dR = (Vector((*_RT[min(_iq + 8, len(_RT) - 1)], 0)) - Vector((*_RT[max(_iq - 8, 0)], 0))).normalized()
+    _nR = Vector((-_dR.y, _dR.x, 0)); _Q = _Q + _nR * 6.0; _Q.z = zat(_Q.x, _Q.y)
+    M_FADE = M_RED.copy(); M_FADE.name = 'crimson_fading'
+    _fr = M_FADE.node_tree.nodes['crayon_color'].color_ramp; _wr = M_CRAY.node_tree.nodes['crayon_color'].color_ramp
+    for e_, w_ in zip(_fr.elements, _wr.elements): e_.color = [a * 0.55 + b * 0.45 for a, b in zip(e_.color, w_.color)]
+    def _at(u, v): p = _Q + _dR * u + _nR * v; return (p.x, p.y, zat(p.x, p.y))
+    _hd = lambda s: (_dR.x * s, _dR.y * s)
+    walker('woman', 0, 0, 1, 1, mat_=M_FADE, path=os.path.join(CHARS, 'woman.glb'), at=_at(3.0, 0.2), face=_hd(1), only='d44', sz=0.9)
+    for nm_, u, v, s, k, ps, sc_ in (('pa_m1', 1.2, -1.1, 1, -1, 'umbrella', 1.0), ('pa_f3', 4.6, 1.2, 1, 1, 'walk', 0.97), ('pa_m2', 5.4, -0.9, -1, 1, 'pockets', 1.04),
+                                     ('pa_f1', 7.5, 0.6, 1, -1, 'umbrella', 0.98), ('pa_m3', 2.2, 1.9, -1, -1, 'briefcase', 0.96), ('pa_f2', 9.0, -1.4, -1, 1, 'bag', 0.95),
+                                     ('pa_m1', 10.5, 1.0, 1, 1, 'pockets', 1.02), ('pa_f3', -1.5, 1.5, 1, -1, 'umbrella', 1.0), ('pa_m2', 12.0, -0.2, -1, -1, 'umbrella', 0.99),
+                                     ('pa_f1', 6.4, 2.4, -1, 1, 'walk', 0.96)):
+        walker(nm_, 0, 0, 1, k, at=_at(u, v), face=_hd(s), only='d44', pose=ps, scl=sc_, sz=0.85)
+    _cp = _Q - _dR * 15.0 - _nR * 3.0 + Vector((0, 0, 13.0)); _lk = _Q + _dR * 3.5 + Vector((0, 0, 0.8))
+    camera('d44', _mm(_cp), _mm(_lk), 35, 320.0, _mm(_Q + _dR * 3.0 + Vector((0, 0, 1.0))))
+    _kl4 = bpy.data.lights.new('d44_sky', 'AREA'); _kl4.size = 24 * SC; _kl4.energy = 2600 * SC * SC; _kl4.color = lin(0x8ea6dc)[:3]
+    _ko4 = bpy.data.objects.new('d44_sky', _kl4); sc.collection.objects.link(_ko4); _ko4.location = _mm(_Q + Vector((0, 0, 14)))
+    for j_, (u, v) in enumerate(((-2, -4.5), (9, 4.5))):                     # warm streetlight pools along the pavement
+        _wl = bpy.data.lights.new(f'd44_lamp{j_}', 'POINT'); _wl.energy = 900 * SC * SC; _wl.color = lin(0xffb46b)[:3]; _wl.shadow_soft_size = 0.2 * SC
+        _wo = bpy.data.objects.new(f'd44_lamp{j_}', _wl); sc.collection.objects.link(_wo); p = _at(u, v); _wo.location = _mm(Vector((p[0], p[1], p[2] + 5.5)))
+    log('d44 crowd at', [round(x, 1) for x in _Q], 'dir', [round(x, 2) for x in _dR])
 if DUSK:
     _kl = bpy.data.lights.new('her_key', 'AREA'); _kl.size = 0.9 * SC; _kl.energy = 22 * SC * SC; _kl.color = lin(0xffb46b)[:3]
     _ko = bpy.data.objects.new('her_key', _kl); sc.collection.objects.link(_ko); _kp = _W + _t * 1.4 + _o * 0.9 + Vector((0, 0, 2.4)); _ko.location = _mm(_kp)
