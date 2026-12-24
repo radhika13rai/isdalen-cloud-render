@@ -31,7 +31,7 @@ for s in segs:
     if s['medium'] in ('U', 'B'): continue                 # tunnels / underground
     e, n = np.array(s['pts']).T; x, y = tr.transform(e, n)
     c = x - E0 - C0; r = N0 - y - R0
-    if c.max() < -50 or c.min() > 2100 or r.max() < -50 or r.min() > 1600: continue
+    if c.max() < -50 or c.min() > 2100 or r.max() < -50 or r.min() > 1950: continue
     tv = s['typeveg'].lower(); nl = max(1, len(re.findall(r'\d+', s['felt'])))
     if tv in ('kanalveg', ''): continue                     # virtual connector lines
     foot = tv in ('gangveg', 'fortau', 'gsv', 'gangfelt', 'trapp', 'sv', 'gagate')

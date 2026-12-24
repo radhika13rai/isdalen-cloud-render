@@ -3,7 +3,7 @@ import json, sys, numpy as np
 from scipy import ndimage as nd
 S = sys.argv[1]; OUT = sys.argv[2]; TREE_T = float(sys.argv[3]) if len(sys.argv) > 3 else 2.8
 d = np.load(f'{S}/dom.npy'); g = np.load(f'{S}/dtm.npy')
-R0, R1, C0, C1 = 250, 1800, 300, 2350           # crop (rows = north->south, cols = west->east), 1 m cells
+R0, R1, C0, C1 = 250, 2150, 300, 2350           # crop (rows = north->south, cols = west->east), 1 m cells
 d = d[R0:R1, C0:C1]; g = g[R0:R1, C0:C1]
 g = nd.gaussian_filter(g, 1.5)                   # terrain: soft, like carved foam
 h = d - g
