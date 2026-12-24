@@ -197,11 +197,17 @@ def _hooks(sg):            # outer -> inner, matched to pinky, ring, middle, ind
 HOOKS_L, HOOKS_R = _hooks(-1), _hooks(1)
 
 # ---------------- the puppeteer ----------------
-path = os.path.join(CHARS, 'detective.glb')
+path = os.path.join(CHARS, '..', 'chars_mannequin', 'mannequin.glb')   # bare MakeHuman body (CC0), built by make_chars.py CHARSET=mannequin
 before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
 objs = [o for o in bpy.data.objects if o not in before]; arm = next(o for o in objs if o.type == 'ARMATURE')
-for o in objs:                                                       # body meshes go: the figure is rebuilt as a jointed mannequin
-    if o.type == 'MESH': bpy.data.objects.remove(o)
+BODY = None
+for o in objs:                                                       # keep only the bare human body: clothes, hair, eyes go
+    if o.type != 'MESH': continue
+    if (o.name.lower().endswith('.body') or o.name.lower().startswith('base') or o.data.name.lower().startswith('base')) and BODY is None:
+        BODY = o; o.data.materials.clear(); o.data.materials.append(M_FIG)
+        for p in o.data.polygons: p.use_smooth = True
+    else: bpy.data.objects.remove(o)
+log('body mesh', BODY.name if BODY else None)
 arm.rotation_mode = 'XYZ'; FS = 2.4; arm.location = (0, 0.8, -1.85); arm.rotation_euler = (0, 0, 0); arm.scale = (FS, FS, FS)
 bpy.context.view_layer.update()
 mw = lambda: arm.matrix_world
@@ -234,55 +240,30 @@ for sd, sg in (('l', 1), ('r', -1)):
     aim(f'thumb_03_{sd}', cdir(-sg * 0.3, 0.7, -0.6))
 aim('neck_01', cdir(0, 0.3, 1), 'head'); aim('head', cdir(0, 0.6, 1))
 bpy.context.view_layer.update()
-# ---- mannequin (user 2026-12-24): an artist's jointed figure built on the posed skeleton: firm segments, ball joints, egg head ----
+# ---- mannequin with human structure (user 2026-12-24): the real body shape, finished as a store mannequin ----
 def P(b, end='head'): pb = arm.pose.bones[b]; return mw() @ (pb.head if end == 'head' else pb.tail)
-def _fin(o):
-    o.data.materials.append(M_FIG)
+# 1) the human head goes; an abstract egg head takes its place (no face, no ears, no hair)
+_vg = BODY.vertex_groups.get('head')
+if _vg:
+    import bmesh as _bm
+    _b = _bm.new(); _b.from_mesh(BODY.data); _dl = _b.verts.layers.deform.verify(); _gi = _vg.index
+    _kill = [v for v in _b.verts if v[_dl].get(_gi, 0) > 0.5]
+    _bm.ops.delete(_b, geom=_kill, context='VERTS'); _b.to_mesh(BODY.data); _b.free(); log('head verts removed', len(_kill))
+_sub = BODY.modifiers.new('smooth', 'SUBSURF'); _sub.levels = 1; _sub.render_levels = 1
+_hd = (P('head', 'tail') - P('head')).normalized()
+bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=1, location=P('head') + _hd * 0.035 * FS + cdir(0, 1, 0) * 0.02 * FS)
+_eg = bpy.context.object; _eg.scale = (0.074 * FS, 0.088 * FS, 0.108 * FS); _eg.rotation_mode = 'QUATERNION'; _eg.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(_hd)
+_eg.data.materials.append(M_FIG)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.05 * FS, location=P('head') - _hd * 0.005 * FS); _pl = bpy.context.object; _pl.data.materials.append(M_FIG)   # plugs the cut neck
+for p in _pl.data.polygons: p.use_smooth = True
+for p in _eg.data.polygons: p.use_smooth = True
+# 2) thin joint seams where a mannequin comes apart: neck, shoulders, elbows, wrists
+M_SEAM = mat('seam', 0x062006, 0.5)
+def seam(c, axis, r):
+    bpy.ops.mesh.primitive_torus_add(major_radius=r * FS, minor_radius=0.0028 * FS, major_segments=48, minor_segments=8, location=c)
+    o = bpy.context.object; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(axis.normalized()); o.data.materials.append(M_SEAM)
     for p in o.data.polygons: p.use_smooth = True
-    return o
-def ball(c, r): bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=r * FS, location=c); return _fin(bpy.context.object)
-def seg(a, b, r0, r1):                                  # tapered limb piece between two joints
-    d = b - a; bpy.ops.mesh.primitive_cone_add(vertices=32, radius1=r0 * FS, radius2=r1 * FS, depth=d.length, location=(a + b) / 2)
-    o = bpy.context.object; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized())
-    bv = o.modifiers.new('bev', 'BEVEL'); bv.width = min(r0, r1) * FS * 0.25; bv.segments = 3; return _fin(o)
-def ell(c, rx, ry, rz, up=None):                       # ellipsoid, z axis along `up`
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=1, location=c); o = bpy.context.object; o.scale = (rx * FS, ry * FS, rz * FS)
-    if up is not None: o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(up.normalized())
-    return _fin(o)
-def slab(c, X, Y, Z, w, l, t):                         # rounded block on axes X (width), Y (length), Z (thickness)
-    bpy.ops.mesh.primitive_cube_add(size=1, location=c); o = bpy.context.object
-    o.matrix_world = Matrix.Translation(c) @ Matrix((X.normalized(), Y.normalized(), Z.normalized())).transposed().to_4x4() @ Matrix.Diagonal((w * FS, l * FS, t * FS, 1))
-    bv = o.modifiers.new('bev', 'BEVEL'); bv.width = 0.35; bv.segments = 4; bv.affect = 'EDGES'; bv.limit_method = 'NONE'
-    o.modifiers.new('sub', 'SUBSURF').levels = 2; return _fin(o)
-UP = Vector((0, 0, 1))
-# torso hung from the shoulders so chest, yoke and neck all meet
-_Sl, _Sr = P('upperarm_l'), P('upperarm_r'); _sc = (_Sl + _Sr) / 2; _sw = (_Sl - _Sr).length / FS
-_ch = _sc + Vector((0, 0.05 * FS, -0.08 * FS)); ell(_ch, _sw * 0.46, 0.105, 0.13)          # broad ribcage at armpit level
-_ab = _ch + Vector((0, 0.005 * FS, -0.17 * FS)); ell(_ab, 0.115, 0.09, 0.12)              # narrower abdomen below it
-seg(_Sr, _Sl, 0.047, 0.047)                                                  # shoulder yoke
-_pv = P('pelvis') + Vector((0, 0, 0.05 * FS)); seg(_pv, _ab, 0.1, 0.1); ell(_pv, 0.155, 0.1, 0.1)
-for sd in 'lr':
-    seg(P(f'thigh_{sd}'), P(f'calf_{sd}'), 0.075, 0.055); ball(P(f'thigh_{sd}'), 0.07)
-# neck + egg head (no face at all)
-_nk0 = _sc + Vector((0, 0.01 * FS, -0.01 * FS)); seg(_nk0, P('head'), 0.045, 0.042); ball(P('head'), 0.047)
-_hd = (P('head', 'tail') - P('head')).normalized(); ell(P('head') + _hd * 0.07 * FS + cdir(0, 1, 0) * 0.012 * FS, 0.08, 0.092, 0.112, _hd)
-# arms
-for sd in 'lr':
-    ball(P(f'upperarm_{sd}'), 0.058); seg(P(f'upperarm_{sd}'), P(f'lowerarm_{sd}'), 0.05, 0.04)
-    ball(P(f'lowerarm_{sd}'), 0.042); seg(P(f'lowerarm_{sd}'), P(f'hand_{sd}'), 0.04, 0.03); ball(P(f'hand_{sd}'), 0.031)
-    # palm: a firm block from wrist to knuckles
-    _w, _k = P(f'hand_{sd}'), P(f'middle_01_{sd}'); _ac = P(f'index_01_{sd}') - P(f'pinky_01_{sd}'); _ln = _k - _w; _nz = _ln.cross(_ac)
-    slab((_w + _k) / 2, _ac, _ln, _nz, 0.085, (_ln.length / FS) * 1.05, 0.032)
-    for f in ('index', 'middle', 'ring', 'pinky'):     # three hard segments per finger, knuckle balls between
-        rr = {'index': 0.0095, 'middle': 0.01, 'ring': 0.0093, 'pinky': 0.0082}[f]
-        pts = [P(f'{f}_01_{sd}'), P(f'{f}_02_{sd}'), P(f'{f}_03_{sd}'), P(f'{f}_03_{sd}', 'tail')]
-        for j in range(3):
-            seg(pts[j], pts[j + 1], rr * (1 - 0.08 * j), rr * (0.92 - 0.08 * j)); ball(pts[j], rr * (1.05 - 0.08 * j))
-        ball(pts[3], rr * 0.72)
-    tp = [P(f'thumb_01_{sd}'), P(f'thumb_02_{sd}'), P(f'thumb_03_{sd}'), P(f'thumb_03_{sd}', 'tail')]
-    for j in range(3): seg(tp[j], tp[j + 1], 0.013 - 0.0015 * j, 0.012 - 0.0015 * j); ball(tp[j], 0.0135 - 0.0015 * j)
-    ball(tp[3], 0.009)
-for _b in ('pelvis','spine_01','spine_02','spine_03','neck_01','head','clavicle_l','upperarm_l','lowerarm_l','hand_l','middle_01_l','thigh_l'): log(_b, tuple(round(v, 2) for v in P(_b)), tuple(round(v, 2) for v in P(_b, 'tail')))
+# (neck seam dropped: read as a dark collar)
 
 # ---------------- strings: ring at each fingertip, taut line to an eye-hook ----------------
 def ring(c, axis, r=0.0105):
@@ -298,7 +279,7 @@ for sd, hooks in (('l', HOOKS_R), ('r', HOOKS_L)):          # his left hand is o
     # outermost finger -> outermost hook
     for f, hk in zip(('pinky', 'ring', 'middle', 'index'), hooks):
         pb = arm.pose.bones[f'{f}_03_{sd}']; a = mw() @ pb.head; b = mw() @ pb.tail; ax = (b - a).normalized()
-        ring(a + (b - a) * 0.45, ax, 0.029); tip = b + ax * 0.004
+        ring(a + (b - a) * 0.45, ax, 0.025); tip = b + ax * 0.004
         top = eyehook(hk); rod(f'str_{f}_{sd}', tip, top, 0.0032, M_STR)
 log('fingertips', [tuple(round(v, 2) for v in bone_tip(f'index_03_{s}')) for s in 'lr'])
 
