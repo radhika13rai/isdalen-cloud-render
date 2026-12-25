@@ -28,9 +28,11 @@ def _umat(name, hexv, rough):
     except Exception: pass
     return m_
 _UM = [_umat('umb_black', 0x141414, 0.35), _umat('umb_yellow', 0xe2b21c, 0.45), _umat('umb_orange', 0xe0621a, 0.45)]
+_umb = [o for o in bpy.data.objects if o.get('only') == 'd44' and o.type == 'MESH' and o.name.startswith('Cone')]
+_umb.sort(key=lambda o: (o.location / SC - _Q).dot(_dR))                  # along the street, so neighbours never share a colour
 _nu = 0
-for o in [o for o in bpy.data.objects if o.get('only') == 'd44' and o.type == 'MESH' and o.name.startswith('Cone')]:
-    o.data.materials.clear(); o.data.materials.append(_UM[_nu % 3]); _nu += 1
+for o in _umb:
+    o.data.materials.clear(); o.data.materials.append(_UM[(0, 1, 2, 1, 0, 2)[_nu % 6]]); _nu += 1
 log('d44 umbrellas', _nu)
 
 # ---- 3) building anatomy on every traced block near the shot: shopfronts, doors, fascia, windows with sills and
@@ -80,15 +82,42 @@ for tri, nn in zip(_tri, _nrm):
             fbox(A, t, n, sx, 0.07, zf + 2.42, ww + 0.16, 0.16, 0.14, TRIM)  # lintel
     fbox(A, t, n, L / 2, 0.22, top - 0.5, L + 0.4, 0.45, 0.45, TRIM)       # cornice
     fbox(A, t, n, L / 2, -0.12, top, L, 0.24, 0.65, ROOFP)                 # parapet on the roof edge
-_nroof = 0
-for tri, nn in zip(_tri, _nrm):                                           # roofs: a few plant boxes and stair houses
-    if nn[2] < 0.95: continue
-    a2 = 0.5 * np.linalg.norm(np.cross(tri[1] - tri[0], tri[2] - tri[0]))
-    if a2 < 35 or _R.random() > 0.35: continue
-    c = tri.mean(0); ang = _R.uniform(0, math.pi); t = np.array([math.cos(ang), math.sin(ang)]); n = np.array([-t[1], t[0]])
-    if _R.random() < 0.4: fbox(c[:2], t, n, 0, 0, c[2], 3.0, 2.4, 2.6, ROOFP)                        # stair house
-    else: fbox(c[:2], t, n, 0, 0, c[2], _R.uniform(1.0, 2.2), _R.uniform(0.8, 1.6), _R.uniform(0.7, 1.3), ROOFP)   # vent / plant
-    _nroof += 1
+_nroof = 0                                                                # roofs (v4c, user: "fix the roof"): a working flat roof
+_tt = np.array([_dR.x, _dR.y]); _nn = np.array([_nR.x, _nR.y]); _placed = []
+def _roofz(p):
+    z = zat(p[0], p[1]); return z if z - _Q.z > 4.0 else None
+for gu in np.arange(-30.0, 46.0, 2.0):
+    for gv in np.arange(2.0, 40.0, 2.0):
+        p = np.array([_Q.x, _Q.y]) + _tt * (gu + _R.uniform(-0.7, 0.7)) + _nn * (gv + _R.uniform(-0.7, 0.7))
+        z = _roofz(p)
+        if z is None: continue
+        if any(_roofz(p + d_) is None or abs(_roofz(p + d_) - z) > 0.3 for d_ in (_tt * 3, -_tt * 3, _nn * 3, -_nn * 3)): continue   # keep off the edges
+        if any(np.linalg.norm(p - q) < 4.5 for q in _placed): continue
+        if _R.random() > 0.55: continue
+        _placed.append(p); kind = _R.random(); _nroof += 1
+        if kind < 0.14:                                                     # stair house with its door and a flat cap
+            fbox(p, _tt, _nn, 0, 0, z, 3.2, 2.6, 2.6, ROOFP); fbox(p, _tt, _nn, 0, 1.33, z, 0.95, 0.08, 2.1, DOOR)
+            fbox(p, _tt, _nn, 0, 0, z + 2.6, 3.5, 2.9, 0.15, TRIM)
+        elif kind < 0.40:                                                   # row of air-con units, dark fan grilles on top
+            for j in range(_R.randint(2, 4)):
+                fbox(p, _tt, _nn, j * 1.25, 0, z, 1.05, 0.85, 0.85, ROOFP); fbox(p, _tt, _nn, j * 1.25, 0, z + 0.85, 0.7, 0.55, 0.03, GLASS)
+        elif kind < 0.62:                                                   # skylight: glass box on a kerb
+            fbox(p, _tt, _nn, 0, 0, z, 2.6, 1.6, 0.25, TRIM); fbox(p, _tt, _nn, 0, 0, z + 0.25, 2.3, 1.3, 0.12, GLASS)
+        elif kind < 0.78:                                                   # pair of chimneys with caps
+            for j in (-0.5, 0.5):
+                fbox(p, _tt, _nn, j, 0, z, 0.6, 0.6, 1.5, ROOFP); fbox(p, _tt, _nn, j, 0, z + 1.5, 0.75, 0.75, 0.1, TRIM)
+        elif kind < 0.90:                                                   # roof hatch + vent pipes
+            fbox(p, _tt, _nn, 0, 0, z, 1.0, 1.0, 0.35, ROOFP)
+            for j in range(3): fbox(p, _tt, _nn, 1.0 + j * 0.5, 0.4, z, 0.18, 0.18, 0.7, TRIM)
+        else:                                                               # water tank on legs
+            fbox(p, _tt, _nn, 0, 0, z + 0.5, 1.8, 1.8, 1.4, ROOFP)
+            for a_, b_ in ((-0.75, -0.75), (0.75, -0.75), (-0.75, 0.75), (0.75, 0.75)): fbox(p, _tt, _nn, a_, b_, z, 0.12, 0.12, 0.5, TRIM)
+for gu in np.arange(-30.0, 46.0, 1.6):                                     # roofing-membrane seams across the flat roofs
+    for gv in np.arange(1.0, 40.0, 4.0):
+        p = np.array([_Q.x, _Q.y]) + _tt * gu + _nn * gv; z = _roofz(p)
+        if z is None or any(np.linalg.norm(p - q) < 2.6 for q in _placed): continue
+        if _roofz(p + _nn * 2.2) is None or _roofz(p - _nn * 2.2) is None: continue
+        fbox(p, _tt, _nn, 0, 0, z, 0.05, 4.0, 0.03, TRIM)
 if FV:
     M_LITW = bpy.data.materials.new('d44_lit_window'); M_LITW.use_nodes = True; _lb = M_LITW.node_tree.nodes['Principled BSDF']
     _lb.inputs['Base Color'].default_value = lin(0xf2c58a); _lb.inputs['Emission Color'].default_value = lin(0xffb866); _lb.inputs['Emission Strength'].default_value = 2.2
