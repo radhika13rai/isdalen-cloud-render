@@ -13,6 +13,8 @@ for _ in range(400):
     if _extra >= 26: break
     u, v = _R.uniform(-9.0, 21.0), _R.uniform(-0.45, 2.45)
     if min(math.hypot(u - a, v - b) for a, b in _taken) < (1.25 if math.hypot(u - 3.0, v - 0.2) < 2.0 else 0.95): continue
+    _p = _at(u, v)
+    if abs(_p[2] - _Q.z) > 0.6: continue                                   # off the pavement (a roof or the road below the kerb)
     _taken.append((u, v)); _extra += 1
     walker(_R.choice(_names), 0, 0, 1, _R.choice((-1, 1)), at=_at(u, v), face=_hd(_R.choice((1, 1, -1))), only='d44',
            pose=_R.choice(_poses), scl=_R.uniform(0.93, 1.06), sz=_R.uniform(0.7, 1.0))
