@@ -98,7 +98,7 @@ def _prim(kind, loc, scale, rot, mat, **kw):
     if kind == 'cube': b = o.modifiers.new('bev', 'BEVEL'); b.width = 0.02; b.segments = 2
     for p in o.data.polygons: p.use_smooth = kind != 'cube'
     return o
-def crowd_pose(arm, pose, mat):
+def crowd_pose(arm, pose, mat, umb=None):
     """street extras, all built here (no outside assets): umbrella, pockets, briefcase, bag, standing at a window"""
     sg = {'l': 1, 'r': -1}; mw = arm.matrix_world; rot = arm.rotation_euler.copy(); out = []
     def hand(sd): bpy.context.view_layer.update(); return arm.matrix_world @ arm.pose.bones[f'hand_{sd}'].tail
@@ -110,7 +110,7 @@ def crowd_pose(arm, pose, mat):
         aim(arm, 'upperarm_r', cdir(arm, -0.22, 0.3, -1)); aim(arm, 'lowerarm_r', cdir(arm, 0.25, 0.55, 0.85)); aim(arm, 'hand_r', cdir(arm, 0.05, 0.2, 1))
         pocket('l'); h = hand('r')
         out.append(_prim('cyl', h + Vector((0, 0, 0.3)), (0.016, 0.016, 0.4), (0, 0, 0), mat, vertices=8))          # handle: hand to canopy
-        out.append(_prim('cone', h + Vector((0, 0, 0.62)), (0.55, 0.55, 0.3), (0, 0, rot.z), mat, vertices=10, depth=1.0, radius1=1.0, radius2=0.0))   # domed canopy, rim just above the head
+        out.append(_prim('cone', h + Vector((0, 0, 0.62)), (0.55, 0.55, 0.3), (0, 0, rot.z), umb or mat, vertices=10, depth=1.0, radius1=1.0, radius2=0.0))   # domed canopy, rim just above the head
     elif pose == 'pockets':                                 # collar-up walker, both hands in the coat pockets
         pocket('l'); pocket('r')
     elif pose in ('briefcase', 'bag'):                      # one arm straight down carrying it
@@ -130,7 +130,7 @@ def ground_at(x, y):                                     # top of the paving / r
     d2 = (_GC[:, 0] - x) ** 2 + (_GC[:, 1] - y) ** 2; i = np.argsort(d2)[:6]
     return float(_GC[i, 2].max()) if d2[i[0]] < 4 else _HJ0['ground'] + 0.14
 _HJ0 = json.load(open(os.path.join(HERE, 'data', 'hotel_hordaheimen.json')))
-def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0, at=None, face=None, sz=None, only=None, pose='walk', scl=1.0):
+def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0, at=None, face=None, sz=None, only=None, pose='walk', scl=1.0, umb=None):
     path = path or os.path.join(CHARS, '..', 'chars_street', name + '.glb')
     if not os.path.exists(path): log('no figure', path); return
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=path)
@@ -147,7 +147,7 @@ def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0
     arm.rotation_mode = 'XYZ'; arm.location = (x, y, z - 0.05); arm.rotation_euler = (0, 0, math.atan2(dx, -dy))
     bpy.context.view_layer.update(); walk_pose(arm, k, sz if sz is not None else (0.8 if cases else 1.0))
     arm.scale = (scl, scl, scl); bpy.context.view_layer.update()
-    if pose != 'walk': objs += crowd_pose(arm, pose, mat_ or M_CRAY)
+    if pose != 'walk': objs += crowd_pose(arm, pose, mat_ or M_CRAY, umb)
     if cases:                                                   # arms down, a suitcase in each hand
         for sd in ('l', 'r'):
             sg = 1 if sd == 'l' else -1
@@ -539,6 +539,7 @@ if any(k in ONLY for k in ('d43', 'd44')):
                                      ('pa_m1', 10.5, 1.0, 1, 1, 'pockets', 1.02), ('pa_f3', -1.5, 1.5, 1, -1, 'umbrella', 1.0), ('pa_m2', 12.0, 0.5, -1, -1, 'umbrella', 0.99),
                                      ('pa_f1', 6.4, 2.4, -1, 1, 'walk', 0.96)):
         walker(nm_, 0, 0, 1, k, at=_at(u, v), face=_hd(s), only='d44', pose=ps, scl=sc_, sz=0.85)
+    exec(open(os.path.join(HERE, 'd44_detail.py')).read())   # v4 (user 2026-12-25): busier crowd, coloured umbrellas, building facades, readable road
     # v2 (user 2026-12-24): crane-high end frame, ~30 m up looking down the street, so roofs, pavement and road read as a street
     _cp = _Q - _dR * 20.0 - _nR * 7.0 + Vector((0, 0, 30.0)); _lk = _Q + _dR * 4.5 + Vector((0, 0, 0.5))
     camera('d44', _mm(_cp), _mm(_lk), 50, 320.0, _mm(_Q + _dR * 4.0 + Vector((0, 0, 1.0))))
@@ -571,6 +572,7 @@ cy.device = 'CPU'; r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_per
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
 os.makedirs(OUT, exist_ok=True)
 MOVES = {'b01': (6.0, dict(orbit=6, push=0.04)), 'b02': (5.0, dict(right0=-0.05, right=0.1)), 'b03': (5.0, dict(orbit=8)), 'b04': (5.0, dict(right0=-0.004, right=0.008))}
+PRE_RENDER = globals().get('PRE_RENDER', {})
 CALM = True; HANDLE = 5; CAP_ORBIT = 2.0
 if os.environ.get('DBG'): exec(open(os.environ['DBG']).read()); sys.exit(0)   # local debugging hook
 if os.environ.get('ANIM') and 'h4142' in ONLY:                 # shot 41 -> hidden cut -> shot 42 motion test
@@ -581,4 +583,5 @@ else:
     for k in ONLY:
         for o in bpy.data.objects:
             if 'only' in o: o.hide_render = o['only'] != k
+        if k in PRE_RENDER: PRE_RENDER[k]()
         sc.camera = cams[k]; r.filepath = f'{OUT}/{k}.png'; bpy.ops.render.render(write_still=True); log('rendered', k)
