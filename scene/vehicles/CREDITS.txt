@@ -3,5 +3,5 @@ Vehicles for the Bergen white-model shots (shot 44). All downloaded from Sketchf
 - "1963 Volkswagen Beetle" by aleksey.matveenko - https://sketchfab.com/3d-models/f03e5ba5e81b4562958645fe27565f3a (roof rack and luggage removed)
 - "Opel Rekord Caravan1967" by VistaPrime - https://sketchfab.com/3d-models/2b43f8bcc9fa44258b2135665d406c5b
 - "Peugeot 404" by BlueMesh - https://sketchfab.com/3d-models/cf15d0c9a7ac485ba4a33a996e6c5589
-- "Mercedes 200 D W110 - Low-Poly PS1 Style" by valtiel - https://sketchfab.com/3d-models/2f0cb30f65da44118db4b0a7a8a04369 (used as the taxis)
+- (Mercedes 200 D W110 by valtiel was tried and not used in the final frame)
 - "Leyland Nation Mk I" by KodiakJorgensson - https://sketchfab.com/3d-models/1e8bf0d0d47247078facbc64b6e0198b

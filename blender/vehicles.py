@@ -10,9 +10,10 @@ VEH = {   # file, real length (m), front axis in the file (or the turn in degree
     'beetle':  ('beetle.glb', 4.08, '-Y', lambda n, z0, z1, top: n.startswith(('bag_', 'surf_', 'det_06', 'det_07', 'det_08')) or z0 > top - 2.0),
     'opel':    ('opel.glb', 4.60, 42.5, lambda n, z0, z1, top: False),
     'peugeot': ('peugeot.glb', 4.45, '-Y', lambda n, z0, z1, top: False),
-    'fintail': ('fintail.glb', 4.73, '+X', lambda n, z0, z1, top: False),
+    'fintail': ('fintail.glb', 4.73, '+X', lambda n, z0, z1, top: False),   # textured PS1 model: plain crayon + glass band (GLASS_BAND)
     'bus':     ('bus.glb', 11.3, '-Y', lambda n, z0, z1, top: False),
 }
+GLASS_BAND = {'fintail': (0.90, 1.40)}   # metres: side/front/back faces in this band become glass (texture mask looked dirty)
 _ROT = {'+X': 0.0, '-X': math.pi, '+Y': -math.pi / 2, '-Y': math.pi / 2}
 
 def _tex_mask_material(src, body, dark):
@@ -75,9 +76,16 @@ def load_vehicle(folder, key, body, glass, tyre, log=print):
             nm = (m.name if m else '').lower() + ' ' + o.name.lower()
             if 'glass' in nm: o.data.materials.append(glass)
             elif any(k in nm for k in ('tire', 'tyre', 'wheel', 'rubber')): o.data.materials.append(tyre)
+            elif key in GLASS_BAND: o.data.materials.append(body)
             elif len(mats) == 1 and len(keep) <= 6: o.data.materials.append(_tex_mask_material(m, body, (1, 1, 1, 1)))
             else: o.data.materials.append(body)
         for p in o.data.polygons: p.use_smooth = True
+        if key in GLASS_BAND:
+            pz = [(o.matrix_world @ Vector(v.co)).z for v in o.data.vertices]
+            if max(pz) - min(pz) < 0.8: o.data.materials[0] = tyre; continue                     # the four wheel blocks
+            g0, g1 = GLASS_BAND[key]; o.data.materials.append(glass); gi = len(o.data.materials) - 1
+            for p in o.data.polygons:
+                if g0 < p.center.z < g1 and abs(p.normal.z) < 0.75: p.material_index = gi
     dims = (mx - mn) * s
     log('vehicle', key, 'parts', len(keep), 'size', [round(d, 2) for d in dims])
     return keep, dims

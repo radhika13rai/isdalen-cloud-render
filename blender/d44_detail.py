@@ -130,7 +130,8 @@ log('d44 facades: walls', nwall, 'roof objects', _nroof)
 
 # ---- 3b) traffic (user 2026-12-26): real period vehicles from Sketchfab (CC BY, scene/vehicles/CREDITS.txt) in the
 #          white-model look - VW Beetle 1963, Opel Rekord Caravan 1967, Peugeot 404, Mercedes W110 taxis, Leyland
-#          National bus; dark glass, warm headlamps, red tail lamps, a lit roof sign on the taxis ----
+#          National bus; dark glass, warm headlamps, red tail lamps, a lit roof sign on the taxis
+#          (v4g: taxis are Peugeot 404s - the low-poly Mercedes looked blotchy textured and boxy plain) ----
 import sys as _sys
 if HERE not in _sys.path: _sys.path.insert(0, HERE)
 import vehicles as _vh
@@ -161,8 +162,8 @@ def _veh(u, v, hd, key, taxi=False):
     lo = bpy.data.objects.new('lamps_' + key, me_); sc.collection.objects.link(lo); objs = objs + [lo]
     for o in objs: o.matrix_world = Mw; o['only'] = 'd44'
 for u, v, hd, key, tx in ((-5.0, -1.7, 1, 'beetle', False), (8.5, -1.7, 1, 'opel', False), (14.5, -1.7, 1, 'peugeot', False),   # parked at the kerb
-                          (4.0, -4.0, 1, 'fintail', True), (-12.0, -4.0, 1, 'beetle', False), (23.0, -4.0, 1, 'peugeot', False),  # near lane
-                          (11.0, -8.4, -1, 'bus', False), (-1.0, -8.4, -1, 'opel', False), (26.0, -8.4, -1, 'fintail', True)):  # far lane
+                          (4.0, -4.0, 1, 'peugeot', True), (-1.5, -4.0, 1, 'beetle', False), (23.0, -4.0, 1, 'opel', False),  # near lane: a Beetle behind the taxi (v4g)
+                          (11.0, -8.4, -1, 'bus', False), (3.0, -8.4, -1, 'beetle', False), (-4.0, -8.4, -1, 'opel', False), (26.0, -8.4, -1, 'peugeot', True)):  # far lane
     _veh(u, v, hd, key, tx)
 log('d44 traffic placed')
 
