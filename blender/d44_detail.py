@@ -128,43 +128,43 @@ if FV:
     _fo = bpy.data.objects.new('d44_facades', _fm); sc.collection.objects.link(_fo); _fo['only'] = 'd44'
 log('d44 facades: walls', nwall, 'roof objects', _nroof)
 
-# ---- 3b) traffic (user 2026-12-26: "add traffic on the road, cars taxi and bus"): white model vehicles like the people,
-#          dark glass, warm headlamps, red tail lamps; parked cars at the kerb, a taxi and cars in the lanes, a bus ----
-FV, FF, FM = [], [], []; _nv[0] = 0
-BODY, VGL, TYRE, HEAD, TAIL, SIGN = 0, 1, 2, 3, 4, 5
-def _veh(u, v, hd, kind):
-    p3 = _at(u, v); o = np.array(p3[:2]); z = p3[2]
-    t = np.array([_dR.x, _dR.y]) * hd; n = np.array([-t[1], t[0]])
-    if kind == 'bus':
-        Lb, Wb = 11.0, 2.5
-        for s_ in (-3.6, 3.4):
-            for d_ in (-1.1, 1.1): fbox(o, t, n, s_, d_, z, 1.0, 0.3, 1.0, TYRE)
-        fbox(o, t, n, 0, 0, z + 0.35, Lb, Wb, 1.25, BODY); fbox(o, t, n, 0, 0, z + 1.6, Lb - 0.2, Wb - 0.06, 1.0, VGL)
-        fbox(o, t, n, 0, 0, z + 2.6, Lb, Wb, 0.45, BODY); fbox(o, t, n, Lb / 2 - 0.02, 0, z + 2.65, 0.1, 1.8, 0.3, SIGN)
-        for d_ in (-0.9, 0.9): fbox(o, t, n, Lb / 2, d_, z + 0.6, 0.1, 0.3, 0.2, HEAD); fbox(o, t, n, -Lb / 2, d_, z + 0.7, 0.1, 0.25, 0.3, TAIL)
-        return
-    Lc, Wc = (4.4, 1.72)
-    for s_ in (-1.35, 1.35):
-        for d_ in (-0.78, 0.78): fbox(o, t, n, s_, d_, z, 0.64, 0.22, 0.64, TYRE)
-    fbox(o, t, n, 0, 0, z + 0.28, Lc, Wc, 0.62, BODY)                                   # lower body
-    fbox(o, t, n, -0.25, 0, z + 0.9, 2.2, Wc - 0.16, 0.5, VGL)                          # glasshouse
-    fbox(o, t, n, -0.25, 0, z + 1.38, 2.3, Wc - 0.12, 0.09, BODY)                       # roof
-    for d_ in (-0.62, 0.62): fbox(o, t, n, Lc / 2, d_, z + 0.6, 0.08, 0.28, 0.16, HEAD); fbox(o, t, n, -Lc / 2, d_, z + 0.62, 0.08, 0.24, 0.14, TAIL)
-    if kind == 'taxi': fbox(o, t, n, -0.25, 0, z + 1.47, 0.55, 0.28, 0.2, SIGN)
-for u, v, hd, kind in ((-5.0, -1.7, 1, 'car'), (8.5, -1.7, 1, 'car'), (14.5, -1.7, 1, 'car'),        # parked at the kerb
-                       (4.0, -4.0, 1, 'taxi'), (-12.0, -4.0, 1, 'car'), (23.0, -4.0, 1, 'car'),        # near lane
-                       (11.0, -8.4, -1, 'bus'), (-1.0, -8.4, -1, 'car'), (26.0, -8.4, -1, 'taxi')):     # far lane
-    _veh(u, v, hd, kind)
+# ---- 3b) traffic (user 2026-12-26): real period vehicles from Sketchfab (CC BY, scene/vehicles/CREDITS.txt) in the
+#          white-model look - VW Beetle 1963, Opel Rekord Caravan 1967, Peugeot 404, Mercedes W110 taxis, Leyland
+#          National bus; dark glass, warm headlamps, red tail lamps, a lit roof sign on the taxis ----
+import sys as _sys
+if HERE not in _sys.path: _sys.path.insert(0, HERE)
+import vehicles as _vh
+_VDIR = os.path.join(HERE, '..', 'scene', 'vehicles', 'raw')
 def _emit(name, base, emit, strength):
     m_ = bpy.data.materials.new(name); m_.use_nodes = True; b_ = m_.node_tree.nodes['Principled BSDF']
     b_.inputs['Base Color'].default_value = lin(base); b_.inputs['Emission Color'].default_value = lin(emit); b_.inputs['Emission Strength'].default_value = strength
     return m_
-_vm = bpy.data.meshes.new('d44_traffic'); _vm.from_pydata((np.concatenate(FV) * SC).tolist(), [], FF)
-for m_ in (M_CRAY, M_WIN, mat('tyre', 0x1c1c1e, 0.8), _emit('headlamp', 0xfff1d6, 0xffe2b0, 6.0), _emit('taillamp', 0x9a1c1c, 0xff2a1a, 4.0), _emit('taxi_sign', 0xf2c040, 0xffc84a, 5.0)):
-    _vm.materials.append(m_)
-_vm.polygons.foreach_set('material_index', np.array(FM, 'int32')); _vm.update(); _vm.validate()
-_vo = bpy.data.objects.new('d44_traffic', _vm); sc.collection.objects.link(_vo); _vo['only'] = 'd44'
-log('d44 traffic', len(FV) // 1, 'boxes')
+M_TYRE = mat('tyre', 0x1c1c1e, 0.8)
+M_LAMPS = [_emit('headlamp', 0xfff1d6, 0xffe2b0, 6.0), _emit('taillamp', 0x9a1c1c, 0xff2a1a, 4.0), _emit('taxi_sign', 0xf2c040, 0xffc84a, 5.0)]
+def _veh(u, v, hd, key, taxi=False):
+    objs, dims = _vh.load_vehicle(_VDIR, key, M_CRAY, M_WIN, M_TYRE, log=log)
+    p3 = _at(u, v); ang = math.atan2(_dR.y * hd, _dR.x * hd)
+    Mw = Matrix.Scale(SC, 4) @ Matrix.Translation(Vector((p3[0], p3[1], p3[2] + 0.02))) @ Matrix.Rotation(ang, 4, 'Z')
+    L, W, H = dims; bm = bmesh.new(); mi = []
+    def lamp(x, y, z, sx, sy, sz, k):
+        r = bmesh.ops.create_cube(bm, size=1.0)['verts']
+        for vv in r: vv.co = Vector((x + vv.co.x * sx, y + vv.co.y * sy, z + vv.co.z * sz))
+        mi.extend([k] * 6)
+    zl = 0.62 if key != 'bus' else 0.7
+    for sgn in (-1, 1):
+        lamp(L / 2 - 0.02, sgn * W * 0.33, zl, 0.08, 0.22, 0.14, 0)          # headlamps
+        lamp(-L / 2 + 0.02, sgn * W * 0.36, zl + 0.04, 0.08, 0.18, 0.12, 1)  # tail lamps
+    if taxi: lamp(-0.25, 0, H + 0.08, 0.55, 0.28, 0.18, 2)
+    me_ = bpy.data.meshes.new('lamps_' + key); bm.to_mesh(me_); bm.free()
+    for m_ in M_LAMPS: me_.materials.append(m_)
+    me_.polygons.foreach_set('material_index', np.array(mi, 'int32')); me_.update()
+    lo = bpy.data.objects.new('lamps_' + key, me_); sc.collection.objects.link(lo); objs = objs + [lo]
+    for o in objs: o.matrix_world = Mw; o['only'] = 'd44'
+for u, v, hd, key, tx in ((-5.0, -1.7, 1, 'beetle', False), (8.5, -1.7, 1, 'opel', False), (14.5, -1.7, 1, 'peugeot', False),   # parked at the kerb
+                          (4.0, -4.0, 1, 'fintail', True), (-12.0, -4.0, 1, 'beetle', False), (23.0, -4.0, 1, 'peugeot', False),  # near lane
+                          (11.0, -8.4, -1, 'bus', False), (-1.0, -8.4, -1, 'opel', False), (26.0, -8.4, -1, 'fintail', True)):  # far lane
+    _veh(u, v, hd, key, tx)
+log('d44 traffic placed')
 
 # ---- 4) road markings along the real road centre line (dashes), a zebra crossing ahead of the crowd ----
 M_PAINT = mat('road_paint', 0xe8e6df, 0.55)
