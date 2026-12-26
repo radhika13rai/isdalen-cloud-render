@@ -151,10 +151,14 @@ def _veh(u, v, hd, key, taxi=False):
         r = bmesh.ops.create_cube(bm, size=1.0)['verts']
         for vv in r: vv.co = Vector((x + vv.co.x * sx, y + vv.co.y * sy, z + vv.co.z * sz))
         mi.extend([k] * 6)
-    zl = 0.62 if key != 'bus' else 0.7
+    # lamp spots per model, set into the body (v4h: the Beetle's sat out in front of its rounded nose):
+    # (head inset from nose, head half-spacing, head z, tail inset from back, tail half-spacing, tail z, lamp size)
+    hx, hy, hz, tx, ty, tz, ls = {'beetle': (0.45, 0.52, 0.80, 0.30, 0.58, 0.78, 0.13), 'peugeot': (0.10, 0.62, 0.70, 0.08, 0.72, 0.76, 0.14),
+                                  'opel': (0.08, 0.60, 0.66, 0.08, 0.70, 0.80, 0.14), 'bus': (0.06, 1.0, 0.55, 0.06, 1.1, 0.75, 0.22),
+                                  'fintail': (0.08, 0.62, 0.66, 0.08, 0.70, 0.72, 0.14)}[key]
     for sgn in (-1, 1):
-        lamp(L / 2 - 0.02, sgn * W * 0.33, zl, 0.08, 0.22, 0.14, 0)          # headlamps
-        lamp(-L / 2 + 0.02, sgn * W * 0.36, zl + 0.04, 0.08, 0.18, 0.12, 1)  # tail lamps
+        lamp(L / 2 - hx, sgn * hy, hz, 0.14, ls * 1.3, ls, 0)                 # headlamps
+        lamp(-L / 2 + tx, sgn * ty, tz, 0.14, ls, ls * 0.8, 1)                # tail lamps
     if taxi: lamp(-0.25, 0, H + 0.08, 0.55, 0.28, 0.18, 2)
     me_ = bpy.data.meshes.new('lamps_' + key); bm.to_mesh(me_); bm.free()
     for m_ in M_LAMPS: me_.materials.append(m_)
