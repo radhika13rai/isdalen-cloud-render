@@ -128,6 +128,44 @@ if FV:
     _fo = bpy.data.objects.new('d44_facades', _fm); sc.collection.objects.link(_fo); _fo['only'] = 'd44'
 log('d44 facades: walls', nwall, 'roof objects', _nroof)
 
+# ---- 3b) traffic (user 2026-12-26: "add traffic on the road, cars taxi and bus"): white model vehicles like the people,
+#          dark glass, warm headlamps, red tail lamps; parked cars at the kerb, a taxi and cars in the lanes, a bus ----
+FV, FF, FM = [], [], []; _nv[0] = 0
+BODY, VGL, TYRE, HEAD, TAIL, SIGN = 0, 1, 2, 3, 4, 5
+def _veh(u, v, hd, kind):
+    p3 = _at(u, v); o = np.array(p3[:2]); z = p3[2]
+    t = np.array([_dR.x, _dR.y]) * hd; n = np.array([-t[1], t[0]])
+    if kind == 'bus':
+        Lb, Wb = 11.0, 2.5
+        for s_ in (-3.6, 3.4):
+            for d_ in (-1.1, 1.1): fbox(o, t, n, s_, d_, z, 1.0, 0.3, 1.0, TYRE)
+        fbox(o, t, n, 0, 0, z + 0.35, Lb, Wb, 1.25, BODY); fbox(o, t, n, 0, 0, z + 1.6, Lb - 0.2, Wb - 0.06, 1.0, VGL)
+        fbox(o, t, n, 0, 0, z + 2.6, Lb, Wb, 0.45, BODY); fbox(o, t, n, Lb / 2 - 0.02, 0, z + 2.65, 0.1, 1.8, 0.3, SIGN)
+        for d_ in (-0.9, 0.9): fbox(o, t, n, Lb / 2, d_, z + 0.6, 0.1, 0.3, 0.2, HEAD); fbox(o, t, n, -Lb / 2, d_, z + 0.7, 0.1, 0.25, 0.3, TAIL)
+        return
+    Lc, Wc = (4.4, 1.72)
+    for s_ in (-1.35, 1.35):
+        for d_ in (-0.78, 0.78): fbox(o, t, n, s_, d_, z, 0.64, 0.22, 0.64, TYRE)
+    fbox(o, t, n, 0, 0, z + 0.28, Lc, Wc, 0.62, BODY)                                   # lower body
+    fbox(o, t, n, -0.25, 0, z + 0.9, 2.2, Wc - 0.16, 0.5, VGL)                          # glasshouse
+    fbox(o, t, n, -0.25, 0, z + 1.38, 2.3, Wc - 0.12, 0.09, BODY)                       # roof
+    for d_ in (-0.62, 0.62): fbox(o, t, n, Lc / 2, d_, z + 0.6, 0.08, 0.28, 0.16, HEAD); fbox(o, t, n, -Lc / 2, d_, z + 0.62, 0.08, 0.24, 0.14, TAIL)
+    if kind == 'taxi': fbox(o, t, n, -0.25, 0, z + 1.47, 0.55, 0.28, 0.2, SIGN)
+for u, v, hd, kind in ((-5.0, -1.7, 1, 'car'), (8.5, -1.7, 1, 'car'), (14.5, -1.7, 1, 'car'),        # parked at the kerb
+                       (4.0, -4.0, 1, 'taxi'), (-12.0, -4.0, 1, 'car'), (23.0, -4.0, 1, 'car'),        # near lane
+                       (11.0, -8.4, -1, 'bus'), (-1.0, -8.4, -1, 'car'), (26.0, -8.4, -1, 'taxi')):     # far lane
+    _veh(u, v, hd, kind)
+def _emit(name, base, emit, strength):
+    m_ = bpy.data.materials.new(name); m_.use_nodes = True; b_ = m_.node_tree.nodes['Principled BSDF']
+    b_.inputs['Base Color'].default_value = lin(base); b_.inputs['Emission Color'].default_value = lin(emit); b_.inputs['Emission Strength'].default_value = strength
+    return m_
+_vm = bpy.data.meshes.new('d44_traffic'); _vm.from_pydata((np.concatenate(FV) * SC).tolist(), [], FF)
+for m_ in (M_CRAY, M_WIN, mat('tyre', 0x1c1c1e, 0.8), _emit('headlamp', 0xfff1d6, 0xffe2b0, 6.0), _emit('taillamp', 0x9a1c1c, 0xff2a1a, 4.0), _emit('taxi_sign', 0xf2c040, 0xffc84a, 5.0)):
+    _vm.materials.append(m_)
+_vm.polygons.foreach_set('material_index', np.array(FM, 'int32')); _vm.update(); _vm.validate()
+_vo = bpy.data.objects.new('d44_traffic', _vm); sc.collection.objects.link(_vo); _vo['only'] = 'd44'
+log('d44 traffic', len(FV) // 1, 'boxes')
+
 # ---- 4) road markings along the real road centre line (dashes), a zebra crossing ahead of the crowd ----
 M_PAINT = mat('road_paint', 0xe8e6df, 0.55)
 _pb4 = bmesh.new()
