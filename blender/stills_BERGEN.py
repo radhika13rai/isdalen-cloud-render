@@ -541,8 +541,8 @@ if any(k in ONLY for k in ('d43', 'd44')):
         walker(nm_, 0, 0, 1, k, at=_at(u, v), face=_hd(s), only='d44', pose=ps, scl=sc_, sz=0.85)
     exec(open(os.path.join(HERE, 'd44_detail.py')).read())   # v4 (user 2026-12-25): busier crowd, coloured umbrellas, building facades, readable road
     # v2 (user 2026-12-24): crane-high end frame, ~30 m up looking down the street, so roofs, pavement and road read as a street
-    _cp = _Q - _dR * 20.0 - _nR * 3.0 + Vector((0, 0, 30.0)); _lk = _Q + _dR * 4.5 + _nR * 4.0 + Vector((0, 0, 0.5))   # v4c: less road (user 2026-12-25)
-    camera('d44', _mm(_cp), _mm(_lk), 50, 320.0, _mm(_Q + _dR * 4.0 + Vector((0, 0, 1.0))))
+    _cp = _Q - _dR * 14.0 - _nR * 1.5 + Vector((0, 0, 13.0)); _lk = _Q + _dR * 6.0 + _nR * 1.0 + Vector((0, 0, 0.8))   # v4d (user 2026-12-26): camera down to ~13 m, along the street: crowd and shopfronts fill the frame
+    camera('d44', _mm(_cp), _mm(_lk), 35, 320.0, _mm(_Q + _dR * 4.0 + Vector((0, 0, 1.0))))
     _kl4 = bpy.data.lights.new('d44_sky', 'AREA'); _kl4.size = 24 * SC; _kl4.energy = 2600 * SC * SC; _kl4.color = lin(0x8ea6dc)[:3]
     _ko4 = bpy.data.objects.new('d44_sky', _kl4); sc.collection.objects.link(_ko4); _ko4.location = _mm(_Q + Vector((0, 0, 14))); _ko4.visible_camera = False
     for j_, (u, v) in enumerate(((-2, -4.5), (9, 4.5))):                     # warm streetlight pools along the pavement
