@@ -225,4 +225,20 @@ def _pre_d44():
     for nm in ('model_tree_crowns', 'model_tree_trunks'):
         o = bpy.data.objects.get(nm)
         if o: o.hide_render = True
-PRE_RENDER = globals().setdefault('PRE_RENDER', {}); PRE_RENDER['d44'] = _pre_d44
+
+# ---- debug view (2026-12-27): straight down over the crossing, d44 objects shown, stripe centres logged ----
+_Pz, _Tz, _Nz = _rframe(_UX)
+_ztop = camera('d44top', _mm(Vector((_Pz.x, _Pz.y, zat(_Pz.x, _Pz.y) + 45.0))), _mm(Vector((_Pz.x + 0.001, _Pz.y, zat(_Pz.x, _Pz.y)))), 35, 320.0)
+def _pre_d44top():
+    _pre_d44()
+    for o in bpy.data.objects:
+        if o.get('only') == 'd44': o.hide_render = False
+def _log_stripes():
+    from bpy_extras.object_utils import world_to_camera_view
+    bpy.context.view_layer.update()
+    for k_ in range(-5, 6):
+        c_ = _Pz + _Nz * k_; z_ = zat(c_.x, c_.y); w_ = Vector((c_.x * SC, c_.y * SC, z_ * SC))
+        v_ = world_to_camera_view(sc, cams['d44'], w_); log('stripe', k_, 'xy', round(c_.x, 2), round(c_.y, 2), 'z', round(z_, 3), 'img', round(v_.x * 1920), round((1 - v_.y) * 1080))
+_old44 = _pre_d44
+def _pre_d44_log(): _old44(); _log_stripes()
+PRE_RENDER = globals().setdefault('PRE_RENDER', {}); PRE_RENDER['d44'] = _pre_d44_log; PRE_RENDER['d44top'] = _pre_d44top
