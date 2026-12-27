@@ -191,11 +191,19 @@ log('d44 traffic placed')
 #      the road where it actually is (the street bends), and no centre dash runs through it
 M_PAINT = mat('road_paint', 0xe8e6df, 0.55)
 _pb4 = bmesh.new()
-def _flat(c, t, ln, wd):
-    n_ = Vector((-t.y, t.x, 0)); vs = []
-    for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-        q = c + t * (a * ln / 2) + n_ * (b * wd / 2); vs.append(_pb4.verts.new((q.x * SC, q.y * SC, (zat(q.x, q.y) + 0.004) * SC)))
-    _pb4.faces.new(vs)
+def _flat(c, t, ln, wd, cell=0.25):
+    """v4k: paint as a fine grid draped on the road point by point - a 4-corner plate let the road's own triangles
+    poke through and hide parts of each stripe (the crossing looked C-shaped)"""
+    n_ = Vector((-t.y, t.x, 0)); nl = max(1, int(math.ceil(ln / cell))); nw = max(1, int(math.ceil(wd / cell)))
+    G = []
+    for i in range(nl + 1):
+        row = []
+        for j in range(nw + 1):
+            q = c + t * (-ln / 2 + ln * i / nl) + n_ * (-wd / 2 + wd * j / nw)
+            row.append(_pb4.verts.new((q.x * SC, q.y * SC, (zat(q.x, q.y) + 0.02) * SC)))
+        G.append(row)
+    for i in range(nl):
+        for j in range(nw): _pb4.faces.new((G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]))
 _UX = 19.0                                                                  # crossing station
 for k_ in range(-7, 10):                                                    # a 3 m dash every 9 m, 63 m back to 81 m ahead
     u_ = k_ * 9.0
