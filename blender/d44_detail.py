@@ -186,9 +186,9 @@ def _veh(u, v, hd, key, taxi=False):
         me_ = bpy.data.meshes.new(f'lamps{k_}_' + key); bm.to_mesh(me_); bm.free(); me_.materials.append(M_LAMPS[k_])
         lo = bpy.data.objects.new(f'lamps{k_}_' + key, me_); sc.collection.objects.link(lo); objs = objs + [lo]
     for o in objs: o.matrix_world = Mw; o['only'] = 'd44'
-for u, v, hd, key, tx in ((-5.0, -1.7, 1, 'beetle', False), (8.5, -1.7, 1, 'opel', False), (14.5, -1.7, 1, 'peugeot', False),   # parked at the kerb
-                          (4.0, -4.0, 1, 'peugeot', True), (-1.5, -4.0, 1, 'beetle', False), (23.0, -4.0, 1, 'opel', False),  # near lane: a Beetle behind the taxi (v4g)
-                          (11.0, -8.4, -1, 'bus', False), (3.0, -8.4, -1, 'beetle', False), (-4.0, -8.4, -1, 'opel', False), (26.0, -8.4, -1, 'peugeot', True)):  # far lane
+for u, v, hd, key, tx in ((-5.0, -1.7, 1, 'beetle', False), (6.5, -1.7, 1, 'opel', False), (12.0, -1.7, 1, 'peugeot', False),   # parked at the kerb, clear of the crossing (v4m)
+                          (4.0, -4.0, 1, 'peugeot', True), (-1.5, -4.0, 1, 'beetle', False), (25.0, -4.0, 1, 'opel', False),     # near lane
+                          (7.5, -8.4, -1, 'bus', False), (-2.5, -8.4, -1, 'beetle', False), (-8.5, -8.4, -1, 'opel', False), (27.0, -8.4, -1, 'peugeot', True)):  # far lane
     _veh(u, v, hd, key, tx)
 log('d44 traffic placed')
 
