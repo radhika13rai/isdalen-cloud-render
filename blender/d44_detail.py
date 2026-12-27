@@ -2,6 +2,12 @@
 # the white blocks need "some anatomy of a building", the road should read as a road, lose the cut-off tree.
 # exec'd inside the d43/d44 block of stills_BERGEN.py (uses _Q, _dR, _nR, _at, _hd, walker, zat, _RT, _iq, _cum).
 import random as _r4
+def _zcity(x, y):
+    """ground height from the city mesh ONLY (2026-12-27): the scene ray-cast also hit shot 43's hidden route tube along the
+    street centre, so the zebra stripes were built as an arch up to 5 m high (the 'C-shaped' crossing)"""
+    ok, hp, _n, _i = city.ray_cast(Vector((x * SC, y * SC, 5.0)), Vector((0, 0, -1)))
+    return hp.z / SC if ok else _HJ0['ground']
+zat = _zcity
 _R = _r4.Random(44)
 
 # ---- 1) busier pavement: extra walkers on a jittered grid, kept apart from each other and from her ----
@@ -226,19 +232,4 @@ def _pre_d44():
         o = bpy.data.objects.get(nm)
         if o: o.hide_render = True
 
-# ---- debug view (2026-12-27): straight down over the crossing, d44 objects shown, stripe centres logged ----
-_Pz, _Tz, _Nz = _rframe(_UX)
-_ztop = camera('d44top', _mm(Vector((_Pz.x, _Pz.y, zat(_Pz.x, _Pz.y) + 45.0))), _mm(Vector((_Pz.x + 0.001, _Pz.y, zat(_Pz.x, _Pz.y)))), 35, 320.0)
-def _pre_d44top():
-    _pre_d44()
-    for o in bpy.data.objects:
-        if o.get('only') == 'd44': o.hide_render = False
-def _log_stripes():
-    from bpy_extras.object_utils import world_to_camera_view
-    bpy.context.view_layer.update()
-    for k_ in range(-5, 6):
-        c_ = _Pz + _Nz * k_; z_ = zat(c_.x, c_.y); w_ = Vector((c_.x * SC, c_.y * SC, z_ * SC))
-        v_ = world_to_camera_view(sc, cams['d44'], w_); log('stripe', k_, 'xy', round(c_.x, 2), round(c_.y, 2), 'z', round(z_, 3), 'img', round(v_.x * 1920), round((1 - v_.y) * 1080))
-_old44 = _pre_d44
-def _pre_d44_log(): _old44(); _log_stripes()
-PRE_RENDER = globals().setdefault('PRE_RENDER', {}); PRE_RENDER['d44'] = _pre_d44_log; PRE_RENDER['d44top'] = _pre_d44top
+PRE_RENDER = globals().setdefault('PRE_RENDER', {}); PRE_RENDER['d44'] = _pre_d44
