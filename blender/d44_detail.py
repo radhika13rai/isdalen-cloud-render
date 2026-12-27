@@ -142,15 +142,31 @@ def _emit(name, base, emit, strength):
     return m_
 M_TYRE = mat('tyre', 0x1c1c1e, 0.8)
 M_LAMPS = [_emit('headlamp', 0xfff1d6, 0xffe2b0, 6.0), _emit('taillamp', 0x9a1c1c, 0xff2a1a, 4.0), _emit('taxi_sign', 0xf2c040, 0xffc84a, 5.0)]
+def _rframe(u):
+    """v4i: the road bends - point and tangent on the real route centre line at station u (m along the street from _Q)"""
+    sd = _cum[_iq] + u
+    i_ = max(1, min(len(_RT) - 1, next((j for j in range(len(_cum)) if _cum[j] >= sd), len(_RT) - 1)))
+    a_, b_ = Vector((*_RT[i_ - 1], 0)), Vector((*_RT[i_], 0)); T_ = (b_ - a_); L_ = T_.length; T_ /= max(L_, 1e-9)
+    # smooth the tangent over neighbouring segments so lanes do not kink at polyline joints
+    j0, j1 = max(0, i_ - 3), min(len(_RT) - 1, i_ + 2); Ts = (Vector((*_RT[j1], 0)) - Vector((*_RT[j0], 0))).normalized()
+    P_ = a_ + T_ * max(0.0, min(L_, sd - _cum[i_ - 1])); return P_, Ts, Vector((-Ts.y, Ts.x, 0))
+def _road_at(u, v):
+    P_, T_, N_ = _rframe(u); p_ = P_ + N_ * (6.0 + v); return p_, T_
 def _veh(u, v, hd, key, taxi=False):
     objs, dims = _vh.load_vehicle(_VDIR, key, M_CRAY, M_WIN, M_TYRE, log=log)
-    p3 = _at(u, v); ang = math.atan2(_dR.y * hd, _dR.x * hd)
+    p_, T_ = _road_at(u, v); p3 = (p_.x, p_.y, zat(p_.x, p_.y)); ang = math.atan2(T_.y * hd, T_.x * hd)
     Mw = Matrix.Scale(SC, 4) @ Matrix.Translation(Vector((p3[0], p3[1], p3[2] + 0.02))) @ Matrix.Rotation(ang, 4, 'Z')
     L, W, H = dims; bm = bmesh.new(); mi = []
-    def lamp(x, y, z, sx, sy, sz, k):
-        r = bmesh.ops.create_cube(bm, size=1.0)['verts']
-        for vv in r: vv.co = Vector((x + vv.co.x * sx, y + vv.co.y * sy, z + vv.co.z * sz))
-        mi.extend([k] * 6)
+    def lamp(x, y, z, sx, sy, sz, k, round_=True):
+        if not round_:
+            r = bmesh.ops.create_cube(bm, size=1.0)['verts']
+            for vv in r: vv.co = Vector((x + vv.co.x * sx, y + vv.co.y * sy, z + vv.co.z * sz))
+            mi.extend([k] * 6); return
+        nf = len(bm.faces)                                                    # v4i: round lamps (user), a short disc facing along the car
+        r = bmesh.ops.create_cone(bm, cap_ends=True, segments=20, radius1=0.5, radius2=0.5, depth=1.0)['verts']
+        Ry = Matrix.Rotation(math.pi / 2, 3, 'Y'); d_ = min(sy, sz)
+        for vv in r: c_ = Ry @ vv.co; vv.co = Vector((x + c_.x * sx, y + c_.y * d_, z + c_.z * d_))
+        mi.extend([k] * (len(bm.faces) - nf))
     # lamp spots per model, set into the body (v4h: the Beetle's sat out in front of its rounded nose):
     # (head inset from nose, head half-spacing, head z, tail inset from back, tail half-spacing, tail z, lamp size)
     hx, hy, hz, tx, ty, tz, ls = {'beetle': (0.45, 0.52, 0.80, 0.30, 0.58, 0.78, 0.13), 'peugeot': (0.10, 0.62, 0.70, 0.08, 0.72, 0.76, 0.14),
@@ -159,7 +175,7 @@ def _veh(u, v, hd, key, taxi=False):
     for sgn in (-1, 1):
         lamp(L / 2 - hx, sgn * hy, hz, 0.14, ls * 1.3, ls, 0)                 # headlamps
         lamp(-L / 2 + tx, sgn * ty, tz, 0.14, ls, ls * 0.8, 1)                # tail lamps
-    if taxi: lamp(-0.25, 0, H + 0.08, 0.55, 0.28, 0.18, 2)
+    if taxi: lamp(-0.25, 0, H + 0.08, 0.55, 0.28, 0.18, 2, round_=False)
     me_ = bpy.data.meshes.new('lamps_' + key); bm.to_mesh(me_); bm.free()
     for m_ in M_LAMPS: me_.materials.append(m_)
     me_.polygons.foreach_set('material_index', np.array(mi, 'int32')); me_.update()
@@ -172,31 +188,33 @@ for u, v, hd, key, tx in ((-5.0, -1.7, 1, 'beetle', False), (8.5, -1.7, 1, 'opel
 log('d44 traffic placed')
 
 # ---- 4) road markings along the real road centre line (dashes), a zebra crossing ahead of the crowd ----
+#      v4i (user): paint lies flush on the asphalt (each corner on the road, no shadow), the crossing runs square across
+#      the road where it actually is (the street bends), and no centre dash runs through it
 M_PAINT = mat('road_paint', 0xe8e6df, 0.55)
 _pb4 = bmesh.new()
-def _flat(cx, cy, tx, ty, ln, wd):
-    z = zat(cx, cy) + 0.03; nx, ny = -ty, tx
-    vs = [_pb4.verts.new(((cx + tx * a * ln / 2 + nx * b * wd / 2) * SC, (cy + ty * a * ln / 2 + ny * b * wd / 2) * SC, z * SC)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+def _flat(c, t, ln, wd):
+    n_ = Vector((-t.y, t.x, 0)); vs = []
+    for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        q = c + t * (a * ln / 2) + n_ * (b * wd / 2); vs.append(_pb4.verts.new((q.x * SC, q.y * SC, (zat(q.x, q.y) + 0.004) * SC)))
     _pb4.faces.new(vs)
-_s0 = _cum[_iq]
-_sd = _s0 - 60.0
-while _sd < _s0 + 80.0:
-    i_ = max(1, min(len(_RT) - 1, next((j for j in range(len(_cum)) if _cum[j] >= _sd), len(_RT) - 1)))
-    a_, b_ = Vector((*_RT[i_ - 1], 0)), Vector((*_RT[i_], 0)); dd = (b_ - a_); seg = dd.length
-    if seg > 1e-6:
-        dd /= seg; p = a_ + dd * max(0.0, min(seg, _sd - _cum[i_ - 1])); _flat(p.x, p.y, dd.x, dd.y, 3.0, 0.15)
-    _sd += 9.0
-_zc = _Q + _dR * 19.0 - _nR * 6.0                                          # crossing, ~19 m ahead along the street
-for k_ in range(-4, 5):
-    p = _zc + _nR * (k_ * 1.0); _flat(p.x, p.y, _dR.x, _dR.y, 3.0, 0.5)
+_UX = 19.0                                                                  # crossing station
+for k_ in range(-7, 10):                                                    # a 3 m dash every 9 m, 63 m back to 81 m ahead
+    u_ = k_ * 9.0
+    if abs(u_ - _UX) < 4.5: continue
+    P_, T_, N_ = _rframe(u_); _flat(P_, T_, 3.0, 0.15)
+P_, T_, N_ = _rframe(_UX)
+for k_ in range(-5, 6):
+    _flat(P_ + N_ * (k_ * 1.0), T_, 3.0, 0.5)
 _pm = bpy.data.meshes.new('d44_paint'); _pb4.to_mesh(_pm); _pb4.free(); _pm.materials.append(M_PAINT)
-_po = bpy.data.objects.new('d44_paint', _pm); sc.collection.objects.link(_po); _po['only'] = 'd44'
+_po = bpy.data.objects.new('d44_paint', _pm); sc.collection.objects.link(_po); _po['only'] = 'd44'; _po.visible_shadow = False
 
 # ---- 5) at render time: road lighter and less mirror-like (it read as a black slab), no tree clumps in this frame ----
 def _pre_d44():
     b_ = M_ROAD.node_tree.nodes['Principled BSDF']; b_.inputs['Base Color'].default_value = lin(0x6a6e74)
     for nd in M_ROAD.node_tree.nodes:
         if nd.type == 'MAP_RANGE': nd.inputs['To Min'].default_value = 0.45; nd.inputs['To Max'].default_value = 0.8
+    for o in bpy.data.objects:                                              # v4i: lamp posts are not modelled, so their lights cast no shadows
+        if o.type == 'LIGHT' and o.name.startswith('d44_lamp'): o.data.use_shadow = False
     for nm in ('model_tree_crowns', 'model_tree_trunks'):
         o = bpy.data.objects.get(nm)
         if o: o.hide_render = True
