@@ -156,17 +156,16 @@ def _veh(u, v, hd, key, taxi=False):
     objs, dims = _vh.load_vehicle(_VDIR, key, M_CRAY, M_WIN, M_TYRE, log=log)
     p_, T_ = _road_at(u, v); p3 = (p_.x, p_.y, zat(p_.x, p_.y)); ang = math.atan2(T_.y * hd, T_.x * hd)
     Mw = Matrix.Scale(SC, 4) @ Matrix.Translation(Vector((p3[0], p3[1], p3[2] + 0.02))) @ Matrix.Rotation(ang, 4, 'Z')
-    L, W, H = dims; bm = bmesh.new(); mi = []
+    L, W, H = dims; bms = {0: bmesh.new(), 1: bmesh.new(), 2: bmesh.new()}   # v4j: one mesh per lamp kind (indices got mixed up)
     def lamp(x, y, z, sx, sy, sz, k, round_=True):
+        bm = bms[k]
         if not round_:
             r = bmesh.ops.create_cube(bm, size=1.0)['verts']
             for vv in r: vv.co = Vector((x + vv.co.x * sx, y + vv.co.y * sy, z + vv.co.z * sz))
-            mi.extend([k] * 6); return
-        nf = len(bm.faces)                                                    # v4i: round lamps (user), a short disc facing along the car
-        r = bmesh.ops.create_cone(bm, cap_ends=True, segments=20, radius1=0.5, radius2=0.5, depth=1.0)['verts']
+            return
+        r = bmesh.ops.create_cone(bm, cap_ends=True, segments=20, radius1=0.5, radius2=0.5, depth=1.0)['verts']   # round lamp (user)
         Ry = Matrix.Rotation(math.pi / 2, 3, 'Y'); d_ = min(sy, sz)
         for vv in r: c_ = Ry @ vv.co; vv.co = Vector((x + c_.x * sx, y + c_.y * d_, z + c_.z * d_))
-        mi.extend([k] * (len(bm.faces) - nf))
     # lamp spots per model, set into the body (v4h: the Beetle's sat out in front of its rounded nose):
     # (head inset from nose, head half-spacing, head z, tail inset from back, tail half-spacing, tail z, lamp size)
     hx, hy, hz, tx, ty, tz, ls = {'beetle': (0.45, 0.52, 0.80, 0.30, 0.58, 0.78, 0.13), 'peugeot': (0.10, 0.62, 0.70, 0.08, 0.72, 0.76, 0.14),
@@ -176,10 +175,10 @@ def _veh(u, v, hd, key, taxi=False):
         lamp(L / 2 - hx, sgn * hy, hz, 0.14, ls * 1.3, ls, 0)                 # headlamps
         lamp(-L / 2 + tx, sgn * ty, tz, 0.14, ls, ls * 0.8, 1)                # tail lamps
     if taxi: lamp(-0.25, 0, H + 0.08, 0.55, 0.28, 0.18, 2, round_=False)
-    me_ = bpy.data.meshes.new('lamps_' + key); bm.to_mesh(me_); bm.free()
-    for m_ in M_LAMPS: me_.materials.append(m_)
-    me_.polygons.foreach_set('material_index', np.array(mi, 'int32')); me_.update()
-    lo = bpy.data.objects.new('lamps_' + key, me_); sc.collection.objects.link(lo); objs = objs + [lo]
+    for k_, bm in bms.items():
+        if not bm.verts: bm.free(); continue
+        me_ = bpy.data.meshes.new(f'lamps{k_}_' + key); bm.to_mesh(me_); bm.free(); me_.materials.append(M_LAMPS[k_])
+        lo = bpy.data.objects.new(f'lamps{k_}_' + key, me_); sc.collection.objects.link(lo); objs = objs + [lo]
     for o in objs: o.matrix_world = Mw; o['only'] = 'd44'
 for u, v, hd, key, tx in ((-5.0, -1.7, 1, 'beetle', False), (8.5, -1.7, 1, 'opel', False), (14.5, -1.7, 1, 'peugeot', False),   # parked at the kerb
                           (4.0, -4.0, 1, 'peugeot', True), (-1.5, -4.0, 1, 'beetle', False), (23.0, -4.0, 1, 'opel', False),  # near lane: a Beetle behind the taxi (v4g)
