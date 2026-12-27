@@ -130,6 +130,7 @@ def ground_at(x, y):                                     # top of the paving / r
     d2 = (_GC[:, 0] - x) ** 2 + (_GC[:, 1] - y) ** 2; i = np.argsort(d2)[:6]
     return float(_GC[i, 2].max()) if d2[i[0]] < 4 else _HJ0['ground'] + 0.14
 _HJ0 = json.load(open(os.path.join(HERE, 'data', 'hotel_hordaheimen.json')))
+WALKERS = []                                             # every walker, for the motion scripts (arm, objects, heading, stride)
 def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0, at=None, face=None, sz=None, only=None, pose='walk', scl=1.0, umb=None):
     path = path or os.path.join(CHARS, '..', 'chars_street', name + '.glb')
     if not os.path.exists(path): log('no figure', path); return
@@ -165,6 +166,7 @@ def walker(name, s_, d_, heading, k, mat_=None, path=None, cases=False, side=0.0
         if o.parent is None and o is not arm: o.parent = proot
     if only:
         for o in objs: o['only'] = only
+    WALKERS.append(dict(arm=arm, objs=objs, face=(dx, dy), k=k, sz=sz if sz is not None else (0.8 if cases else 1.0), only=only, name=name))
     log('walker', name, round(x, 1), round(y, 1), round(z, 2)); return objs
 _PO = np.array(_HJ0['outline'])[:, :2]; _Le = [np.linalg.norm(_PO[(i + 1) % len(_PO)] - _PO[i]) for i in range(len(_PO))]; _ei = int(np.argmax(_Le))
 _a0, _b0 = _PO[_ei], _PO[(_ei + 1) % len(_PO)]; _t0 = (_b0 - _a0) / np.linalg.norm(_b0 - _a0); _o0 = np.array([_t0[1], -_t0[0]])
@@ -577,6 +579,8 @@ CALM = True; HANDLE = 5; CAP_ORBIT = 2.0
 if os.environ.get('DBG'): exec(open(os.environ['DBG']).read()); sys.exit(0)   # local debugging hook
 if os.environ.get('ANIM') and 'h4142' in ONLY:                 # shot 41 -> hidden cut -> shot 42 motion test
     exec(open(os.path.join(HERE, 'anim_h4142.py')).read())
+elif os.environ.get('ANIM') and 'd44' in ONLY:                 # shot 44 motion: she walks into the crowd and fades (user approved 2026-12-27)
+    exec(open(os.path.join(HERE, 'anim_d44.py')).read())
 elif os.environ.get('ANIM'):
     exec(open(os.path.join(HERE, 'anim_moves.py')).read())
 else:

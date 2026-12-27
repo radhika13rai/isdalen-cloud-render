@@ -158,7 +158,8 @@ def _rframe(u):
     P_ = a_ + T_ * max(0.0, min(L_, sd - _cum[i_ - 1])); return P_, Ts, Vector((-Ts.y, Ts.x, 0))
 def _road_at(u, v):
     P_, T_, N_ = _rframe(u); p_ = P_ + N_ * (6.0 + v); return p_, T_
-def _veh(u, v, hd, key, taxi=False):
+VEHS = []                                                                 # for the motion: (objects, u, v, heading, parked)
+def _veh(u, v, hd, key, taxi=False, parked=False):
     objs, dims = _vh.load_vehicle(_VDIR, key, M_CRAY, M_WIN, M_TYRE, log=log)
     p_, T_ = _road_at(u, v); p3 = (p_.x, p_.y, zat(p_.x, p_.y)); ang = math.atan2(T_.y * hd, T_.x * hd)
     Mw = Matrix.Scale(SC, 4) @ Matrix.Translation(Vector((p3[0], p3[1], p3[2] + 0.02))) @ Matrix.Rotation(ang, 4, 'Z')
@@ -186,10 +187,11 @@ def _veh(u, v, hd, key, taxi=False):
         me_ = bpy.data.meshes.new(f'lamps{k_}_' + key); bm.to_mesh(me_); bm.free(); me_.materials.append(M_LAMPS[k_])
         lo = bpy.data.objects.new(f'lamps{k_}_' + key, me_); sc.collection.objects.link(lo); objs = objs + [lo]
     for o in objs: o.matrix_world = Mw; o['only'] = 'd44'
+    VEHS.append(dict(objs=objs, u=u, v=v, hd=hd, parked=parked, key=key))
 for u, v, hd, key, tx in ((-5.0, -1.7, 1, 'beetle', False), (6.5, -1.7, 1, 'opel', False), (12.0, -1.7, 1, 'peugeot', False),   # parked at the kerb, clear of the crossing (v4m)
                           (4.0, -4.0, 1, 'peugeot', True), (-1.5, -4.0, 1, 'beetle', False), (25.0, -4.0, 1, 'opel', False),     # near lane
                           (7.5, -8.4, -1, 'bus', False), (-2.5, -8.4, -1, 'beetle', False), (-8.5, -8.4, -1, 'opel', False), (27.0, -8.4, -1, 'peugeot', True)):  # far lane
-    _veh(u, v, hd, key, tx)
+    _veh(u, v, hd, key, tx, parked=(v > -2.5))
 log('d44 traffic placed')
 
 # ---- 4) road markings along the real road centre line (dashes), a zebra crossing ahead of the crowd ----
