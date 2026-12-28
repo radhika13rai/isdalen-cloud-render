@@ -195,13 +195,15 @@ na = N.new('GeometryNodeInputNamedAttribute'); na.data_type = 'FLOAT'; na.inputs
 ci = N.new('GeometryNodeCollectionInfo'); ci.inputs['Collection'].default_value = gc; ci.inputs['Separate Children'].default_value = True; ci.inputs['Reset Children'].default_value = False
 ip = N.new('GeometryNodeInstanceOnPoints'); ip.inputs['Pick Instance'].default_value = True
 rr = N.new('FunctionNodeRandomValue'); rr.data_type = 'FLOAT_VECTOR'; rr.inputs['Min'].default_value = (-0.12, -0.12, 0); rr.inputs['Max'].default_value = (0.12, 0.12, 6.283)
-rs = N.new('FunctionNodeRandomValue'); rs.data_type = 'FLOAT'; rs.inputs[2].default_value = 0.55; rs.inputs[3].default_value = 1.35
-ri = N.new('FunctionNodeRandomValue'); ri.data_type = 'INT'; ri.inputs[4].default_value = 0; ri.inputs[5].default_value = 99
+def _rv_in(n, name): return next(x for x in n.inputs if x.name == name and x.enabled)      # Blender 4.5 and 5.x socket layouts
+def _rv_out(n): return next(x for x in n.outputs if x.enabled)
+rs = N.new('FunctionNodeRandomValue'); rs.data_type = 'FLOAT'; _rv_in(rs, 'Min').default_value = 0.55; _rv_in(rs, 'Max').default_value = 1.35
+ri = N.new('FunctionNodeRandomValue'); ri.data_type = 'INT'; _rv_in(ri, 'Min').default_value = 0; _rv_in(ri, 'Max').default_value = 99
 jn = N.new('GeometryNodeJoinGeometry')
 dmul = N.new('ShaderNodeMath'); dmul.operation = 'MULTIPLY'; dmul.inputs[1].default_value = 22
 L.new(gi.outputs[0], dp.inputs['Mesh']); L.new(na.outputs['Attribute'], dmul.inputs[0]); L.new(dmul.outputs[0], dp.inputs['Density'])
 L.new(dp.outputs['Points'], ip.inputs['Points']); L.new(ci.outputs[0], ip.inputs['Instance'])
-L.new(rr.outputs[0], ip.inputs['Rotation']); L.new(rs.outputs[1], ip.inputs['Scale']); L.new(ri.outputs[2], ip.inputs['Instance Index'])
+L.new(_rv_out(rr), ip.inputs['Rotation']); L.new(_rv_out(rs), ip.inputs['Scale']); L.new(_rv_out(ri), ip.inputs['Instance Index'])
 L.new(gi.outputs[0], jn.inputs[0]); L.new(ip.outputs[0], jn.inputs[0]); L.new(jn.outputs[0], go.inputs[0])
 gm = ter.modifiers.new('grass', 'NODES'); gm.node_group = ng
 
