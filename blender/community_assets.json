@@ -260,5 +260,85 @@
    "http://files.makehumancommunity.org/sites/default/files/skins/1968/181636911/lightskinfemale_natural_makeup.mhmat",
    "http://files.makehumancommunity.org/sites/default/files/skins/1968/1946877117/young_lightskinned_female_diffuse4.png"
   ]
+ },
+ "dress_shift": {
+  "nid": "1724",
+  "title": "Shift Dress",
+  "author": "MargaretToigo",
+  "license": "CC0",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/2143449513/dress_shift.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1207579778/dress_shift.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1198588559/dress_shift.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/909870949/ShiftDress.png"
+  ]
+ },
+ "elvs_hippydress1": {
+  "nid": "1515",
+  "title": "Elvs simple 60s Dress1",
+  "author": "Elvaerwyn",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/444970772/elvs_hippydress1.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/370778555/elvs_hippydress1.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/809481600/normal1.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/2049069776/elvs_hippydress1.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/2512/389927012/hippydresstex4.png"
+  ]
+ },
+ "f_dress_01": {
+  "nid": "343",
+  "title": "F Dress 01",
+  "author": "Mindfront",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1930881294/f_dress_01.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1578061102/f_dress_01.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/2037000557/F_Dress_01_SPEC.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1222706213/F_Dress_01_NRM.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/402569371/f_dress_01.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1831523790/F_Dress_01.png"
+  ]
+ },
+ "f_coat_duffle": {
+  "nid": "861",
+  "title": "F Coat Duffle",
+  "author": "Mindfront",
+  "license": "CC-BY",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1617459612/f_coat_duffle.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1304182486/f_coat_duffle.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/884837715/F_Coat_Duffle_SPEC.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/2086233499/F_Coat_Duffle_NRM.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/1400016613/f_coat_duffle.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1422/424939449/F_Coat_Duffle.png"
+  ]
+ },
+ "shoes_loafers_f": {
+  "nid": "1741",
+  "title": "Women's Loafers",
+  "author": "MargaretToigo",
+  "license": "CC0",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1893238737/shoes_loafers_f.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1598212986/shoes_loafers_f.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/136643503/Loafers-spec.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1491863854/LoafersNORM.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1133297375/shoes_loafers_f.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1749011617/LoafersF.png"
+  ]
+ },
+ "peeptoepumps": {
+  "nid": "1039",
+  "title": "Peep-toe Pumps",
+  "author": "MargaretToigo",
+  "license": "CC0",
+  "urls": [
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/493524815/peeptoepumps.obj",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1586421412/peeptoepumps.mhmat",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1642696027/PeeptoePump_spec.png",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/1023079303/peeptoepumps.mhclo",
+   "http://files.makehumancommunity.org/sites/default/files/clothes/1968/30797949/PeeptoePump_diff.png"
+  ]
  }
 }

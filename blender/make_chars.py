@@ -196,6 +196,11 @@ if os.environ.get('CHARSET') == 'street':   # 2026-12-14: distinct passers-by fo
   })
 if os.environ.get('CHARSET') == 'mannequin':  # 2026-12-24: bare full human body (no clothes, hair, eyes) for the puppet-bank mannequin
   CHARS = {'mannequin': dict(macro=dict(gender=1.0, age=0.5, muscle=0.62, weight=0.5, height=0.6, proportions=0.7), clothes=[], skin=[], hair=[], brows='', bare=True)}
+if os.environ.get('CHARSET') == 'isdal3':  # 2026-12-28: new Isdal film - white-mannequin woman, dark 1970 dress + light coat; four outfit options to compare
+  W = dict(gender=0.0, age=0.6, muscle=0.45, weight=0.42, height=0.45, proportions=0.7)
+  CHARS = {k: dict(macro=W, clothes=c, skin=[], hair=['bob02', 'bob01'], brows='', parts=('hair',)) for k, c in {
+    'w_a': ['dress_shift', 'coat', 'shoes_loafers_f'], 'w_b': ['elvs_hippydress1', 'f_coat_duffle', 'peeptoepumps'],
+    'w_c': ['f_dress_01', 'coat', 'peeptoepumps'], 'w_d': ['dress_shift', 'f_coat_duffle', 'shoes_loafers_f']}.items()}
 report = {}
 for name, spec in CHARS.items():
   clear()
@@ -210,7 +215,7 @@ for name, spec in CHARS.items():
     HS.add_mhclo_asset(p, body, asset_type='Clothes', subdiv_levels=0); got.append(c)
   sk = first_asset(spec['skin'], 'skins', '.mhmat') if spec['skin'] else None
   if sk: HS.set_character_skin(sk, body, skin_type='GAMEENGINE'); got.append('skin:' + os.path.basename(sk))
-  for kind, names, at in () if spec.get('bare') else (('eyes', ['brown', 'high-poly', 'low-poly'], 'Eyes'), ('hair', spec['hair'], 'Hair'), ('eyebrows', [spec['brows'], 'eyebrow001'], 'Eyebrows'), ('eyelashes', ['eyelashes01', 'eyelashes02'], 'Eyelashes')):
+  for kind, names, at in () if spec.get('bare') else tuple(x for x in (('eyes', ['brown', 'high-poly', 'low-poly'], 'Eyes'), ('hair', spec['hair'], 'Hair'), ('eyebrows', [spec['brows'], 'eyebrow001'], 'Eyebrows'), ('eyelashes', ['eyelashes01', 'eyelashes02'], 'Eyelashes')) if x[0] in spec.get('parts', (x[0],))):
     p = first_asset(names, kind, '.mhclo')
     if p:
       try: HS.add_mhclo_asset(p, body, asset_type=at, subdiv_levels=0, material_type='MAKESKIN'); got.append(kind + ':' + os.path.basename(p))
