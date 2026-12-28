@@ -327,16 +327,32 @@ CAMP = [o.matrix_world.translation.copy() for o in bpy.data.objects if o.type ==
 for e_ in SNOWS:
     bm = _bm2.new(); bm.from_mesh(e_.data); mw = e_.matrix_world
     _bm2.ops.delete(bm, geom=[v for v in bm.verts if min(((mw @ v.co - c) * Vector((1, 1, 0))).length for c in CAMP) < 1.6], context='VERTS')   # a clear column round each lens, so falling snow never reaches it; bm.to_mesh(e_.data); bm.free()
+def INTRO_GLARE(on):
+  """Fog-glow glare in the compositor; works in Blender 4.5 (scene.node_tree) and 5.x (compositing_node_group)."""
+  if bpy.app.version < (5, 0, 0):
+    sc.use_nodes = on
+    if on and not sc.node_tree.nodes.get('Glare'):
+      nt_ = sc.node_tree; rl_ = nt_.nodes.get('Render Layers') or nt_.nodes.new('CompositorNodeRLayers'); co_ = nt_.nodes.get('Composite') or nt_.nodes.new('CompositorNodeComposite')
+      gl_ = nt_.nodes.new('CompositorNodeGlare'); gl_.name = 'Glare'; gl_.glare_type = 'FOG_GLOW'; gl_.quality = 'HIGH'; gl_.size = 8; gl_.threshold = 4.0
+      nt_.links.new(rl_.outputs['Image'], gl_.inputs['Image']); nt_.links.new(gl_.outputs['Image'], co_.inputs['Image'])
+    return
+  if not on: sc.compositing_node_group = None; return
+  ng = bpy.data.node_groups.get('intro_glare')
+  if ng is None:
+    ng = bpy.data.node_groups.new('intro_glare', 'CompositorNodeTree'); ng.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+    rl_ = ng.nodes.new('CompositorNodeRLayers'); go_ = ng.nodes.new('NodeGroupOutput'); gl_ = ng.nodes.new('CompositorNodeGlare')
+    for nm, v in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 4.0), ('Size', 0.5)):
+      if nm in gl_.inputs:
+        try: gl_.inputs[nm].default_value = v
+        except Exception as e: print('[glare]', nm, e)
+    ng.links.new(rl_.outputs['Image'], gl_.inputs['Image']); ng.links.new(gl_.outputs['Image'], go_.inputs[0])
+  sc.compositing_node_group = ng
 def F_INTRO(k):
     if PH is not None:
         bpy.data.lights['flash'].energy = 5000.0 if k == 'i04f' else 0.0
         for o in [PH] + objs_of(PH) + list(sgo): o.hide_render = k not in ('i04', 'i04f')     # he is only in the wide shot
         FB_.hide_render = k != 'i04f'
-        sc.use_nodes = k == 'i04f'          # a real flash blooms: soft glare round the bulb in the flash frame only
-        if k == 'i04f' and not sc.node_tree.nodes.get('Glare'):
-            nt_ = sc.node_tree; rl_ = nt_.nodes.get('Render Layers') or nt_.nodes.new('CompositorNodeRLayers'); co_ = nt_.nodes.get('Composite') or nt_.nodes.new('CompositorNodeComposite')
-            gl_ = nt_.nodes.new('CompositorNodeGlare'); gl_.name = 'Glare'; gl_.glare_type = 'FOG_GLOW'; gl_.quality = 'HIGH'; gl_.size = 8; gl_.threshold = 4.0
-            nt_.links.new(rl_.outputs['Image'], gl_.inputs['Image']); nt_.links.new(gl_.outputs['Image'], co_.inputs['Image'])
+        INTRO_GLARE(k == 'i04f')            # a real flash blooms: soft glare round the bulb in the flash frame only
 _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
 _tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_INTRO(k)")
 assert 'F_INTRO(k)' in _tail
