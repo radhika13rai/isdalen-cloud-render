@@ -680,6 +680,32 @@ if DUSK:
         me_ = bpy.data.meshes.new('rain'); rb.to_mesh(me_); rb.free(); me_.materials.append(M_RAIN); ro_ = bpy.data.objects.new('rain', me_)
         ro_.visible_shadow = False; sc.collection.objects.link(ro_); log('dusk: drizzle')
 cy = sc.cycles; r.engine = 'CYCLES'; cy.samples = SAMPLES; cy.use_denoising = True; cy.max_bounces = 6
+# ---- shot 79 effects test (user 2026-12-29, from the '13 keywords' Short): aerial perspective + volumetric light ----
+if DUSK and any(k.startswith('d79') for k in ONLY) and os.environ.get('FX', '1') == '1':
+    def _vbox(name, c, size, dens, col, aniso):
+        bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.name = name; o.scale = size; o.location = c
+        m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.remove(nt.nodes['Principled BSDF'])
+        pv = nt.nodes.new('ShaderNodePrincipledVolume'); pv.inputs['Density'].default_value = dens
+        pv.inputs['Color'].default_value = col; pv.inputs['Anisotropy'].default_value = aniso
+        nt.links.new(pv.outputs['Volume'], nt.nodes['Material Output'].inputs['Volume']); o.data.materials.append(m)
+        o.visible_shadow = False; return o
+    # aerial perspective: thin blue-grey dusk haze over the whole model, about 3 km visibility (0.65 per model metre)
+    _vbox('haze_city', ((x0 + x1) / 2, (y0 + y1) / 2, BZ + 0.15), (x1 - x0, y1 - y0, 0.3), 0.65, lin(0x8796b8), 0.2)
+    # volumetric light: damp evening air around the hotel, denser, so its windows and the street lamps throw soft halos
+    _hx = [p.x for p in pts_]; _hy = [p.y for p in pts_]
+    _vbox('mist_hotel', ((min(_hx) + max(_hx)) / 2, (min(_hy) + max(_hy)) / 2, BZ + 0.035),
+          (max(_hx) - min(_hx) + 80 * SC, max(_hy) - min(_hy) + 80 * SC, 0.07), 4.0, lin(0xc9cfdc), 0.45)
+    cy.volume_bounces = 1
+    for k_, v_ in (('volume_step_rate', 1.0), ('volume_max_steps', 256)):
+        if hasattr(cy, k_): setattr(cy, k_, v_)
+    # bloom: a soft fog glow on the brightest lights only
+    _g = bpy.data.node_groups.new('d79_glow', 'CompositorNodeTree'); _g.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+    _rl = _g.nodes.new('CompositorNodeRLayers'); _gl = _g.nodes.new('CompositorNodeGlare'); _go = _g.nodes.new('NodeGroupOutput')
+    for k_, v_ in (('Type', 'Fog Glow'), ('Quality', 'High'), ('Threshold', 1.0), ('Size', 0.5)):
+        if k_ in _gl.inputs: _gl.inputs[k_].default_value = v_
+    _g.links.new(_rl.outputs['Image'], _gl.inputs['Image']); _g.links.new(_gl.outputs['Image'], _go.inputs['Image'])
+    sc.compositing_node_group = _g; r.compositor_device = 'CPU'
+    log('d79 fx: haze + hotel mist + glow')
 cy.device = 'CPU'
 if os.environ.get('GPU'):                                   # Kaggle GPU runs (user 2026-12-29)
     pr_ = bpy.context.preferences.addons['cycles'].preferences
