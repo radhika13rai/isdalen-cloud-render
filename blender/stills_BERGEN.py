@@ -608,7 +608,17 @@ if DUSK:
         me_ = bpy.data.meshes.new('rain'); rb.to_mesh(me_); rb.free(); me_.materials.append(M_RAIN); ro_ = bpy.data.objects.new('rain', me_)
         ro_.visible_shadow = False; sc.collection.objects.link(ro_); log('dusk: drizzle')
 cy = sc.cycles; r.engine = 'CYCLES'; cy.samples = SAMPLES; cy.use_denoising = True; cy.max_bounces = 6
-cy.device = 'CPU'; r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_percentage = int(os.environ.get('PCT', '100'))
+cy.device = 'CPU'
+if os.environ.get('GPU'):                                   # Kaggle GPU runs (user 2026-12-29)
+    pr_ = bpy.context.preferences.addons['cycles'].preferences
+    for kind_ in ('OPTIX', 'CUDA'):
+        try:
+            pr_.compute_device_type = kind_; pr_.get_devices(); devs_ = [d for d in pr_.devices if d.type == kind_]
+            if devs_:
+                for d in pr_.devices: d.use = d.type == kind_
+                cy.device = 'GPU'; log('GPU', kind_, [d.name for d in devs_]); break
+        except Exception as e_: log('no', kind_, e_)
+r.resolution_x, r.resolution_y = 1920, 1080; r.resolution_percentage = int(os.environ.get('PCT', '100'))
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
 os.makedirs(OUT, exist_ok=True)
 MOVES = {'b01': (6.0, dict(orbit=6, push=0.04)), 'b02': (5.0, dict(right0=-0.05, right=0.1)), 'b03': (5.0, dict(orbit=8)), 'b04': (5.0, dict(right0=-0.004, right=0.008))}
