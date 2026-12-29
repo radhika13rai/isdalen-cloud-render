@@ -465,7 +465,7 @@ if DUSK:
 
 # ---- d79 dusk harbour (user 2026-12-29): random lit windows, dark wet water, sky glow at the horizon ----
 LIT_T = float(os.environ.get('LIT_T', '0'))          # seconds into the shot: windows with lit_t <= LIT_T are on
-if DUSK and 'd79' in ONLY:                           # kept off the approved d44 look
+if DUSK and any(k.startswith('d79') for k in ONLY):  # kept off the approved d44 look
     nt_ = M_WIN.node_tree; b_ = nt_.nodes['Principled BSDF']
     at_ = nt_.nodes.new('ShaderNodeAttribute'); at_.attribute_type = 'GEOMETRY'; at_.attribute_name = 'lit_t'
     tv_ = nt_.nodes.new('ShaderNodeValue'); tv_.name = 'lit_now'; tv_.outputs[0].default_value = LIT_T
@@ -496,11 +496,18 @@ if DUSK and 'd79' in ONLY:                           # kept off the approved d44
     log('dusk: random lit windows at t =', LIT_T)
     # hotel stands out (user 2026-12-29): every hotel window lit bright; within 100 m every window lit the same colour and
     # strength as the hotel's, and street lamps light the walls and lanes around it
-    HOT_COL, HOT_K, HOT_R = lin(0xffb854), 14.0, 100.0 * SC
+    HOT_COL, HOT_K = lin(0xffb854), 14.0
+    HOT_R = float(os.environ.get('HOT_R', '5')) * SC       # user 2026-12-29: 5 m around the hotel (was 100 m), measured from its walls
     bpy.context.view_layer.update()
     hg_ = [o for o in bpy.data.objects if o.name.startswith(('hotel_lit_glass', 'hotel_glass'))]
     pts_ = [o.matrix_world @ Vector(c) for o in hg_ for c in o.bound_box]
     HC = sum(pts_, Vector()) / len(pts_); log('hotel centre', tuple(round(v, 4) for v in HC))
+    _hj = json.load(open(os.path.join(HERE, 'data', 'hotel_hordaheimen.json'))); _op = np.array(_hj['outline'], float) * SC
+    _ed = [(i, np.linalg.norm(_op[(i + 1) % len(_op)] - _op[i])) for i in range(len(_op)) if _hj['street'][i]]
+    _i0 = max(_ed, key=lambda e: e[1])[0]; HT = _op[(_i0 + 1) % len(_op)] - _op[_i0]; HT /= np.linalg.norm(HT); HO = np.array([-HT[1], HT[0]])
+    _u, _v = _op @ HT, _op @ HO; HU = ((_u.min() + _u.max()) / 2, (_u.max() - _u.min()) / 2); HVv = ((_v.min() + _v.max()) / 2, (_v.max() - _v.min()) / 2)
+    def wall_dist(xy):                                     # distance from the hotel's footprint rectangle (0 inside)
+        du = np.maximum(np.abs(xy @ HT - HU[0]) - HU[1], 0); dv = np.maximum(np.abs(xy @ HO - HVv[0]) - HVv[1], 0); return np.hypot(du, dv)
     lg = bpy.data.materials.get('hotel_lit_glass')
     if lg:
         lb_ = lg.node_tree.nodes['Principled BSDF']
@@ -509,11 +516,16 @@ if DUSK and 'd79' in ONLY:                           # kept off the approved d44
         for o in hg_:
             if o.name.startswith('hotel_glass'): o.data.materials.clear(); o.data.materials.append(lg)
     # windows near the hotel: mask by distance in the window shader
-    gp_ = nt_.nodes.new('ShaderNodeNewGeometry'); hv_ = nt_.nodes.new('ShaderNodeCombineXYZ')
-    hv_.inputs[0].default_value, hv_.inputs[1].default_value, hv_.inputs[2].default_value = HC.x, HC.y, 0.0
-    fl_ = nt_.nodes.new('ShaderNodeVectorMath'); fl_.operation = 'MULTIPLY'; fl_.inputs[1].default_value = (1, 1, 0)
-    nt_.links.new(gp_.outputs['Position'], fl_.inputs[0])
-    dv_ = nt_.nodes.new('ShaderNodeVectorMath'); dv_.operation = 'DISTANCE'; nt_.links.new(fl_.outputs[0], dv_.inputs[0]); nt_.links.new(hv_.outputs[0], dv_.inputs[1])
+    gp_ = nt_.nodes.new('ShaderNodeNewGeometry'); ax_ = []
+    for axis, (cen, half) in ((HT, HU), (HO, HVv)):
+        dt_ = nt_.nodes.new('ShaderNodeVectorMath'); dt_.operation = 'DOT_PRODUCT'; dt_.inputs[1].default_value = (float(axis[0]), float(axis[1]), 0.0)
+        nt_.links.new(gp_.outputs['Position'], dt_.inputs[0])
+        sb_ = nt_.nodes.new('ShaderNodeMath'); sb_.operation = 'SUBTRACT'; sb_.inputs[1].default_value = float(cen); nt_.links.new(dt_.outputs['Value'], sb_.inputs[0])
+        ab_ = nt_.nodes.new('ShaderNodeMath'); ab_.operation = 'ABSOLUTE'; nt_.links.new(sb_.outputs[0], ab_.inputs[0])
+        s2_ = nt_.nodes.new('ShaderNodeMath'); s2_.operation = 'SUBTRACT'; s2_.inputs[1].default_value = float(half); nt_.links.new(ab_.outputs[0], s2_.inputs[0])
+        mx_ = nt_.nodes.new('ShaderNodeMath'); mx_.operation = 'MAXIMUM'; mx_.inputs[1].default_value = 0.0; nt_.links.new(s2_.outputs[0], mx_.inputs[0]); ax_.append(mx_)
+    cx_ = nt_.nodes.new('ShaderNodeCombineXYZ'); nt_.links.new(ax_[0].outputs[0], cx_.inputs[0]); nt_.links.new(ax_[1].outputs[0], cx_.inputs[1])
+    dv_ = nt_.nodes.new('ShaderNodeVectorMath'); dv_.operation = 'LENGTH'; nt_.links.new(cx_.outputs[0], dv_.inputs[0])
     nr_ = nt_.nodes.new('ShaderNodeMath'); nr_.operation = 'LESS_THAN'; nr_.inputs[1].default_value = HOT_R; nt_.links.new(dv_.outputs['Value'], nr_.inputs[0])
     cm_ = nt_.nodes.new('ShaderNodeMix'); cm_.data_type = 'RGBA'; nt_.links.new(nr_.outputs[0], cm_.inputs[0])
     nt_.links.new(ramp_.outputs['Color'], cm_.inputs[6]); cm_.inputs[7].default_value = HOT_COL   # Mix sockets by index: names repeat per data type
@@ -522,10 +534,10 @@ if DUSK and 'd79' in ONLY:                           # kept off the approved d44
     nt_.links.new(k_.outputs[0], sm_.inputs[2]); sm_.inputs[3].default_value = HOT_K
     nt_.links.new(sm_.outputs[0], b_.inputs['Emission Strength'])
     # street lamps on the roads and footpaths within 100 m, about 15 m apart, 5 m up
-    fc_ = V[Fc].mean(1); rd_ = np.isin(Mi, (4, 5)) & (np.hypot(fc_[:, 0] - HC.x, fc_[:, 1] - HC.y) < HOT_R)
+    fc_ = V[Fc].mean(1); rd_ = np.isin(Mi, (4, 5)) & (wall_dist(fc_[:, :2]) < HOT_R); LSP = min(15.0 * SC, max(4.0 * SC, HOT_R))
     kept_ = []
     for c_ in fc_[rd_][np.random.default_rng(3).permutation(int(rd_.sum()))]:
-        if all(np.hypot(*(c_[:2] - k2[:2])) > 15.0 * SC for k2 in kept_): kept_.append(c_)
+        if all(np.hypot(*(c_[:2] - k2[:2])) > LSP for k2 in kept_): kept_.append(c_)
     M_LAMP = bpy.data.materials.new('street_lamp'); M_LAMP.use_nodes = True; _lb = M_LAMP.node_tree.nodes['Principled BSDF']
     _lb.inputs['Emission Color'].default_value = HOT_COL; _lb.inputs['Emission Strength'].default_value = 30.0
     for i, c_ in enumerate(kept_):
@@ -569,6 +581,7 @@ camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - 
 
 _DV = _m + _t * DOOR_S + Vector((0, 0, _G))                   # main door, facade line, floor level
 def _LV(u, v, z): return _DV + _t * u - _o * v + Vector((0, 0, z))
+camera('d79b', _mm(_m + _o * 34 + _t * 12 + Vector((0, 0, _G + 30))), _mm(_m + _t * 2 + Vector((0, 0, _G + 8))), 35, 120.0, _mm(_m + Vector((0, 0, _G + 8))))   # v5 shot 79, second angle (user 2026-12-29): high over the street, facing the hotel's lit front
 camera('h41', _mm(_LV(2.6, 4.4, 1.45)), _mm(_LV(-2.0, 3.3, 1.35)), 24, 260.0, _mm(_LV(-2.0, 3.9, 1.2)))   # reception, side on: her at the desk
 _W = _DV + _o * 1.0 + _t * 0.45
 if DUSK:
