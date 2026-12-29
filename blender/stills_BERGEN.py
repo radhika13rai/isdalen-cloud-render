@@ -241,7 +241,7 @@ if len(WF):
 # 2) houses
 HV, HF, HM, HL = [], [], [], []      # HL: per face, when its window lamp comes on (s); -1 = stays dark
 def poly(pts, m):
-    HF.append([sum(len(v) for v in HV) + i for i in range(len(pts))]); HV.append(np.asarray(pts, 'float32')); HM.append(m)
+    HF.append([sum(len(v) for v in HV) + i for i in range(len(pts))]); HV.append(np.asarray(pts, 'float32')); HM.append(m); HL.append(-1.0)
 _cube = np.array([[x, y, z] for z in (0, 1) for y in (-.5, .5) for x in (-.5, .5)], 'float32')
 _cf = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]
 def obox(o, t, n, s, d, z, w, dep, hh, m):
