@@ -513,8 +513,26 @@ if DUSK and any(k.startswith('d79') for k in ONLY):  # kept off the approved d44
         lb_ = lg.node_tree.nodes['Principled BSDF']
         for l_ in list(lb_.inputs['Emission Color'].links): lg.node_tree.links.remove(l_)
         lb_.inputs['Emission Color'].default_value = HOT_COL; lb_.inputs['Emission Strength'].default_value = HOT_K
+        # user 2026-12-29: about 30 % of the hotel's windows stay dark, picked at random per window (connected glass piece)
+        dg_ = next((o.data.materials[0] for o in hg_ if o.name.startswith('hotel_glass') and o.data.materials), None)
+        rw_ = _rnd.Random(407); n_on = n_off = 0
         for o in hg_:
-            if o.name.startswith('hotel_glass'): o.data.materials.clear(); o.data.materials.append(lg)
+            o.data.materials.clear(); o.data.materials.append(lg)
+            if dg_: o.data.materials.append(dg_)
+            bm_ = bmesh.new(); bm_.from_mesh(o.data); bm_.faces.ensure_lookup_table(); seen_ = set()
+            for f0 in bm_.faces:
+                if f0.index in seen_: continue
+                isl_, st_ = [], [f0]; seen_.add(f0.index)
+                while st_:
+                    f = st_.pop(); isl_.append(f)
+                    for e in f.edges:
+                        for g in e.link_faces:
+                            if g.index not in seen_: seen_.add(g.index); st_.append(g)
+                off_ = dg_ is not None and rw_.random() < 0.30
+                for f in isl_: f.material_index = 1 if off_ else 0
+                n_off += off_; n_on += not off_
+            bm_.to_mesh(o.data); bm_.free()
+        log('hotel windows lit', n_on, 'dark', n_off)
     # windows near the hotel: mask by distance in the window shader
     gp_ = nt_.nodes.new('ShaderNodeNewGeometry'); ax_ = []
     for axis, (cen, half) in ((HT, HU), (HO, HVv)):
@@ -581,7 +599,7 @@ camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - 
 
 _DV = _m + _t * DOOR_S + Vector((0, 0, _G))                   # main door, facade line, floor level
 def _LV(u, v, z): return _DV + _t * u - _o * v + Vector((0, 0, z))
-camera('d79b', _mm(_m + _o * 34 + _t * 12 + Vector((0, 0, _G + 30))), _mm(_m + _t * 2 + Vector((0, 0, _G + 8))), 35, 120.0, _mm(_m + Vector((0, 0, _G + 8))))   # v5 shot 79, second angle (user 2026-12-29): high over the street, facing the hotel's lit front
+camera('d79b', _mm(_m + _o * 60 + _t * 14 + Vector((0, 0, _G + 50))), _mm(_m + _t * 2 + Vector((0, 0, _G + 8))), 40, 160.0, _mm(_m + Vector((0, 0, _G + 8))))   # v5 shot 79, second angle (user 2026-12-29): high over the street, facing the hotel's lit front
 camera('h41', _mm(_LV(2.6, 4.4, 1.45)), _mm(_LV(-2.0, 3.3, 1.35)), 24, 260.0, _mm(_LV(-2.0, 3.9, 1.2)))   # reception, side on: her at the desk
 _W = _DV + _o * 1.0 + _t * 0.45
 if DUSK:
