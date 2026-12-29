@@ -1,0 +1,61 @@
+name: blend-anim
+# Renders frame chunks of a user .blend kept as an encrypted release file (user's scene stays private).
+on:
+  workflow_dispatch:
+    inputs:
+      tag: {default: 'src-shot01'}
+      asset: {default: 'shot01.blend.enc'}
+      shot: {default: 'shot01'}
+      samples: {default: '128'}
+      chunks: {default: '["1-4"]'}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        frames: ${{ fromJSON(github.event.inputs.chunks) }}
+    name: ${{ github.event.inputs.shot }} ${{ matrix.frames }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: blc
+        with: {path: bl, key: blender-5.3-linux-v1}
+      - name: Blender 5.3
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo swapoff -a || true; sudo fallocate -l 12G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 >/dev/null && sudo swapon /swapfile2
+          sudo apt-get -qq update && sudo apt-get -qq install -y libxi6 libxkbcommon0 libsm6 libxrender1 libgl1 libxxf86vm1 libxfixes3 libegl1 >/dev/null
+          if [ ! -x bl/blender ]; then
+            sleep $((RANDOM % 60))
+            for i in $(seq 1 8); do
+              for M in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release https://ftp.halifax.rwth-aachen.de/blender/release; do
+                V=$(curl -s --max-time 60 $M/Blender5.3/ | grep -oE 'blender-5\.3\.[0-9]+-linux-x64\.tar\.xz' | sort -V | tail -1)
+                [ -n "$V" ] && curl -sL --max-time 600 $M/Blender5.3/$V -o bl.tar.xz && tar xJf bl.tar.xz && mv blender-5.3.*-linux-x64 bl && break 2
+                rm -rf bl.tar.xz blender-5.3.*-linux-x64
+              done; sleep $((30 + RANDOM % 60))
+            done
+          fi
+          ./bl/blender --version | head -1
+      - name: Get scene
+        env: {GH_TOKEN: '${{ github.token }}', K: '${{ secrets.VOICE_KEY }}'}
+        run: |
+          gh release download ${{ github.event.inputs.tag }} -p ${{ github.event.inputs.asset }} -D src
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:K -in src/${{ github.event.inputs.asset }} -out src/scene.blend && rm src/*.enc && ls -la src
+      - name: Render frames
+        env: {FRAMES: '${{ matrix.frames }}', SAMP: '${{ github.event.inputs.samples }}'}
+        run: |
+          set -o pipefail
+          A=${FRAMES%-*}; B=${FRAMES#*-}; mkdir -p out
+          cat > set.py <<'PY'
+          import bpy, os
+          sc = bpy.context.scene; sc.cycles.samples = int(os.environ['SAMP']); sc.cycles.device = 'CPU'
+          sc.render.image_settings.file_format = 'PNG'; sc.render.filepath = os.path.join(os.getcwd(), 'out', 'f_')
+          print('[ba] scene', sc.name, sc.render.resolution_x, sc.render.resolution_y, sc.render.fps, sc.frame_start, sc.frame_end, sc.cycles.samples, sc.view_settings.look, flush=True)
+          PY
+          ./bl/blender -b --disable-autoexec -noaudio src/scene.blend --python-exit-code 1 -P set.py -s $A -e $B -a 2>&1 | grep --line-buffered -E "\[ba\]|Saved|Time:|Error|rror" | grep -v "^Fra" | tail -40
+          ls out | head
+      - uses: actions/upload-artifact@v4
+        with: {name: 'frames-${{ github.event.inputs.shot }}-${{ matrix.frames }}', path: out}
