@@ -685,7 +685,7 @@ if DUSK and any(k.startswith('d79') for k in ONLY) and os.environ.get('FX', '1')
     def _vbox(name, c, size, dens, col, aniso):
         bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.name = name; o.scale = size; o.location = c
         m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.remove(nt.nodes['Principled BSDF'])
-        pv = nt.nodes.new('ShaderNodePrincipledVolume'); pv.inputs['Density'].default_value = dens
+        pv = nt.nodes.new('ShaderNodeVolumePrincipled'); pv.inputs['Density'].default_value = dens
         pv.inputs['Color'].default_value = col; pv.inputs['Anisotropy'].default_value = aniso
         nt.links.new(pv.outputs['Volume'], nt.nodes['Material Output'].inputs['Volume']); o.data.materials.append(m)
         o.visible_shadow = False; return o
