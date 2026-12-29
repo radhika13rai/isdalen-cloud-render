@@ -470,6 +470,7 @@ def camera(name, loc, look, lens, fstop, focus=None):
 HC = (0, 0, 0.02)
 camera('b01', (-0.95, -1.2, 1.4), (0.08, 0.15, 0.0), 45, 4.0, HC)      # wide, high: over Nordnes towards Vågen, Bryggen and Fløyen
 camera('b02', (0.36, 0.46, 0.55), (0.0, 0.0, 0.01), 50, 4.0, HC)          # closer, high three-quarter from over the harbour
+camera('d79', (0.30, 0.42, 0.045), (0.0, 0.03, 0.012), 35, 5.6, (0.04, 0.08, 0.012))   # v5 shot 79: low over Vagen at dusk, the waterfront warehouses, hotel behind (2026-12-29)
 # close views worked out from the hotel's longest street front (from hotel_hordaheimen.json)
 _HJ = json.load(open(os.path.join(HERE, 'data', 'hotel_hordaheimen.json'))); _P = [Vector((x, y, 0)) for x, y in _HJ['outline']]; _n = len(_P)
 _ar = sum(_P[i].x * _P[(i + 1) % _n].y - _P[(i + 1) % _n].x * _P[i].y for i in range(_n)) / 2
