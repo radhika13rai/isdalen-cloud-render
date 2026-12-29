@@ -552,18 +552,24 @@ if DUSK and any(k.startswith('d79') for k in ONLY):  # kept off the approved d44
     nt_.links.new(k_.outputs[0], sm_.inputs[2]); sm_.inputs[3].default_value = HOT_K
     nt_.links.new(sm_.outputs[0], b_.inputs['Emission Strength'])
     # street lamps on the roads and footpaths within 100 m, about 15 m apart, 5 m up
-    fc_ = V[Fc].mean(1); rd_ = np.isin(Mi, (4, 5)) & (wall_dist(fc_[:, :2]) < HOT_R); LSP = min(15.0 * SC, max(4.0 * SC, HOT_R))
+    fc_ = V[Fc].mean(1); rd_ = np.isin(Mi, (5,) if ((Mi == 5) & (wall_dist(fc_[:, :2]) < HOT_R)).any() else (4, 5)) & (wall_dist(fc_[:, :2]) < HOT_R);   # footpaths first, not mid-road LSP = min(15.0 * SC, max(4.0 * SC, HOT_R))
     kept_ = []
     for c_ in fc_[rd_][np.random.default_rng(3).permutation(int(rd_.sum()))]:
         if all(np.hypot(*(c_[:2] - k2[:2])) > LSP for k2 in kept_): kept_.append(c_)
     M_LAMP = bpy.data.materials.new('street_lamp'); M_LAMP.use_nodes = True; _lb = M_LAMP.node_tree.nodes['Principled BSDF']
     _lb.inputs['Emission Color'].default_value = HOT_COL; _lb.inputs['Emission Strength'].default_value = 30.0
+    M_POST = mat('lamp_post', 0x2b2d30, 0.5)
     for i, c_ in enumerate(kept_):
         lp_ = Vector((float(c_[0]), float(c_[1]), float(c_[2]) + 5.0 * SC))
         ld = bpy.data.lights.new(f'street_{i}', 'POINT'); ld.energy = 1400 * SC * SC; ld.shadow_soft_size = 0.3 * SC; ld.color = HOT_COL[:3]
         ob = bpy.data.objects.new(f'street_{i}', ld); sc.collection.objects.link(ob); ob.location = lp_
         bpy.ops.mesh.primitive_uv_sphere_add(radius=0.35 * SC, segments=8, ring_count=6, location=lp_ + Vector((0, 0, 0.4 * SC)))
         bpy.context.object.name = f'street_bulb_{i}'; bpy.context.object.data.materials.append(M_LAMP)
+        # a thin dark cast-iron post from the pavement up to the lamp, with a small cap over the bulb (user 2026-12-29)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.09 * SC, depth=5.2 * SC, location=(lp_.x, lp_.y, float(c_[2]) + 2.6 * SC))
+        bpy.context.object.name = f'street_post_{i}'; bpy.context.object.data.materials.append(M_POST)
+        bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.5 * SC, radius2=0.12 * SC, depth=0.3 * SC, location=lp_ + Vector((0, 0, 0.85 * SC)))
+        bpy.context.object.name = f'street_cap_{i}'; bpy.context.object.data.materials.append(M_POST)
     log('d79: hotel windows', HOT_K, 'street lamps', len(kept_))
 
 # ---- cameras (model metres; 1 m here = 500 m in Bergen) ----
@@ -599,7 +605,7 @@ camera('b04', _mm(_m + _t * 14 + _o * 6.5 + Vector((0, 0, _G + 1.7))), _mm(_m - 
 
 _DV = _m + _t * DOOR_S + Vector((0, 0, _G))                   # main door, facade line, floor level
 def _LV(u, v, z): return _DV + _t * u - _o * v + Vector((0, 0, z))
-camera('d79b', _mm(_m + _o * 60 + _t * 14 + Vector((0, 0, _G + 50))), _mm(_m + _t * 2 + Vector((0, 0, _G + 8))), 40, 160.0, _mm(_m + Vector((0, 0, _G + 8))))   # v5 shot 79, second angle (user 2026-12-29): high over the street, facing the hotel's lit front
+camera('d79b', _mm(_m + _t * 46 + _o * 8 + Vector((0, 0, _G + 22))), _mm(_m - _t * 4 + _o * 1 + Vector((0, 0, _G + 6))), 30, 160.0, _mm(_m + Vector((0, 0, _G + 8))))   # v5 shot 79, second angle (user 2026-12-29): down the street along the hotel's lit front, door and ground floor in view
 camera('h41', _mm(_LV(2.6, 4.4, 1.45)), _mm(_LV(-2.0, 3.3, 1.35)), 24, 260.0, _mm(_LV(-2.0, 3.9, 1.2)))   # reception, side on: her at the desk
 _W = _DV + _o * 1.0 + _t * 0.45
 if DUSK:
