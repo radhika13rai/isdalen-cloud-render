@@ -494,6 +494,47 @@ if DUSK and 'd79' in ONLY:                           # kept off the approved d44
     wt_.links.new(tc_.outputs['Generated'], sp_.inputs[0]); mz_ = wt_.nodes.new('ShaderNodeMapRange'); mz_.inputs['From Min'].default_value = 0.0; mz_.inputs['From Max'].default_value = 0.6
     wt_.links.new(sp_.outputs['Z'], mz_.inputs['Value']); wt_.links.new(mz_.outputs['Result'], sk_.inputs['Fac']); wt_.links.new(sk_.outputs['Color'], bg.inputs['Color'])
     log('dusk: random lit windows at t =', LIT_T)
+    # hotel stands out (user 2026-12-29): every hotel window lit bright; within 100 m every window lit the same colour and
+    # strength as the hotel's, and street lamps light the walls and lanes around it
+    HOT_COL, HOT_K, HOT_R = lin(0xffb854), 14.0, 100.0 * SC
+    bpy.context.view_layer.update()
+    hg_ = [o for o in bpy.data.objects if o.name.startswith(('hotel_lit_glass', 'hotel_glass'))]
+    pts_ = [o.matrix_world @ Vector(c) for o in hg_ for c in o.bound_box]
+    HC = sum(pts_, Vector()) / len(pts_); log('hotel centre', tuple(round(v, 4) for v in HC))
+    lg = bpy.data.materials.get('hotel_lit_glass')
+    if lg:
+        lb_ = lg.node_tree.nodes['Principled BSDF']
+        for l_ in list(lb_.inputs['Emission Color'].links): lg.node_tree.links.remove(l_)
+        lb_.inputs['Emission Color'].default_value = HOT_COL; lb_.inputs['Emission Strength'].default_value = HOT_K
+        for o in hg_:
+            if o.name.startswith('hotel_glass'): o.data.materials.clear(); o.data.materials.append(lg)
+    # windows near the hotel: mask by distance in the window shader
+    gp_ = nt_.nodes.new('ShaderNodeNewGeometry'); hv_ = nt_.nodes.new('ShaderNodeCombineXYZ')
+    hv_.inputs[0].default_value, hv_.inputs[1].default_value, hv_.inputs[2].default_value = HC.x, HC.y, 0.0
+    fl_ = nt_.nodes.new('ShaderNodeVectorMath'); fl_.operation = 'MULTIPLY'; fl_.inputs[1].default_value = (1, 1, 0)
+    nt_.links.new(gp_.outputs['Position'], fl_.inputs[0])
+    dv_ = nt_.nodes.new('ShaderNodeVectorMath'); dv_.operation = 'DISTANCE'; nt_.links.new(fl_.outputs[0], dv_.inputs[0]); nt_.links.new(hv_.outputs[0], dv_.inputs[1])
+    nr_ = nt_.nodes.new('ShaderNodeMath'); nr_.operation = 'LESS_THAN'; nr_.inputs[1].default_value = HOT_R; nt_.links.new(dv_.outputs['Value'], nr_.inputs[0])
+    cm_ = nt_.nodes.new('ShaderNodeMix'); cm_.data_type = 'RGBA'; nt_.links.new(nr_.outputs[0], cm_.inputs[0])
+    nt_.links.new(ramp_.outputs['Color'], cm_.inputs[6]); cm_.inputs[7].default_value = HOT_COL   # Mix sockets by index: names repeat per data type
+    nt_.links.new(cm_.outputs[2], b_.inputs['Emission Color'])
+    sm_ = nt_.nodes.new('ShaderNodeMix'); sm_.data_type = 'FLOAT'; nt_.links.new(nr_.outputs[0], sm_.inputs[0])
+    nt_.links.new(k_.outputs[0], sm_.inputs[2]); sm_.inputs[3].default_value = HOT_K
+    nt_.links.new(sm_.outputs[0], b_.inputs['Emission Strength'])
+    # street lamps on the roads and footpaths within 100 m, about 15 m apart, 5 m up
+    fc_ = V[Fc].mean(1); rd_ = np.isin(Mi, (4, 5)) & (np.hypot(fc_[:, 0] - HC.x, fc_[:, 1] - HC.y) < HOT_R)
+    kept_ = []
+    for c_ in fc_[rd_][np.random.default_rng(3).permutation(int(rd_.sum()))]:
+        if all(np.hypot(*(c_[:2] - k2[:2])) > 15.0 * SC for k2 in kept_): kept_.append(c_)
+    M_LAMP = bpy.data.materials.new('street_lamp'); M_LAMP.use_nodes = True; _lb = M_LAMP.node_tree.nodes['Principled BSDF']
+    _lb.inputs['Emission Color'].default_value = HOT_COL; _lb.inputs['Emission Strength'].default_value = 30.0
+    for i, c_ in enumerate(kept_):
+        lp_ = Vector((float(c_[0]), float(c_[1]), float(c_[2]) + 5.0 * SC))
+        ld = bpy.data.lights.new(f'street_{i}', 'POINT'); ld.energy = 1400 * SC * SC; ld.shadow_soft_size = 0.3 * SC; ld.color = HOT_COL[:3]
+        ob = bpy.data.objects.new(f'street_{i}', ld); sc.collection.objects.link(ob); ob.location = lp_
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.35 * SC, segments=8, ring_count=6, location=lp_ + Vector((0, 0, 0.4 * SC)))
+        bpy.context.object.name = f'street_bulb_{i}'; bpy.context.object.data.materials.append(M_LAMP)
+    log('d79: hotel windows', HOT_K, 'street lamps', len(kept_))
 
 # ---- cameras (model metres; 1 m here = 500 m in Bergen) ----
 cams = {}
