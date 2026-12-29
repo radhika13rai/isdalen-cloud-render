@@ -553,9 +553,11 @@ if DUSK and any(k.startswith('d79') for k in ONLY):  # kept off the approved d44
     nt_.links.new(sm_.outputs[0], b_.inputs['Emission Strength'])
     # street lamps on the roads and footpaths within 100 m, about 15 m apart, 5 m up
     fc_ = V[Fc].mean(1); rd_ = np.isin(Mi, (5,) if ((Mi == 5) & (wall_dist(fc_[:, :2]) < HOT_R)).any() else (4, 5)) & (wall_dist(fc_[:, :2]) < HOT_R); LSP = min(15.0 * SC, max(4.0 * SC, HOT_R))   # footpaths first, not mid-road
-    kept_ = []
-    for c_ in fc_[rd_][np.random.default_rng(3).permutation(int(rd_.sum()))]:
-        if all(np.hypot(*(c_[:2] - k2[:2])) > LSP for k2 in kept_): kept_.append(c_)
+    # user 2026-12-29: "too many street lamps, put only one at the front edge" - one lamp on the footpath at the hotel's front corner
+    _ea, _eb = _op[_i0], _op[(_i0 + 1) % len(_op)]; _ctr = _op.mean(0); _out = HO if np.dot((_ea + _eb) / 2 - _ctr, HO) > 0 else -HO
+    _tgt = _eb - HT * 1.5 * SC + _out * 2.5 * SC; _cand = fc_[np.isin(Mi, (4, 5))]
+    _near = _cand[np.argmin(np.hypot(_cand[:, 0] - _tgt[0], _cand[:, 1] - _tgt[1]))]
+    kept_ = [np.array([_tgt[0], _tgt[1], _near[2]])]
     M_LAMP = bpy.data.materials.new('street_lamp'); M_LAMP.use_nodes = True; _lb = M_LAMP.node_tree.nodes['Principled BSDF']
     _lb.inputs['Emission Color'].default_value = HOT_COL; _lb.inputs['Emission Strength'].default_value = 30.0
     M_POST = mat('lamp_post', 0x2b2d30, 0.5)
@@ -570,7 +572,10 @@ if DUSK and any(k.startswith('d79') for k in ONLY):  # kept off the approved d44
         bpy.context.object.name = f'street_post_{i}'; bpy.context.object.data.materials.append(M_POST)
         bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.5 * SC, radius2=0.12 * SC, depth=0.3 * SC, location=lp_ + Vector((0, 0, 0.85 * SC)))
         bpy.context.object.name = f'street_cap_{i}'; bpy.context.object.data.materials.append(M_POST)
-    log('d79: hotel windows', HOT_K, 'street lamps', len(kept_))
+    for w_ in WALKERS:                                     # user 2026-12-29: remove the white figures from shot 79
+        for o in w_['objs'] + [w_['arm']]: o.hide_render = True
+        if w_['arm'].parent: w_['arm'].parent.hide_render = True
+    log('d79: hotel windows', HOT_K, 'street lamps', len(kept_), 'walkers hidden', len(WALKERS))
 
 # ---- cameras (model metres; 1 m here = 500 m in Bergen) ----
 cams = {}
@@ -700,7 +705,7 @@ if DUSK and any(k.startswith('d79') for k in ONLY) and os.environ.get('FX', '1')
     # volumetric light: damp evening air around the hotel, denser, so its windows and the street lamps throw soft halos
     _hx = [p.x for p in pts_]; _hy = [p.y for p in pts_]
     _vbox('mist_hotel', ((min(_hx) + max(_hx)) / 2, (min(_hy) + max(_hy)) / 2, BZ + 0.035),
-          (max(_hx) - min(_hx) + 80 * SC, max(_hy) - min(_hy) + 80 * SC, 0.07), 4.0, lin(0xc9cfdc), 0.45)
+          (max(_hx) - min(_hx) + 80 * SC, max(_hy) - min(_hy) + 80 * SC, 0.07), 1.3, lin(0xc9cfdc), 0.45)   # user 2026-12-29: mist cut to a third
     cy.volume_bounces = 1
     for k_, v_ in (('volume_step_rate', 1.0), ('volume_max_steps', 256)):
         if hasattr(cy, k_): setattr(cy, k_, v_)
