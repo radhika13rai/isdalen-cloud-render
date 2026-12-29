@@ -552,7 +552,7 @@ if DUSK and any(k.startswith('d79') for k in ONLY):  # kept off the approved d44
     nt_.links.new(k_.outputs[0], sm_.inputs[2]); sm_.inputs[3].default_value = HOT_K
     nt_.links.new(sm_.outputs[0], b_.inputs['Emission Strength'])
     # street lamps on the roads and footpaths within 100 m, about 15 m apart, 5 m up
-    fc_ = V[Fc].mean(1); rd_ = np.isin(Mi, (5,) if ((Mi == 5) & (wall_dist(fc_[:, :2]) < HOT_R)).any() else (4, 5)) & (wall_dist(fc_[:, :2]) < HOT_R);   # footpaths first, not mid-road LSP = min(15.0 * SC, max(4.0 * SC, HOT_R))
+    fc_ = V[Fc].mean(1); rd_ = np.isin(Mi, (5,) if ((Mi == 5) & (wall_dist(fc_[:, :2]) < HOT_R)).any() else (4, 5)) & (wall_dist(fc_[:, :2]) < HOT_R); LSP = min(15.0 * SC, max(4.0 * SC, HOT_R))   # footpaths first, not mid-road
     kept_ = []
     for c_ in fc_[rd_][np.random.default_rng(3).permutation(int(rd_.sum()))]:
         if all(np.hypot(*(c_[:2] - k2[:2])) > LSP for k2 in kept_): kept_.append(c_)
