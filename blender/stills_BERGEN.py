@@ -471,7 +471,7 @@ if DUSK and 'd79' in ONLY:                           # kept off the approved d44
     tv_ = nt_.nodes.new('ShaderNodeValue'); tv_.name = 'lit_now'; tv_.outputs[0].default_value = LIT_T
     ge_ = nt_.nodes.new('ShaderNodeMath'); ge_.operation = 'GREATER_THAN'; ge_.inputs[1].default_value = -0.5
     le_ = nt_.nodes.new('ShaderNodeMath'); le_.operation = 'SUBTRACT'
-    on_ = nt_.nodes.new('ShaderNodeMapRange'); on_.inputs['From Min'].default_value = 0.0; on_.inputs['From Max'].default_value = 0.35   # 0.35 s fade-in as a lamp is switched on
+    on_ = nt_.nodes.new('ShaderNodeMapRange'); on_.inputs['From Min'].default_value = -0.35; on_.inputs['From Max'].default_value = 0.0   # fully on at its switch-on time, 0.35 s fade-in before it
     mu_ = nt_.nodes.new('ShaderNodeMath'); mu_.operation = 'MULTIPLY'
     nt_.links.new(at_.outputs['Fac'], ge_.inputs[0]); nt_.links.new(tv_.outputs[0], le_.inputs[0]); nt_.links.new(at_.outputs['Fac'], le_.inputs[1])
     nt_.links.new(le_.outputs[0], on_.inputs['Value']); nt_.links.new(ge_.outputs[0], mu_.inputs[0]); nt_.links.new(on_.outputs['Result'], mu_.inputs[1])
@@ -481,12 +481,12 @@ if DUSK and 'd79' in ONLY:                           # kept off the approved d44
     k_ = nt_.nodes.new('ShaderNodeMath'); k_.operation = 'MULTIPLY'; k_.inputs[1].default_value = 6.0
     nt_.links.new(mu_.outputs[0], k_.inputs[0]); nt_.links.new(k_.outputs[0], b_.inputs['Emission Strength'])
     # harbour water: deep blue-green, glossy, small wind ripples so it carries the window reflections
-    wn_ = M_WATER.node_tree; wb_ = wn_.nodes['Principled BSDF']; wb_.inputs['Base Color'].default_value = lin(0x0b1820); wb_.inputs['Roughness'].default_value = 0.06
+    wn_ = M_WATER.node_tree; wb_ = wn_.nodes['Principled BSDF']; wb_.inputs['Base Color'].default_value = lin(0x0b1820); wb_.inputs['Roughness'].default_value = 0.12
     for n_ in [n for n in wn_.nodes if n.type in ('TEX_NOISE', 'BUMP')]: wn_.nodes.remove(n_)
     wv_ = wn_.nodes.new('ShaderNodeTexWave'); wv_.wave_type = 'BANDS'; wv_.inputs['Scale'].default_value = 60.0; wv_.inputs['Distortion'].default_value = 6.0; wv_.inputs['Detail'].default_value = 4.0
     wz_ = wn_.nodes.new('ShaderNodeTexNoise'); wz_.inputs['Scale'].default_value = 400.0; wz_.inputs['Detail'].default_value = 8.0
     wa_ = wn_.nodes.new('ShaderNodeMath'); wa_.operation = 'ADD'; wn_.links.new(wv_.outputs['Fac'], wa_.inputs[0]); wn_.links.new(wz_.outputs['Fac'], wa_.inputs[1])
-    wbp_ = wn_.nodes.new('ShaderNodeBump'); wbp_.inputs['Strength'].default_value = 0.12; wbp_.inputs['Distance'].default_value = 0.0002
+    wbp_ = wn_.nodes.new('ShaderNodeBump'); wbp_.inputs['Strength'].default_value = 0.45; wbp_.inputs['Distance'].default_value = 0.0002
     wn_.links.new(wa_.outputs[0], wbp_.inputs['Height']); wn_.links.new(wbp_.outputs['Normal'], wb_.inputs['Normal'])
     # sky: deep blue overhead, a faint warm glow low on the horizon
     wt_ = wd.node_tree; tc_ = wt_.nodes.new('ShaderNodeTexCoord'); sp_ = wt_.nodes.new('ShaderNodeSeparateXYZ'); sk_ = wt_.nodes.new('ShaderNodeValToRGB')
