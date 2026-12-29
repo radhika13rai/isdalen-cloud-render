@@ -239,7 +239,7 @@ if len(WF):
     bmesh.ops.delete(bm_, geom=[bm_.faces[i] for i in np.nonzero(kill)[0]], context='FACES'); bm_.to_mesh(me); bm_.free()
     log('removed flat waterfront faces', int(kill.sum()))
 # 2) houses
-HV, HF, HM = [], [], []
+HV, HF, HM, HL = [], [], [], []      # HL: per face, when its window lamp comes on (s); -1 = stays dark
 def poly(pts, m):
     HF.append([sum(len(v) for v in HV) + i for i in range(len(pts))]); HV.append(np.asarray(pts, 'float32')); HM.append(m)
 _cube = np.array([[x, y, z] for z in (0, 1) for y in (-.5, .5) for x in (-.5, .5)], 'float32')
@@ -248,8 +248,12 @@ def obox(o, t, n, s, d, z, w, dep, hh, m):
     c = _cube * np.array([w, dep, hh], 'float32')
     P = o[None, :2] + (s + c[:, 0:1]) * t[None] + (d + c[:, 1:2]) * n[None]
     P = np.column_stack([P, z + c[:, 2]]); base = sum(len(v) for v in HV); HV.append(P)
-    for f in _cf: HF.append([base + i for i in f]); HM.append(m)
+    lt = -1.0
+    if m == 1:                                               # dusk (user 2026-12-29): windows lit at random, some already on, more come on during the shot
+        q = _rl.random(); lt = 0.0 if q < 0.22 else (_rl.uniform(0.3, 5.0) if q < 0.42 else -1.0)
+    for f in _cf: HF.append([base + i for i in f]); HM.append(m); HL.append(lt)
 rngh = np.random.default_rng(9); nh = 0
+import random as _rnd; _rl = _rnd.Random(29)
 def facade(o, t, n, s0, wdt, zb, nfl, door, balc, gable_z=None):
     """windows on a wall that runs along t from s0 to s0+wdt, outward normal n"""
     ncol = max(1, int((wdt - 0.8) // 2.0)); st = wdt / ncol; mid = ncol // 2
@@ -309,7 +313,8 @@ if HV:
     BV = np.concatenate(HV) * SC
     fm = bpy.data.meshes.new('waterfront_houses'); fm.from_pydata(BV.tolist(), [], HF)
     for m in (M_BLD, M_WIN, M_ROOF, M_BLD2, M_BLD3): fm.materials.append(m)
-    fm.polygons.foreach_set('material_index', np.array(HM, 'int32')); fm.update(); fm.validate()
+    fm.polygons.foreach_set('material_index', np.array(HM, 'int32'))
+    fm.attributes.new('lit_t', 'FLOAT', 'FACE').data.foreach_set('value', np.array(HL, 'float32')); fm.update(); fm.validate()
     sc.collection.objects.link(bpy.data.objects.new('waterfront_houses', fm))
 log('waterfront blocks', len(WF), 'houses', nh)
 
@@ -458,6 +463,38 @@ if DUSK:
     log('dusk: rooms', len(HOTEL_ROOMS))
     sc.view_settings.exposure = 0.0; log('dusk: window lamps', nl)
 
+# ---- d79 dusk harbour (user 2026-12-29): random lit windows, dark wet water, sky glow at the horizon ----
+LIT_T = float(os.environ.get('LIT_T', '0'))          # seconds into the shot: windows with lit_t <= LIT_T are on
+if DUSK and 'd79' in ONLY:                           # kept off the approved d44 look
+    nt_ = M_WIN.node_tree; b_ = nt_.nodes['Principled BSDF']
+    at_ = nt_.nodes.new('ShaderNodeAttribute'); at_.attribute_type = 'GEOMETRY'; at_.attribute_name = 'lit_t'
+    tv_ = nt_.nodes.new('ShaderNodeValue'); tv_.name = 'lit_now'; tv_.outputs[0].default_value = LIT_T
+    ge_ = nt_.nodes.new('ShaderNodeMath'); ge_.operation = 'GREATER_THAN'; ge_.inputs[1].default_value = -0.5
+    le_ = nt_.nodes.new('ShaderNodeMath'); le_.operation = 'SUBTRACT'
+    on_ = nt_.nodes.new('ShaderNodeMapRange'); on_.inputs['From Min'].default_value = 0.0; on_.inputs['From Max'].default_value = 0.35   # 0.35 s fade-in as a lamp is switched on
+    mu_ = nt_.nodes.new('ShaderNodeMath'); mu_.operation = 'MULTIPLY'
+    nt_.links.new(at_.outputs['Fac'], ge_.inputs[0]); nt_.links.new(tv_.outputs[0], le_.inputs[0]); nt_.links.new(at_.outputs['Fac'], le_.inputs[1])
+    nt_.links.new(le_.outputs[0], on_.inputs['Value']); nt_.links.new(ge_.outputs[0], mu_.inputs[0]); nt_.links.new(on_.outputs['Result'], mu_.inputs[1])
+    vr_ = nt_.nodes.new('ShaderNodeTexWhiteNoise'); vr_.noise_dimensions = '1D'; nt_.links.new(at_.outputs['Fac'], vr_.inputs['W'])
+    ramp_ = nt_.nodes.new('ShaderNodeValToRGB'); ramp_.color_ramp.elements[0].color = (1.0, 0.42, 0.12, 1); ramp_.color_ramp.elements[1].color = (1.0, 0.78, 0.45, 1)
+    nt_.links.new(vr_.outputs['Value'], ramp_.inputs['Fac']); nt_.links.new(ramp_.outputs['Color'], b_.inputs['Emission Color'])
+    k_ = nt_.nodes.new('ShaderNodeMath'); k_.operation = 'MULTIPLY'; k_.inputs[1].default_value = 6.0
+    nt_.links.new(mu_.outputs[0], k_.inputs[0]); nt_.links.new(k_.outputs[0], b_.inputs['Emission Strength'])
+    # harbour water: deep blue-green, glossy, small wind ripples so it carries the window reflections
+    wn_ = M_WATER.node_tree; wb_ = wn_.nodes['Principled BSDF']; wb_.inputs['Base Color'].default_value = lin(0x0b1820); wb_.inputs['Roughness'].default_value = 0.06
+    for n_ in [n for n in wn_.nodes if n.type in ('TEX_NOISE', 'BUMP')]: wn_.nodes.remove(n_)
+    wv_ = wn_.nodes.new('ShaderNodeTexWave'); wv_.wave_type = 'BANDS'; wv_.inputs['Scale'].default_value = 60.0; wv_.inputs['Distortion'].default_value = 6.0; wv_.inputs['Detail'].default_value = 4.0
+    wz_ = wn_.nodes.new('ShaderNodeTexNoise'); wz_.inputs['Scale'].default_value = 400.0; wz_.inputs['Detail'].default_value = 8.0
+    wa_ = wn_.nodes.new('ShaderNodeMath'); wa_.operation = 'ADD'; wn_.links.new(wv_.outputs['Fac'], wa_.inputs[0]); wn_.links.new(wz_.outputs['Fac'], wa_.inputs[1])
+    wbp_ = wn_.nodes.new('ShaderNodeBump'); wbp_.inputs['Strength'].default_value = 0.12; wbp_.inputs['Distance'].default_value = 0.0002
+    wn_.links.new(wa_.outputs[0], wbp_.inputs['Height']); wn_.links.new(wbp_.outputs['Normal'], wb_.inputs['Normal'])
+    # sky: deep blue overhead, a faint warm glow low on the horizon
+    wt_ = wd.node_tree; tc_ = wt_.nodes.new('ShaderNodeTexCoord'); sp_ = wt_.nodes.new('ShaderNodeSeparateXYZ'); sk_ = wt_.nodes.new('ShaderNodeValToRGB')
+    e_ = sk_.color_ramp.elements; e_[0].position = 0.0; e_[0].color = lin(0x8a6f78); e_[1].position = 0.35; e_[1].color = lin(0x22345e); e_.new(0.12).color = lin(0x4a5a86)
+    wt_.links.new(tc_.outputs['Generated'], sp_.inputs[0]); mz_ = wt_.nodes.new('ShaderNodeMapRange'); mz_.inputs['From Min'].default_value = 0.0; mz_.inputs['From Max'].default_value = 0.6
+    wt_.links.new(sp_.outputs['Z'], mz_.inputs['Value']); wt_.links.new(mz_.outputs['Result'], sk_.inputs['Fac']); wt_.links.new(sk_.outputs['Color'], bg.inputs['Color'])
+    log('dusk: random lit windows at t =', LIT_T)
+
 # ---- cameras (model metres; 1 m here = 500 m in Bergen) ----
 cams = {}
 def camera(name, loc, look, lens, fstop, focus=None):
@@ -470,7 +507,7 @@ def camera(name, loc, look, lens, fstop, focus=None):
 HC = (0, 0, 0.02)
 camera('b01', (-0.95, -1.2, 1.4), (0.08, 0.15, 0.0), 45, 4.0, HC)      # wide, high: over Nordnes towards Vågen, Bryggen and Fløyen
 camera('b02', (0.36, 0.46, 0.55), (0.0, 0.0, 0.01), 50, 4.0, HC)          # closer, high three-quarter from over the harbour
-camera('d79', (0.30, 0.42, 0.045), (0.0, 0.03, 0.012), 35, 5.6, (0.04, 0.08, 0.012))   # v5 shot 79: low over Vagen at dusk, the waterfront warehouses, hotel behind (2026-12-29)
+camera('d79', (0.30, 0.44, 0.085), (0.0, 0.0, 0.03), 35, 5.6, (0.02, 0.03, 0.03))   # v5 shot 79: low over Vagen at dusk, the waterfront warehouses, hotel behind (2026-12-29)
 # close views worked out from the hotel's longest street front (from hotel_hordaheimen.json)
 _HJ = json.load(open(os.path.join(HERE, 'data', 'hotel_hordaheimen.json'))); _P = [Vector((x, y, 0)) for x, y in _HJ['outline']]; _n = len(_P)
 _ar = sum(_P[i].x * _P[(i + 1) % _n].y - _P[(i + 1) % _n].x * _P[i].y for i in range(_n)) / 2
