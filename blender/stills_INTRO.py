@@ -206,7 +206,7 @@ for i in range(8): spots.append((-3.5 + i * 1.0 + rnd.uniform(-0.08, 0.08), 2.75
 for i in range(8): spots.append((-3.0 + i * 0.86 + rnd.uniform(-0.08, 0.08), 3.75 + 0.3 * ((i - 3.5) / 3.5) ** 2 + rnd.uniform(-0.06, 0.06)))
 exec(compile(open(os.path.join(_here, 'v5_cast.py')).read(), 'v5_cast', 'exec'))
 if UC:      # user's own cast (2026-12-30): 15 constables (M/1963 winter coat) and the police chief, heads bowed
-    CON = uc_load('constable.blend'); CHF = uc_load('police_chief.blend'); hr_ = random.Random(16)
+    CON = uc_load('constable.blend', light=True); CHF = uc_load('police_chief.blend', light=True); hr_ = random.Random(16)
     for n_, (x, y) in enumerate(spots):
         src = CHF if n_ == 3 else (CON if n_ == 0 else uc_copy(CON))
         a_ = uc_place(src, (x, y), (x * 0.25, -2.0), f'off_{n_}', scale=rnd.uniform(0.97, 1.03))
@@ -217,7 +217,7 @@ if UC:      # user's own cast (2026-12-30): 15 constables (M/1963 winter coat) a
             for md in o.modifiers:
                 if md.type == 'SUBSURF': md.render_levels = min(md.render_levels, 1); md.levels = 0
         OFF.append(a_)
-    PRI = uc_load('priest.blend'); PRIEST = uc_place(PRI, (-1.6, 0.9), (0.0, 0.0), 'priest')     # Catholic rite: the priest at the head of the grave
+    PRI = uc_load('priest.blend', light=True); PRIEST = uc_place(PRI, (-1.6, 0.9), (0.0, 0.0), 'priest')     # Catholic rite: the priest at the head of the grave
     turn(PRIEST, 'head', cdir(PRIEST, 1, 0, 0), math.radians(10))
 else:
   for n_, (x, y) in enumerate(spots):

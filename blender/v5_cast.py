@@ -6,7 +6,7 @@ import bpy, os, math
 from mathutils import Vector, Matrix, Quaternion
 UC = os.environ.get('USERCAST', '')
 _SKIP_COLL = ('set', 'turntable', 'bare', 'lit from behind')
-def uc_load(fname):
+def uc_load(fname, light=False):
     """Append one character file; return its kept objects (armature + everything that follows it), not yet in the scene."""
     with bpy.data.libraries.load(os.path.join(UC, fname), link=False) as (src, dst):
         dst.objects = list(src.objects); dst.collections = list(src.collections)
@@ -21,6 +21,10 @@ def uc_load(fname):
     for c in cols: bpy.data.collections.remove(c)
     for o in objs:
         if o not in keep and o.users == 0: bpy.data.objects.remove(o)
+    if light:      # crowds: no subdivision while posing, once at render; keeps 16 officers inside a 16 GB runner
+        for o in keep:
+            for md in getattr(o, 'modifiers', []):
+                if md.type == 'SUBSURF': md.levels = 0; md.render_levels = min(md.render_levels, 1)
     print('[uc] loaded', fname, 'objects', len(keep), flush=True)
     return keep
 def _under(o, a):
@@ -48,14 +52,13 @@ def uc_place(objs, at, face_to, tag, scale=1.0, frame=None):
     d = Vector(face_to) - Vector(at)
     root.location = (at[0], at[1], 0.0); root.rotation_euler.z = math.atan2(d.y, d.x) + math.pi / 2; root.scale = (scale,) * 3
     arm = next(o for o in objs if o.type == 'ARMATURE')
-    sc = bpy.context.scene; f0 = sc.frame_current
-    if frame is not None: sc.frame_set(frame)
-    else: sc.frame_set(f0)
+    act = arm.animation_data.action if arm.animation_data else None   # pose straight from the action: no whole-scene frame change
+    if act:
+        arm.pose.apply_pose_from_action(act, evaluation_time=float(frame if frame is not None else act.frame_range[0]))
+        basis = {pb.name: pb.matrix_basis.copy() for pb in arm.pose.bones}
+        arm.animation_data.action = None
+        for pb in arm.pose.bones: pb.matrix_basis = basis[pb.name]
     bpy.context.view_layer.update()
-    basis = {pb.name: pb.matrix_basis.copy() for pb in arm.pose.bones}
-    if arm.animation_data: arm.animation_data.action = None
-    for pb in arm.pose.bones: pb.matrix_basis = basis[pb.name]
-    sc.frame_set(f0); bpy.context.view_layer.update()
     mw = arm.matrix_world; pbs = arm.pose.bones                     # which way the feet really point (a walk frame can turn the body)
     fw = sum(((mw @ pbs[f'toe.{s_}'].head) - (mw @ pbs[f'foot.{s_}'].head) for s_ in ('L', 'R')), Vector()); fw.z = 0
     if fw.length > 1e-4:
