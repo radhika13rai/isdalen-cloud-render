@@ -5,6 +5,7 @@ on:
       samples: {default: '128'}
       script: {default: 'cycles_scene.py'}
       shots: {default: ''}
+      cast: {default: ''}
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -22,8 +23,14 @@ jobs:
           for i in 1 2 3 4 5; do V=$(curl -s https://download.blender.org/release/Blender5.3/ | grep -oE 'blender-5\.3\.[0-9]+-linux-x64\.tar\.xz' | sort -V | tail -1); [ -n "$V" ] && break; echo 'blender.org index not reachable, retrying'; sleep 30; done
           [ -n "$V" ] || V=blender-5.3.1-linux-x64.tar.xz
           curl -sL https://download.blender.org/release/Blender5.3/$V | tar xJ; mv blender-5.3.*-linux-x64 bl
+      - name: User cast (encrypted release file)
+        if: ${{ github.event.inputs.cast != '' }}
+        env: {GH_TOKEN: '${{ github.token }}', K: '${{ secrets.VOICE_KEY }}'}
+        run: |
+          gh release download ${{ github.event.inputs.cast }} -p cast.tar.enc -D ucsrc
+          mkdir -p usercast && openssl enc -d -aes-256-cbc -pbkdf2 -pass env:K -in ucsrc/cast.tar.enc | tar xf - -C usercast && rm -rf ucsrc && ls usercast
       - name: Render (Cycles, CPU)
-        env: {SHOTS: '${{ github.event.inputs.shots }}'}
+        env: {SHOTS: '${{ github.event.inputs.shots }}', USERCAST: "${{ github.event.inputs.cast != '' && format('{0}/usercast', github.workspace) || '' }}"}
         run: |
           set -o pipefail
           (while true; do echo "[mem] $(free -m | awk '/Mem/{m=$3"/"$2} /Swap/{w=$3"/"$2} END{print "ram "m" swap "w}')"; sleep 20; done) &

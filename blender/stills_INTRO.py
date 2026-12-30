@@ -204,20 +204,39 @@ order = [0, 7, 2, 10, 4, 13, 6, 15, 8, 1, 11, 3, 14, 5, 9, 12]     # mix the bui
 spots = []
 for i in range(8): spots.append((-3.5 + i * 1.0 + rnd.uniform(-0.08, 0.08), 2.75 + 0.25 * ((i - 3.5) / 3.5) ** 2 + rnd.uniform(-0.06, 0.06)))
 for i in range(8): spots.append((-3.0 + i * 0.86 + rnd.uniform(-0.08, 0.08), 3.75 + 0.3 * ((i - 3.5) / 3.5) ** 2 + rnd.uniform(-0.06, 0.06)))
-for n_, (x, y) in enumerate(spots):
+exec(compile(open(os.path.join(_here, 'v5_cast.py')).read(), 'v5_cast', 'exec'))
+if UC:      # user's own cast (2026-12-30): 15 constables (M/1963 winter coat) and the police chief, heads bowed
+    CON = uc_load('constable.blend'); CHF = uc_load('police_chief.blend'); hr_ = random.Random(16)
+    for n_, (x, y) in enumerate(spots):
+        src = CHF if n_ == 3 else (CON if n_ == 0 else uc_copy(CON))
+        a_ = uc_place(src, (x, y), (x * 0.25, -2.0), f'off_{n_}', scale=rnd.uniform(0.97, 1.03))
+        L_ = cdir(a_, 1, 0, 0)
+        turn(a_, 'neck', L_, math.radians(hr_.uniform(6, 14))); turn(a_, 'head', L_, math.radians(hr_.uniform(4, 12)))
+        turn(a_, 'head', Vector((0, 0, 1)), math.radians(hr_.uniform(-6, 6)))
+        OFF.append(a_)
+    PRI = uc_load('priest.blend'); PRIEST = uc_place(PRI, (-1.6, 0.9), (0.0, 0.0), 'priest')     # Catholic rite: the priest at the head of the grave
+    turn(PRIEST, 'head', cdir(PRIEST, 1, 0, 0), math.radians(10))
+else:
+  for n_, (x, y) in enumerate(spots):
     OFF.append(officer(VAR[order[n_]], (x, y), (x * 0.25, -2.0)))
 PH = None
 if need('i04', 'i04f', 'i05'):
-    PH, _ = import_cast('photog', (2.2, -3.6), (0.2, 3.0), False); legs_together(PH)
-    for o in objs_of(PH):
+    if UC:      # the user's younger detective is the police photographer
+        PH = uc_place(uc_load('detective_younger.blend'), (2.2, -3.6), (0.2, 3.0), 'photog')
+        for s_ in ('L', 'R'):
+            sg = 1 if s_ == 'L' else -1
+            uc_aim(PH, f'uarm.{s_}', cdir(PH, sg * 0.25, 0.35, -0.9)); uc_aim(PH, f'farm.{s_}', cdir(PH, -sg * 0.35, 0.9, 0.35)); uc_aim(PH, f'hand.{s_}', cdir(PH, -sg * 0.3, 0.9, 0.2))
+        SG = glb('speed_graphic.glb'); nb = uc_head(PH, 'neck')
+    else:
+      PH, _ = import_cast('photog', (2.2, -3.6), (0.2, 3.0), False); legs_together(PH)
+      for o in objs_of(PH):
         if 'trench' in o.name.lower():
             for m in o.data.materials: tint_mat(m, lin(0x2c2a28), 0.45, 1.0)
-    # elbows bent, hands up at the chest holding the camera (hidden by his own body from behind)
-    for s in ('l', 'r'):
+      for s in ('l', 'r'):
         sg = 1 if s == 'l' else -1
         aim(PH, f'upperarm_{s}', cdir(PH, sg * 0.25, 0.35, -0.9)); aim(PH, f'lowerarm_{s}', cdir(PH, -sg * 0.35, 0.9, 0.35)); aim(PH, f'hand_{s}', cdir(PH, -sg * 0.3, 0.9, 0.2))
-    bpy.context.view_layer.update()
-    SG = glb('speed_graphic.glb'); nb = PH.matrix_world @ PH.data.bones['neck_01'].head_local
+      bpy.context.view_layer.update()
+      SG = glb('speed_graphic.glb'); nb = PH.matrix_world @ PH.data.bones['neck_01'].head_local
     fwd_ = (Vector((0.2, 3.0, 0)) - Vector((2.2, -3.6, 0))).normalized()
     sgo, slo, shi = place(SG, (nb.x + fwd_.x * 0.28, nb.y + fwd_.y * 0.28, nb.z - 0.42), math.atan2(fwd_.y, fwd_.x) - math.radians(90), size=0.36, axis=2)
     FLASH_AT = Vector(((slo.x + shi.x) / 2, (slo.y + shi.y) / 2, shi.z - 0.04))
@@ -282,14 +301,14 @@ def woolify(m):
     nl = b.inputs['Normal'].links
     if nl: nt.links.new(nl[0].from_socket, bp.inputs['Normal'])
     nt.links.new(bp.outputs['Normal'], b.inputs['Normal']); m['wool'] = 1
-for a_ in OFF + ([PH] if PH is not None else []):
+for a_ in ([] if UC else OFF + ([PH] if PH is not None else [])):     # the user's cast keeps its own fabrics
     for o in objs_of(a_):
         for m in o.data.materials:
             if m and any(k in m.name.lower() for k in ('coat', 'uniform', 'jacket', 'pants', 'cap', 'trench', 'fedora', 'tie')): woolify(m)
 
 # ---------- heads bowed a little, each man slightly differently ----------
 hr = random.Random(16)
-for a_ in OFF:
+for a_ in ([] if UC else OFF):
     L = cdir(a_, 1, 0, 0)
     turn(a_, 'neck_01', L, math.radians(hr.uniform(6, 14))); turn(a_, 'head', L, math.radians(hr.uniform(4, 12)))
     turn(a_, 'head', Vector((0, 0, 1)), math.radians(hr.uniform(-6, 6)))
@@ -310,7 +329,7 @@ if PH is not None:
     rgt_ = Vector((fwd_.y, -fwd_.x, 0)); SGC = Vector(((slo.x + shi.x) / 2, (slo.y + shi.y) / 2, (slo.z + shi.z) / 2))
     # plain dark felt on his hat: the asset's patchy texture read as torn snow from above (user 2026-12-18)
     FELT = flat('felt', lin(0x1e1d1f), 0.85)
-    for o in objs_of(PH):
+    for o in ([] if UC else objs_of(PH)):
         if any(t in o.name.lower() for t in ('hat', 'fedora', 'trilby')):
             o.data.materials.clear(); o.data.materials.append(FELT); woolify(FELT) if 'woolify' in globals() else None
     # over his right shoulder, looking down past it onto the camera in his hands; his body hides the hands
@@ -356,7 +375,7 @@ def F_INTRO(k):
 _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
 _tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_INTRO(k)")
 assert 'F_INTRO(k)' in _tail
-exec(compile(open(os.path.join(_here, 'v5_mannequin.py')).read(), 'v5_mannequin', 'exec'))
+if not UC: exec(compile(open(os.path.join(_here, 'v5_mannequin.py')).read(), 'v5_mannequin', 'exec'))
 exec(compile(_tail, 'stills_E_tail', 'exec'))
 
 # ---------- motion (user 2026-12-18): a different calm move per shot, cut to the Lewis voice; no zoom-only shots, no 360s ----------

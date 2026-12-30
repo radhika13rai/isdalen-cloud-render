@@ -46,46 +46,55 @@ for sx in (-4.4, 0.2):
 # ---------- cast ----------
 MAN_AT, WOM_AT = Vector((-1.85, 2.35)), Vector((-2.57, 2.65))      # the pair side by side from the witness: his back three-quarters to us, her face toward us
 WIT_AT = Vector((0.45, 0.05))
-CHARS = CH_V2
-wo, wbody = import_cast('woman', tuple(WOM_AT), tuple(MAN_AT), False); arms_down(wo, 'l', 0.1, 0.12, 0.3); arms_down(wo, 'r', 0.05, 0.13, 0.25)
-TINTS['mens_trench_coat'] = (0x26272b, 0.45)      # charcoal, not the detective's beige
-man, _ = import_cast('cop_a', tuple(MAN_AT), tuple(WOM_AT), False, drop=('cap',))
-arms_down(man, 'l', 0.05, 0.08, 0.15); arms_down(man, 'r', 0.05, 0.08, 0.15)
-CHARS = CH_FUN
-wit, _ = import_cast('witness', tuple(WIT_AT), (-2.5, 0.8), False)     # near profile, looking left across the frame at them
-arms_down(wit, 'l', 0.12, 0.1, 0.35); arms_down(wit, 'r', 0.12, 0.1, 0.35)
-CHARS = CH_V2
-# the woman looks up at the man, a touch of tilt
-turn(wo, 'head', cdir(wo, 1, 0, 0), math.radians(-5)); turn(wo, 'head', cdir(wo, 0, 1, 0), math.radians(4))
+exec(compile(open(os.path.join(_here, 'v5_cast.py')).read(), 'v5_cast', 'exec'))
+if UC:      # user's own cast (2026-12-30): Isdal Woman v4, the man = older detective's build in hat and coat (face never shown), witness = chambermaid
+    W_ = uc_load('woman_v4.blend'); wf_ = 1      # first frame of her walk: feet together, arms down
+    wo = uc_place(W_, tuple(WOM_AT), tuple(MAN_AT), 'woman', frame=wf_)
+    man = uc_place(uc_load('detective_older.blend'), tuple(MAN_AT), tuple(WOM_AT), 'man')
+    wit = uc_place(uc_load('chambermaid.blend'), tuple(WIT_AT), (-2.5, 0.8), 'witness')
+    turn(wo, 'head', cdir(wo, 1, 0, 0), math.radians(-5)); turn(wo, 'head', cdir(wo, 0, 1, 0), math.radians(4))
+    log('uc woman frame', wf_)
+else:
+  CHARS = CH_V2
+  wo, wbody = import_cast('woman', tuple(WOM_AT), tuple(MAN_AT), False); arms_down(wo, 'l', 0.1, 0.12, 0.3); arms_down(wo, 'r', 0.05, 0.13, 0.25)
+  TINTS['mens_trench_coat'] = (0x26272b, 0.45)      # charcoal, not the detective's beige
+  man, _ = import_cast('cop_a', tuple(MAN_AT), tuple(WOM_AT), False, drop=('cap',))
+  arms_down(man, 'l', 0.05, 0.08, 0.15); arms_down(man, 'r', 0.05, 0.08, 0.15)
+  CHARS = CH_FUN
+  wit, _ = import_cast('witness', tuple(WIT_AT), (-2.5, 0.8), False)     # near profile, looking left across the frame at them
+  arms_down(wit, 'l', 0.12, 0.1, 0.35); arms_down(wit, 'r', 0.12, 0.1, 0.35)
+  CHARS = CH_V2
+  # the woman looks up at the man, a touch of tilt
+  turn(wo, 'head', cdir(wo, 1, 0, 0), math.radians(-5)); turn(wo, 'head', cdir(wo, 0, 1, 0), math.radians(4))
 
-# ---------- the woman, upgraded for the close-up ----------
-for o in objs_of(wo):
-    nm = o.name.lower()
-    if o is wbody or 'eyebrow' in nm or 'eyelash' in nm:
-        sm = o.modifiers.new('sub', 'SUBSURF'); sm.levels = 0; sm.render_levels = 1
-    if 'high-poly' in nm:     # MakeHuman's eyeballs
-        for m in o.data.materials:
-            b = pbsdf(m)
-            if b: b.inputs['Roughness'].default_value = 0.22; b.inputs['Coat Weight'].default_value = 0.25; b.inputs['Coat Roughness'].default_value = 0.12     # user 2026-12-18: less shine
-    if 'ponytail' in nm:
-        sm = o.modifiers.new('sub', 'SUBSURF'); sm.levels = 0; sm.render_levels = 1     # rounder cards, fewer cracks
-        for m in o.data.materials:
-            tint_mat(m, lin(0x2e2018), 0.2, 0.85); b = pbsdf(m)     # dark brown as in her other scenes
-            if not b: continue
-            nt = m.node_tree; b.inputs['Roughness'].default_value = 0.38; b.inputs['Sheen Weight'].default_value = 0.0     # sheen frosted it grey
-            wv = nt.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = 'Z'; wv.inputs['Scale'].default_value = 900; wv.inputs['Distortion'].default_value = 6
-            bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.35; bp.inputs['Distance'].default_value = 0.001
-            nt.links.new(wv.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])     # fine strands along the hair
-    if o is wbody:
-        for m in o.data.materials:
-            b = pbsdf(m)
-            if b:
-                b.inputs['Sheen Weight'].default_value = 0.12; b.inputs['Sheen Roughness'].default_value = 0.4     # fine peach fuzz on the cheek edge
-                b.inputs['Specular IOR Level'].default_value = 0.3; desat(m, 0.82, 0.98)     # less orange, less shine
-for a_ in (man, wit):
-    for o in objs_of(a_):
-        if o.name.lower().endswith('body') or 'body.' in o.name.lower():
-            sm = o.modifiers.new('sub', 'SUBSURF'); sm.levels = 0; sm.render_levels = 1
+  # ---------- the woman, upgraded for the close-up ----------
+  for o in objs_of(wo):
+      nm = o.name.lower()
+      if o is wbody or 'eyebrow' in nm or 'eyelash' in nm:
+          sm = o.modifiers.new('sub', 'SUBSURF'); sm.levels = 0; sm.render_levels = 1
+      if 'high-poly' in nm:     # MakeHuman's eyeballs
+          for m in o.data.materials:
+              b = pbsdf(m)
+              if b: b.inputs['Roughness'].default_value = 0.22; b.inputs['Coat Weight'].default_value = 0.25; b.inputs['Coat Roughness'].default_value = 0.12     # user 2026-12-18: less shine
+      if 'ponytail' in nm:
+          sm = o.modifiers.new('sub', 'SUBSURF'); sm.levels = 0; sm.render_levels = 1     # rounder cards, fewer cracks
+          for m in o.data.materials:
+              tint_mat(m, lin(0x2e2018), 0.2, 0.85); b = pbsdf(m)     # dark brown as in her other scenes
+              if not b: continue
+              nt = m.node_tree; b.inputs['Roughness'].default_value = 0.38; b.inputs['Sheen Weight'].default_value = 0.0     # sheen frosted it grey
+              wv = nt.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = 'Z'; wv.inputs['Scale'].default_value = 900; wv.inputs['Distortion'].default_value = 6
+              bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.35; bp.inputs['Distance'].default_value = 0.001
+              nt.links.new(wv.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])     # fine strands along the hair
+      if o is wbody:
+          for m in o.data.materials:
+              b = pbsdf(m)
+              if b:
+                  b.inputs['Sheen Weight'].default_value = 0.12; b.inputs['Sheen Roughness'].default_value = 0.4     # fine peach fuzz on the cheek edge
+                  b.inputs['Specular IOR Level'].default_value = 0.3; desat(m, 0.82, 0.98)     # less orange, less shine
+  for a_ in (man, wit):
+      for o in objs_of(a_):
+          if o.name.lower().endswith('body') or 'body.' in o.name.lower():
+              sm = o.modifiers.new('sub', 'SUBSURF'); sm.levels = 0; sm.render_levels = 1
 
 hb = lambda a, b='head': a.matrix_world @ a.pose.bones[b].head
 W_HEAD, M_HEAD, T_HEAD = hb(wo), hb(man), hb(wit)
@@ -119,7 +128,7 @@ def F_INTRO(k):     # the close-up: room lights low so her one side light shapes
 _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
 _tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_INTRO(k)")
 assert 'F_INTRO(k)' in _tail
-exec(compile(open(os.path.join(_here, 'v5_mannequin.py')).read(), 'v5_mannequin', 'exec'))
+if not UC: exec(compile(open(os.path.join(_here, 'v5_mannequin.py')).read(), 'v5_mannequin', 'exec'))
 exec(compile(_tail, 'stills_E_tail', 'exec'))
 
 # ---------- motion (user 2026-12-18) ----------
