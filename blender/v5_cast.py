@@ -56,6 +56,12 @@ def uc_place(objs, at, face_to, tag, scale=1.0, frame=None):
     if arm.animation_data: arm.animation_data.action = None
     for pb in arm.pose.bones: pb.matrix_basis = basis[pb.name]
     sc.frame_set(f0); bpy.context.view_layer.update()
+    mw = arm.matrix_world; pbs = arm.pose.bones                     # which way the feet really point (a walk frame can turn the body)
+    fw = sum(((mw @ pbs[f'toe.{s_}'].head) - (mw @ pbs[f'foot.{s_}'].head) for s_ in ('L', 'R')), Vector()); fw.z = 0
+    if fw.length > 1e-4:
+        err = math.atan2(d.y, d.x) - math.atan2(fw.y, fw.x)
+        root.rotation_euler.z += math.atan2(math.sin(err), math.cos(err)); bpy.context.view_layer.update()
+        print('[uc]', tag, 'facing fix', round(math.degrees(math.atan2(math.sin(err), math.cos(err))), 1), flush=True)
     hp = arm.matrix_world @ arm.pose.bones['hips'].head            # a walk frame carries the hips along the path: bring them back over `at`
     root.location.x += at[0] - hp.x; root.location.y += at[1] - hp.y; bpy.context.view_layer.update()
     return arm
