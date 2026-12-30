@@ -119,6 +119,7 @@ def F_INTRO(k):     # the close-up: room lights low so her one side light shapes
 _tail = _src[_src.index('def SHOT_PREP(k):'):_src.index('# camera plan E')]
 _tail = _tail.replace("if 'FIG_PREP' in globals() and k in ('s47b', 's52a', 's52b'): FIG_PREP(k)", "F_INTRO(k)")
 assert 'F_INTRO(k)' in _tail
+exec(compile(open(os.path.join(_here, 'v5_mannequin.py')).read(), 'v5_mannequin', 'exec'))
 exec(compile(_tail, 'stills_E_tail', 'exec'))
 
 # ---------- motion (user 2026-12-18) ----------
