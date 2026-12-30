@@ -206,17 +206,23 @@ for i in range(8): spots.append((-3.5 + i * 1.0 + rnd.uniform(-0.08, 0.08), 2.75
 for i in range(8): spots.append((-3.0 + i * 0.86 + rnd.uniform(-0.08, 0.08), 3.75 + 0.3 * ((i - 3.5) / 3.5) ** 2 + rnd.uniform(-0.06, 0.06)))
 exec(compile(open(os.path.join(_here, 'v5_cast.py')).read(), 'v5_cast', 'exec'))
 if UC:      # user's own cast (2026-12-30): 15 constables (M/1963 winter coat) and the police chief, heads bowed
+    # memory: 4 posed constables, each shown 3-4 times as a collection instance (16 full copies overfill a 16 GB runner)
     CON = uc_load('constable.blend', light=True); CHF = uc_load('police_chief.blend', light=True); hr_ = random.Random(16)
-    for n_, (x, y) in enumerate(spots):
-        src = CHF if n_ == 3 else (CON if n_ == 0 else uc_copy(CON))
-        a_ = uc_place(src, (x, y), (x * 0.25, -2.0), f'off_{n_}', scale=rnd.uniform(0.97, 1.03))
+    VARS = []
+    for v_ in range(4):
+        a_ = uc_place(CON if v_ == 0 else uc_copy(CON), (0.0, 0.0), (0.0, -5.0), f'offv{v_}')
         L_ = cdir(a_, 1, 0, 0)
         turn(a_, 'neck', L_, math.radians(hr_.uniform(6, 14))); turn(a_, 'head', L_, math.radians(hr_.uniform(4, 12)))
         turn(a_, 'head', Vector((0, 0, 1)), math.radians(hr_.uniform(-6, 6)))
-        for o in objs_of(a_) + [c for c in bpy.data.objects if c.parent == a_]:      # 16 officers fill a 16 GB runner: subdivide once at most
-            for md in o.modifiers:
-                if md.type == 'SUBSURF': md.render_levels = min(md.render_levels, 1); md.levels = 0
-        OFF.append(a_)
+        col_ = bpy.data.collections[f'offv{v_}']; bpy.context.scene.collection.children.unlink(col_); VARS.append(col_)
+    for n_, (x, y) in enumerate(spots):
+        if n_ == 3:
+            a_ = uc_place(CHF, (x, y), (x * 0.25, -2.0), 'chief'); L_ = cdir(a_, 1, 0, 0)
+            turn(a_, 'neck', L_, math.radians(8)); turn(a_, 'head', L_, math.radians(8)); OFF.append(a_); continue
+        e_ = bpy.data.objects.new(f'off_{n_}', None); e_.instance_type = 'COLLECTION'; e_.instance_collection = VARS[n_ % 4]
+        bpy.context.scene.collection.objects.link(e_); d_ = Vector((x * 0.25, -2.0)) - Vector((x, y))
+        e_.location = (x, y, 0.0); e_.rotation_euler.z = math.atan2(d_.y, d_.x) + math.pi / 2; e_.scale = (rnd.uniform(0.97, 1.03),) * 3
+    log('uc officers: 4 posed constables instanced + chief')
     PRI = uc_load('priest.blend', light=True); PRIEST = uc_place(PRI, (-1.6, 0.9), (0.0, 0.0), 'priest')     # Catholic rite: the priest at the head of the grave
     turn(PRIEST, 'head', cdir(PRIEST, 1, 0, 0), math.radians(10))
 else:
