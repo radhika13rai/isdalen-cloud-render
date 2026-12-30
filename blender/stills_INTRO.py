@@ -213,6 +213,9 @@ if UC:      # user's own cast (2026-12-30): 15 constables (M/1963 winter coat) a
         L_ = cdir(a_, 1, 0, 0)
         turn(a_, 'neck', L_, math.radians(hr_.uniform(6, 14))); turn(a_, 'head', L_, math.radians(hr_.uniform(4, 12)))
         turn(a_, 'head', Vector((0, 0, 1)), math.radians(hr_.uniform(-6, 6)))
+        for o in objs_of(a_) + [c for c in bpy.data.objects if c.parent == a_]:      # 16 officers fill a 16 GB runner: subdivide once at most
+            for md in o.modifiers:
+                if md.type == 'SUBSURF': md.render_levels = min(md.render_levels, 1); md.levels = 0
         OFF.append(a_)
     PRI = uc_load('priest.blend'); PRIEST = uc_place(PRI, (-1.6, 0.9), (0.0, 0.0), 'priest')     # Catholic rite: the priest at the head of the grave
     turn(PRIEST, 'head', cdir(PRIEST, 1, 0, 0), math.radians(10))
