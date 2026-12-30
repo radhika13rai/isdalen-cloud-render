@@ -97,8 +97,8 @@ for p in MD.data.polygons: p.use_smooth = True
 MD.data.materials.append(SOIL); snowcap(SOIL, lo=0.72, hi=0.95, amt=0.85)
 PLANK = pbr('plank', ph_tex('weathered_planks', '2k'), 1.0, lin(0x8a7a66))
 for dx in (-0.55, 0.55): box('plank', (dx, 0, 0.02), (0.15, PW + 0.8, 0.035), PLANK)
-CF = glb('coffin_plain.glb'); ZINC = noisy('zinc', (0.2, 0.21, 0.22), (0.08, 0.08, 0.09), 0.38, 9, 0.7)
-ZINC.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0.85
+CF = glb('coffin_plain.glb'); ZINC = noisy('zinc', (0.56, 0.58, 0.59), (0.36, 0.38, 0.39), 0.5, 7, 0.75)     # dull weathered zinc: pale grey, mottled (user 2026-12-31: read as zinc, not dark paint)
+ZINC.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 1.0
 for o in CF:
     for i, m in enumerate(o.data.materials):
         if m and 'handle' not in m.name.lower(): o.data.materials[i] = ZINC
