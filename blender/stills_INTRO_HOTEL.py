@@ -52,6 +52,8 @@ if UC:      # user's own cast (2026-12-30): Isdal Woman v4, the man = older dete
     wo = uc_place(W_, tuple(WOM_AT), tuple(MAN_AT), 'woman', frame=wf_)
     man = uc_place(uc_load('detective_older.blend'), tuple(MAN_AT), tuple(WOM_AT), 'man')
     wit = uc_place(uc_load('chambermaid.blend'), tuple(WIT_AT), (-2.5, 0.8), 'witness')
+    for o in [c for c in bpy.data.objects if c.find_armature() == wit or c.parent == wit]:     # her white cap merged into the white head from this side and read as a crack (user 2026-12-31: fix)
+        if o.name.startswith('Maid cap'): o.hide_render = True
     turn(wo, 'head', cdir(wo, 1, 0, 0), math.radians(-5)); turn(wo, 'head', cdir(wo, 0, 1, 0), math.radians(4))
     log('uc woman frame', wf_)
 else:
