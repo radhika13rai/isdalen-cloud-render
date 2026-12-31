@@ -97,6 +97,7 @@ else:
     sfz = sn.new('ShaderNodeTexNoise'); sfz.inputs['Scale'].default_value = 900; sl.new(stc.outputs['Object'], sfz.inputs['Vector']); sbm = sn.new('ShaderNodeBump'); sbm.inputs['Strength'].default_value = 0.05
     sl.new(sfz.outputs['Fac'], sbm.inputs['Height']); sl.new(sbm.outputs['Normal'], sb.inputs['Normal']); sh.data.materials.append(SEA)
     LAND = flat('map_land', lin(0x26303c), 0.9); COAST = flat('map_coast', lin(0x7f8c99), 0.6)
+    COASTS = []
     for i, ring in enumerate(MP['rings']):
         for kind in ('fill', 'line'):
             cu = bpy.data.curves.new(f'r{i}{kind}', 'CURVE'); cu.dimensions = '2D'
@@ -105,6 +106,7 @@ else:
             if kind == 'fill': cu.fill_mode = 'BOTH'; cu.materials.append(LAND)
             else: cu.fill_mode = 'NONE'; cu.bevel_depth = 0.00045; cu.materials.append(COAST)
             o = bpy.data.objects.new(cu.name, cu); sc.collection.objects.link(o); o.location.z = 0.0004 if kind == 'fill' else 0.0007
+            if kind == 'line': COASTS.append(o)
     # 12: nine pale ID cards fanned across the map (her nine identities)
     NAMES = ['Genevieve Lancier', 'Claudia Tielt', 'Vera Schlosseneck', 'Claudia Nielsen', 'Alexia Zarna-Merchez',
              'Elisabeth Leenhouwfr', 'Finella Lorck', 'Alexia Zerner-Merches', 'Vera Jarle']
@@ -144,10 +146,10 @@ else:
     hd_.data.materials.append(flat('pin_head', lin(0x8a1c18), 0.3)); bpy.ops.object.shade_smooth()
     cams = {}
     cams['d12'] = camera('d12', (0.0, -0.75, 1.65), (0.02, -0.05, 0.0), 40, (piv.x, piv.y + 0.5, 0.0), 8.0)
-    cams['d28'] = camera('d28', tuple(pin + Vector((0.13, -0.36, 0.3))), tuple(pin + Vector((0.03, -0.1, 0))), 45, tuple(pin), 4.0)
-    cams['d29'] = camera('d29', tuple(pin + Vector((0.1, -0.15, 0.085))), tuple(pin + Vector((-0.006, 0.01, 0.022))), 70, tuple(pin + Vector((0.004, 0, 0.03))), 4.0)
+    cams['d28'] = camera('d28', tuple(pin + Vector((0.14, -0.38, 0.36))), tuple(pin + Vector((0.035, -0.09, 0.02))), 45, tuple(pin), 4.0)
+    cams['d29'] = camera('d29', tuple(pin + Vector((0.11, -0.16, 0.075))), tuple(pin + Vector((0.0, 0.012, 0.03))), 70, tuple(pin + Vector((0.004, 0, 0.03))), 4.0)
     lamp('mapkey', (-0.7, -0.8, 1.7), (0, 0, 0), 28, 0.9, (1.0, 0.92, 0.82))
-    lamp('pinkey', tuple(pin + Vector((-0.45, 0.22, 0.3))), tuple(pin), 30, 0.08, (1.0, 0.88, 0.7))
+    lamp('pinkey', tuple(pin + Vector((-0.45, 0.22, 0.3))), tuple(pin), 110, 0.06, (1.0, 0.88, 0.7))
     r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080
     cy = sc.cycles; cy.samples = SAMPLES; cy.use_denoising = True; cy.use_adaptive_sampling = True; cy.max_bounces = 8
     try: cy.denoiser = 'OPENIMAGEDENOISE'
@@ -158,4 +160,5 @@ else:
     sc.view_settings.exposure = float(os.environ.get('EXPO', '0.0'))
     if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
     for k in ['d' + x for x in V5]:
+        for o in COASTS: o.hide_render = (k == 'd29')      # raised coast lines read as wire in the macro; the land edge carries the coast
         sc.camera = cams[k]; r.filepath = f'{OUT}/v5_{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
