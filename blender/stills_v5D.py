@@ -34,7 +34,7 @@ if _base == 'STN':
             o.hide_render = o.hide_viewport = False; g_.append(o)
         units.append(g_)
     hero = units[2]
-    door = [o for o in hero if o.name.startswith('Door_Mid_Down2')]
+    door = [o for o in hero if o.name.startswith('Door_Mid_Down002')]
     dlo, dhi = group_bbox(door); cell = [o for o in hero if o.name.startswith('Cell_Mid_Down2')]; clo, chi = group_bbox(cell)
     cx = (clo.x + chi.x) / 2; cz0 = clo.z + 0.012; czm = (clo.z + chi.z) / 2; FY = dlo.y
     log('hero door', tuple(round(v, 3) for v in dlo), tuple(round(v, 3) for v in dhi), 'cell', tuple(round(v, 3) for v in clo), tuple(round(v, 3) for v in chi))
