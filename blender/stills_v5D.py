@@ -71,7 +71,7 @@ if _base == 'STN':
         hand_to(det, 'r', hc, bend=0.05); hand_to(det, 'l', (plo_.x + 0.03, plo_.y + 0.02, plo_.z + 0.12), bend=0.1)
         curl_fingers(det, 'r', 50, 20); curl_fingers(det, 'l', 20, 10)
         log('45 hands', tuple(round(v, 3) for v in bone(det, 'hand_r')), tuple(round(v, 3) for v in hc))
-        cams['d45'] = camera('d45', (cx - 1.15, -2.3, 0.42), (cx - 0.05, -0.7, 1.15), 30, tuple(hc), 2.8)
+        cams['d45'] = camera('d45', (cx + 0.95, -1.9, 0.45), (cx + 0.05, -0.7, 1.1), 30, tuple(hc), 2.8)   # from his right side: the reach and the case read
     def SHOT_STATE(k):
         ang, which = STATE[k]; set_door(ang)
         for grp, show in ((frontC, which == 'front'), (pullC, which == 'pull'), (floorC, which == 'floor')):
@@ -161,4 +161,5 @@ else:
     if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
     for k in ['d' + x for x in V5]:
         for o in COASTS: o.hide_render = (k == 'd29')      # raised coast lines read as wire in the macro; the land edge carries the coast
+        sc.view_settings.exposure = float(os.environ.get('EXPO', '0.0')) + (-0.9 if k in ('d28', 'd29') else 0.0)   # keep the map dark under the pin lamp
         sc.camera = cams[k]; r.filepath = f'{OUT}/v5_{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
