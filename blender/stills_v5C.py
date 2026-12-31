@@ -103,6 +103,7 @@ else:
     cams['c36'] = camera('c36', (X20c - 0.1, gp20c.y - 0.16, 0.13), tuple(gp20c), 60, tuple(gp20c), 5.0)
     # ---- 37: macro on the cut edge of the sweater's label seam, loose threads lit from the side ----
     cams['c37'] = camera('c37', tuple(gp20 + Vector((0.04, -0.075, 0.07))), tuple(gp20), 100, tuple(gp20), 8.0)
+    cams['c25'] = cams['s20b']; cams['c37'] = cams['s20a']   # use the angles approved in v2 (boot shaft, sweater label)
     lamp('rake37', tuple(gp20 + Vector((-0.22, 0.02, 0.04))), tuple(gp20), 4, 0.05, (1.0, 0.84, 0.62))
 
 sc.view_settings.exposure = float(os.environ.get('EXPO', str(sc.view_settings.exposure)))
