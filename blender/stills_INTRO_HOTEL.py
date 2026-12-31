@@ -49,6 +49,12 @@ WIT_AT = Vector((0.45, 0.05))
 exec(compile(open(os.path.join(_here, 'v5_cast.py')).read(), 'v5_cast', 'exec'))
 if UC:      # user's own cast (2026-12-30): Isdal Woman v4, the man = older detective's build in hat and coat (face never shown), witness = chambermaid
     W_ = uc_load('woman_v4.blend'); wf_ = 1      # first frame of her walk: feet together, arms down
+    for o in W_:      # her bare thighs pushed out through the skirt and coat (user 2026-12-31): hide the legs above the skirt hem
+        if o.type == 'MESH' and o.name.startswith('Legs and feet'):
+            vg = o.vertex_groups.new(name='uc_thigh'); mw_ = o.matrix_world
+            vg.add([v.index for v in o.data.vertices if (mw_ @ v.co).z > 0.44], 1.0, 'REPLACE')
+            mk = o.modifiers.new('hide_thigh', 'MASK'); mk.vertex_group = 'uc_thigh'; mk.invert_vertex_group = True
+            o.modifiers.move(o.modifiers.find('hide_thigh'), 0)     # first, on the rest shape
     wo = uc_place(W_, tuple(WOM_AT), tuple(MAN_AT), 'woman', frame=wf_)
     man = uc_place(uc_load('detective_older.blend'), tuple(MAN_AT), tuple(WOM_AT), 'man')
     wit = uc_place(uc_load('chambermaid.blend'), tuple(WIT_AT), (-2.5, 0.8), 'witness')
