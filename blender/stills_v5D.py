@@ -22,7 +22,7 @@ if _base == 'STN':
     HDRI.update({k: 'dresden_station_night' for k in ONLY}); WORLD.update({k: (0.45, 0.3, 0xd8e4ff, 90) for k in ONLY})
     T_ST = ph_tex('concrete_floor_worn_001')
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -4, 0)); fl_ = bpy.context.object; fl_.scale = (18, 14, 1)
-    fl_.data.materials.append(pbr('stn_floor', T_ST, 9, lin(0x8e8e8a), 1.0))
+    fl_.data.materials.append(pbr('stn_floor', T_ST, 9, lin(0x8e8e8a), rough_mul=1.0))
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0.47, 2.5)); wl_ = bpy.context.object; wl_.scale = (18, 5, 1); wl_.rotation_euler = (math.pi / 2, 0, 0)
     wl_.data.materials.append(flat('stn_wall', lin(0x4e5a55), 0.75))
     LKM = [m for m in glb('lockers_80s.glb') if 'Alphabet' not in m.name]     # no Cyrillic sign or cell letters
