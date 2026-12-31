@@ -75,12 +75,16 @@ if _base == 'EVD':
     bpy.ops.mesh.primitive_circle_add(vertices=48, radius=0.0205, fill_type='NGON', location=lens_c); pw = bpy.context.object
     pw.rotation_euler = fwd.to_track_quat('Z', 'Y').to_euler()
     PW = bpy.data.materials.new('powder'); PW.use_nodes = True; pn = PW.node_tree.nodes; pl = PW.node_tree.links; pb = pn['Principled BSDF']
-    pb.inputs['Base Color'].default_value = (0.62, 0.62, 0.6, 1); pb.inputs['Roughness'].default_value = 0.95
-    tc = pn.new('ShaderNodeTexCoord'); wv = pn.new('ShaderNodeTexWave'); wv.wave_type = 'RINGS'; wv.inputs['Scale'].default_value = 9; wv.inputs['Distortion'].default_value = 3
-    wv.inputs['Detail'].default_value = 3; pl.new(tc.outputs['Object'], wv.inputs['Vector'])
-    nz = pn.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 400; pl.new(tc.outputs['Object'], nz.inputs['Vector'])
-    mm = pn.new('ShaderNodeMath'); mm.operation = 'MULTIPLY'; pl.new(wv.outputs['Fac'], mm.inputs[0]); pl.new(nz.outputs['Fac'], mm.inputs[1])
-    rr = pn.new('ShaderNodeMapRange'); rr.inputs['From Min'].default_value = 0.2; rr.inputs['From Max'].default_value = 0.5; rr.inputs['To Max'].default_value = 0.85
+    pb.inputs['Base Color'].default_value = (0.5, 0.5, 0.49, 1); pb.inputs['Roughness'].default_value = 0.95
+    tc = pn.new('ShaderNodeTexCoord')
+    mpo = pn.new('ShaderNodeMapping'); mpo.inputs['Location'].default_value = (0.003, 0.002, 0); mpo.inputs['Scale'].default_value = (1 / 0.0085, 1 / 0.011, 1); pl.new(tc.outputs['Object'], mpo.inputs['Vector'])
+    gr = pn.new('ShaderNodeTexGradient'); gr.gradient_type = 'SPHERICAL'; pl.new(mpo.outputs['Vector'], gr.inputs['Vector'])      # the oval of one fingertip
+    wv = pn.new('ShaderNodeTexWave'); wv.wave_type = 'RINGS'; wv.inputs['Scale'].default_value = 140; wv.inputs['Distortion'].default_value = 1.5
+    wv.inputs['Detail'].default_value = 2; wv.inputs['Detail Scale'].default_value = 0.6; pl.new(mpo.outputs['Vector'], wv.inputs['Vector'])   # ridges ~0.4 mm apart
+    nz = pn.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 4000; pl.new(tc.outputs['Object'], nz.inputs['Vector'])
+    m1 = pn.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; pl.new(wv.outputs['Fac'], m1.inputs[0]); pl.new(gr.outputs['Fac'], m1.inputs[1])
+    mm = pn.new('ShaderNodeMath'); mm.operation = 'MULTIPLY'; pl.new(m1.outputs[0], mm.inputs[0]); pl.new(nz.outputs['Fac'], mm.inputs[1])
+    rr = pn.new('ShaderNodeMapRange'); rr.inputs['From Min'].default_value = 0.08; rr.inputs['From Max'].default_value = 0.4; rr.inputs['To Max'].default_value = 0.6
     pl.new(mm.outputs[0], rr.inputs['Value']); pl.new(rr.outputs[0], pb.inputs['Alpha']); pw.data.materials.append(PW)
     cams['c34'] = camera('c34', tuple(lens_c + fwd * 0.24 + Vector((0, 0, 0.11)) + (Rw @ Vector((0.07, 0, 0)))), tuple(lens_c + Vector((-0.01, 0, -0.005))), 70, tuple(lens_c), 4.0)
     lamp('k34', tuple(lens_c + fwd * 0.3 + Vector((-0.25, 0, 0.35))), tuple(lens_c), 14, 0.25, (1.0, 0.86, 0.68))
@@ -93,12 +97,13 @@ else:
     cams['c35'] = camera('c35', P(-0.14, -0.16) + (0.2,), P(-0.01, 0.01) + (0.0,), 55, P(-0.07, 0.038) + (0.001,), 4.5)
     lamp('k35', P(-0.3, 0.15) + (0.4,), P(0, 0) + (0.0,), 10, 0.15, (1.0, 0.84, 0.62))
     # ---- 25: the garments laid out in a row, each with its label cut out: low along the row, sweater sharp, boot and coat beyond ----
-    cams['c25'] = camera('c25', (X20 + 0.62, -0.42, 0.2), (X20b - 0.2, 0.0, 0.02), 40, tuple(gp20), 4.0)
+    cams['c25'] = camera('c25', (X20 + 0.75, -0.95, 0.55), (X20b - 0.25, 0.05, 0.0), 32, tuple(gp20), 5.6)
+    lamp('row25', (X20b, -0.9, 0.9), (X20b, 0, 0), 60, 2.5, (1.0, 0.86, 0.68))
     # ---- 36: close on the coat's satin lining at the neck, where its label was cut away ----
     cams['c36'] = camera('c36', (X20c - 0.1, gp20c.y - 0.16, 0.13), tuple(gp20c), 60, tuple(gp20c), 5.0)
     # ---- 37: macro on the cut edge of the sweater's label seam, loose threads lit from the side ----
-    cams['c37'] = camera('c37', (X20 + 0.045, gp20.y - 0.085, 0.055), tuple(gp20), 100, tuple(gp20), 5.6)
-    lamp('rake37', (X20 - 0.25, gp20.y + 0.02, 0.03), tuple(gp20), 4, 0.05, (1.0, 0.84, 0.62))
+    cams['c37'] = camera('c37', tuple(gp20 + Vector((0.04, -0.075, 0.07))), tuple(gp20), 100, tuple(gp20), 8.0)
+    lamp('rake37', tuple(gp20 + Vector((-0.22, 0.02, 0.04))), tuple(gp20), 4, 0.05, (1.0, 0.84, 0.62))
 
 sc.view_settings.exposure = float(os.environ.get('EXPO', str(sc.view_settings.exposure)))
 if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
