@@ -121,14 +121,14 @@ else:
         text('______________', o_(-0.022, -0.026), 0.0055, FONT_T, INK, a)
     # 28/29: one pin at Isdalen; thin pale lines run out toward where she travelled and fade to nothing
     pin = Vector((*P(5.37, 60.41), 0.0012))
-    def fade_line(lon, lat, reach=0.7, width=0.0017, n=48):
+    def fade_line(lon, lat, reach=0.7, width=0.0011, n=48):
         b = Vector((*P(lon, lat), 0.0012)); d = (b - pin); L = d.length * reach; d.normalize(); side = Vector((-d.y, d.x, 0)) * width / 2
         import bmesh as _bm
         bm = _bm.new(); fa = bm.verts.layers.float.new('fade'); vs_ = []
         for k in range(n + 1):
             t = k / n; p_ = pin + d * (0.012 + L * t)
             row = (bm.verts.new(p_ - side), bm.verts.new(p_ + side))
-            for v in row: v[fa] = (1 - t) ** 1.6
+            for v in row: v[fa] = 0.9 * (1 - t) ** 1.3
             vs_.append(row)
         for r0, r1 in zip(vs_, vs_[1:]): bm.faces.new((r0[0], r0[1], r1[1], r1[0]))
         me = bpy.data.meshes.new('line'); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('line', me); sc.collection.objects.link(o)
@@ -137,7 +137,7 @@ else:
     lb.inputs['Base Color'].default_value = (*lin(0xd9dee3), 1); lb.inputs['Roughness'].default_value = 0.6
     at_ = ln.new('ShaderNodeAttribute'); at_.attribute_name = 'fade'; ll.new(at_.outputs['Fac'], lb.inputs['Alpha'])
     for lon, lat, reach in ((10.75, 59.91, 0.75), (5.73, 58.97, 0.8), (10.40, 63.43, 0.7), (2.35, 48.86, 0.55), (9.99, 53.55, 0.6), (7.59, 47.56, 0.5), (4.35, 50.85, 0.55)):
-        fade_line(lon, lat, reach)
+        fade_line(lon, lat, reach * 0.42)
     bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.0011, depth=0.05, location=pin + Vector((0.0026, 0, 0.0245)))
     nd = bpy.context.object; nd.rotation_euler = (0, math.radians(6), 0); nd.data.materials.append(flat('steel', lin(0xb8bcc0), 0.25, **{'Metallic': 1.0}))
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.0068, location=pin + Vector((0.0052, 0, 0.051))); hd_ = bpy.context.object
