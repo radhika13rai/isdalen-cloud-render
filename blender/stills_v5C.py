@@ -2,11 +2,12 @@
 # (stills_EVD.py: wig, banknotes, coded notebook, suitcases, passports; stills_B_EVD2.py: ten-print card, sweater, boot,
 # coat) and adds v5 props and new camera angles on top. V5BASE picks the set: EVD (shots 13, 14, 34) or EVD2 (25, 35, 36, 37).
 # New assets: Poly Haven "Round Spectacles" by Sean Buckley (CC0), lenses tinted dark as her sunglasses.
-# cycles.yml: script=stills_v5C.py shots="EVD:13,14,34"  or  shots="EVD2:25,35,36,37"
+# cycles.yml: script=stills_v5C.py shots=EVD_13_14_34  or  shots=EVD2_25_35_36_37
 import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
-_spec = os.environ.get('SHOTS', 'EVD:13,14,34'); _base, _list = _spec.split(':') if ':' in _spec else ('EVD', _spec)
-V5 = ['c' + x.strip() for x in _list.split(',') if x.strip()]
+_spec = os.environ.get('SHOTS', 'EVD_13_14_34').replace(':', '_').replace(',', '_')   # no colons/commas: the shot list names the artifact
+_base, *_list = _spec.split('_')
+V5 = ['c' + x.strip() for x in _list if x.strip()]
 _src = open(os.path.join(HERE, 'stills_EVD.py' if _base == 'EVD' else 'stills_B_EVD2.py')).read()
 _src = _src[:_src.index("ONLY = os.environ.get('SHOTS'")]          # build the set, skip the v2 render loop
 exec(compile(_src, _base, 'exec'), globals())
