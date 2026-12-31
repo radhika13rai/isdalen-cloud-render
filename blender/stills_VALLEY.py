@@ -38,13 +38,13 @@ SHOTS = {
     8:  ('over_shoulder', dict(POSE='stop', WALKANIM='0', DECAL='1', OSB='0.5', OSR='0.16')),         # over his shoulder: scorched shape, soft
     16: ('title',         dict(FAMILY='0')),                                   # THE ISDAL WOMAN letters, her figure behind
     17: ('title_w',       dict(FAMILY='0')),                                   # the W's edge at the lens, her coat behind
-    # batch B: scorched ground (props sit on the scorched layer)
-    9:  ('scorch_macro',  dict(FAMILY='0', DECAL='1', BOTTLES='1')),            # macro over scorched heather, melted bottles
-    10: ('label_scrap',   dict(FAMILY='0', DECAL='1')),                         # burnt wool scrap, the label cut out
-    18: ('act1_label',    dict(FAMILY='0', DECAL='1')),                         # act card ONE woven on a clothing label
-    19: ('act1_label_b',  dict(FAMILY='0', DECAL='1')),                         # THE ERASURE, the second woven line
-    32: ('evid_top',      dict(FAMILY='0', DECAL='1', BOTTLES='1', EVPROPS='1')),  # overhead: pill bottle, lunch, two bottles
-    33: ('evid_low',      dict(FAMILY='0', DECAL='1', BOTTLES='1', EVPROPS='1')),  # ground level: lunch sharp, pill bottle soft
+    # batch B: scorched ground; close shots use the real burned_ground scan (wider burn), not the far-view char sheet
+    9:  ('scorch_macro',  dict(FAMILY='0', DECAL='0', BURNRAD='2.4', BOTTLES='1')),            # macro over scorched heather, melted bottles
+    10: ('label_scrap',   dict(FAMILY='0', DECAL='0', BURNRAD='2.4')),                         # burnt wool scrap, the label cut out
+    18: ('act1_label',    dict(FAMILY='0', DECAL='0', BURNRAD='2.4')),                         # act card ONE woven on a clothing label
+    19: ('act1_label_b',  dict(FAMILY='0', DECAL='0', BURNRAD='2.4')),                         # THE ERASURE, the second woven line
+    32: ('evid_top',      dict(FAMILY='0', DECAL='0', BURNRAD='2.4', BOTTLES='1', EVPROPS='1')),  # overhead: pill bottle, lunch, two bottles
+    33: ('evid_low',      dict(FAMILY='0', DECAL='0', BURNRAD='2.4', BOTTLES='1', EVPROPS='1')),  # ground level: lunch sharp, pill bottle soft
 }
 want = [int(x) for x in os.environ.get('SHOTS', '').replace(' ', '').split(',') if x] or list(SHOTS)
 for n in want:
