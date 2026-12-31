@@ -31,8 +31,8 @@ SHOTS = {
     4:  ('boots_behind',  dict(GAIT='1', POSE='walk')),                        # behind the father's boots, girls ahead
     5:  ('father_turn',   dict(GAIT='1', POSE='walk')),                        # father turns off the path
     6:  ('boots_stop',    dict(POSE='stop', WALKANIM='0')),                    # boots stop on wet stone
-    7:  ('father_face',   dict(POSE='stop', WALKANIM='0', FACECAM='-0.55,1.05,1.58,0.05,-0.6,1.52,45')),                    # his face, arm out to hold the older girl
-    8:  ('over_shoulder', dict(POSE='stop', WALKANIM='0', DECAL='1')),         # over his shoulder: scorched shape, soft
+    7:  ('father_face',   dict(POSE='stop', WALKANIM='0', FACEAUTO='1')),                    # his face, arm out to hold the older girl
+    8:  ('over_shoulder', dict(POSE='stop', WALKANIM='0', DECAL='1', OSB='0.5', OSR='0.16')),         # over his shoulder: scorched shape, soft
     16: ('title',         dict(FAMILY='0')),                                   # THE ISDAL WOMAN letters, her figure behind
     17: ('title_w',       dict(FAMILY='0')),                                   # the W's edge at the lens, her coat behind
 }
