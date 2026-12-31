@@ -32,3 +32,4 @@ Bodies: MakeHuman / MPFB system assets (CC0). Environment: Poly Haven (CC0).
 - Figure: MakeHuman "detective" model from scene/chars (MakeHuman CC0 + clothes listed above)
 - Font: Liberation Serif Bold, (c) Red Hat, SIL Open Font License 1.1 (blender/data/fonts)
 - Bank, strings, paper, lights: built procedurally in the script
+- Fonts: Montserrat (SIL Open Font License 1.1), scene/fonts.

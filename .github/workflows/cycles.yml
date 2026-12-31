@@ -27,8 +27,10 @@ jobs:
         if: ${{ github.event.inputs.cast != '' }}
         env: {GH_TOKEN: '${{ github.token }}', K: '${{ secrets.VOICE_KEY }}'}
         run: |
-          gh release download ${{ github.event.inputs.cast }} -p cast.tar.enc -D ucsrc
-          mkdir -p usercast && openssl enc -d -aes-256-cbc -pbkdf2 -pass env:K -in ucsrc/cast.tar.enc | tar xf - -C usercast && rm -rf ucsrc && ls usercast
+          gh release download ${{ github.event.inputs.cast }} -p '*.tar.enc' -D ucsrc
+          mkdir -p usercast && openssl enc -d -aes-256-cbc -pbkdf2 -pass env:K -in ucsrc/cast.tar.enc | tar xf - -C usercast && rm ucsrc/cast.tar.enc
+          for f in ucsrc/*.tar.enc; do [ -e "$f" ] || continue; n=$(basename "$f" .tar.enc); mkdir -p usercast/$n; openssl enc -d -aes-256-cbc -pbkdf2 -pass env:K -in "$f" | tar xf - -C usercast/$n; done
+          rm -rf ucsrc && ls usercast
       - name: Render (Cycles, CPU)
         env: {SHOTS: '${{ github.event.inputs.shots }}', USERCAST: "${{ github.event.inputs.cast != '' && format('{0}/usercast', github.workspace) || '' }}"}
         run: |
