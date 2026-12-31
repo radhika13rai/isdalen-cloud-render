@@ -52,7 +52,7 @@ if UC:      # user's own cast (2026-12-30): Isdal Woman v4, the man = older dete
     for o in W_:      # her bare thighs pushed out through the skirt and coat (user 2026-12-31): hide the legs above the skirt hem
         if o.type == 'MESH' and o.name.startswith('Legs and feet'):
             vg = o.vertex_groups.new(name='uc_thigh'); mw_ = o.matrix_world
-            vg.add([v.index for v in o.data.vertices if (mw_ @ v.co).z > 0.44], 1.0, 'REPLACE')
+            vg.add([v.index for v in o.data.vertices if (mw_ @ v.co).z > 0.30], 1.0, 'REPLACE')
             mk = o.modifiers.new('hide_thigh', 'MASK'); mk.vertex_group = 'uc_thigh'; mk.invert_vertex_group = True
             o.modifiers.move(o.modifiers.find('hide_thigh'), 0)     # first, on the rest shape
     wo = uc_place(W_, tuple(WOM_AT), tuple(MAN_AT), 'woman', frame=wf_)
