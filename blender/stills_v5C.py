@@ -102,7 +102,7 @@ if _base == 'EVD':
     PW = bpy.data.materials.new('powder'); PW.use_nodes = True; pn = PW.node_tree.nodes; pl = PW.node_tree.links; pb = pn['Principled BSDF']
     pb.inputs['Base Color'].default_value = (0.78, 0.78, 0.76, 1); pb.inputs['Roughness'].default_value = 0.95
     tc = pn.new('ShaderNodeTexCoord')
-    mpo = pn.new('ShaderNodeMapping'); mpo.inputs['Location'].default_value = (0.003, 0.002, 0); mpo.inputs['Scale'].default_value = (1 / 0.011, 1 / 0.014, 1); pl.new(tc.outputs['Object'], mpo.inputs['Vector'])
+    mpo = pn.new('ShaderNodeMapping'); mpo.inputs['Location'].default_value = (0.003, 0.002, 0); mpo.inputs['Scale'].default_value = (1 / 0.011, 1 / 0.014, 1 / 0.014)   # all three axes: the disc lies in its local XZ, an unscaled Z made the rings into straight bands; pl.new(tc.outputs['Object'], mpo.inputs['Vector'])
     gr = pn.new('ShaderNodeTexGradient'); gr.gradient_type = 'SPHERICAL'; pl.new(mpo.outputs['Vector'], gr.inputs['Vector'])      # the oval of one fingertip
     wv = pn.new('ShaderNodeTexWave'); wv.wave_type = 'RINGS'; wv.inputs['Scale'].default_value = 7; wv.inputs['Distortion'].default_value = 2.0
     wv.inputs['Detail'].default_value = 1; wv.inputs['Detail Scale'].default_value = 0.8; pl.new(mpo.outputs['Vector'], wv.inputs['Vector'])   # Blender rings: ~3.2 x scale per unit; unit = 11 mm, so ridges ~0.5 mm apart
