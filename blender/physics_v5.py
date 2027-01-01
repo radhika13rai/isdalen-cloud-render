@@ -25,7 +25,11 @@ def drop_cloth(o, frames=70, mass=0.15, tension=12, bending=0.4, self_col=True, 
     if pin: s.vertex_group_mass = pin; s.pin_stiffness = 1.0
     c = cl.collision_settings; c.distance_min = 0.0025; c.collision_quality = 4; c.use_self_collision = self_col; c.self_distance_min = 0.003
     cl.point_cache.frame_start = 1; cl.point_cache.frame_end = frames
-    _step(frames); _freeze(o, cl.name); return o
+    o0 = [tuple(round(x, 3) for x in (o.matrix_world @ v.co)) for v in list(o.data.vertices)[:1]]
+    _step(frames)
+    dg = bpy.context.evaluated_depsgraph_get(); me = o.evaluated_get(dg).to_mesh(); ws = [o.matrix_world @ v.co for v in me.vertices]
+    print('[phys]', o.name, 'verts', len(ws), 'start', o0, 'after z', round(min(w.z for w in ws), 3), round(max(w.z for w in ws), 3), 'x', round(min(w.x for w in ws), 3), round(max(w.x for w in ws), 3), 'frame', bpy.context.scene.frame_current, 'grav', tuple(bpy.context.scene.gravity), 'ug', bpy.context.scene.use_gravity)
+    o.evaluated_get(dg).to_mesh_clear(); _freeze(o, cl.name); return o
 
 def sim_threads(roots, coll_objs, mat, lmin=0.004, lmax=0.012, width=0.0005, seg=10, frames=36, radius=0.00022, lift=0.0015, name='thread'):
     """loose snipped threads: each a thin cloth strip pinned at its root (the cut seam), falling limp onto the fabric;
