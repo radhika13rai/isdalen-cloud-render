@@ -202,7 +202,7 @@ bulb.data.spot_size = math.radians(80); bulb.data.spot_blend = 0.6
 
 # ---------------- the evidence board on the right wall (83): real cork, everything pinned inside its frame ----------------
 CB, cblo, cbhi = sf('sf_cork_board.glb', (RX - 0.02, -0.5, 1.05), math.radians(90), 1.5, axis=0)
-CORK = pbr('cork', {'diff': os.path.join(DOCS, 'cork_col.jpg'), 'nor': os.path.join(DOCS, 'cork_nor.jpg'), 'rough': os.path.join(DOCS, 'cork_rough.jpg')}, 2.0, tint=(0.36, 0.22, 0.11), coord='Object')
+CORK = pbr('cork', {'diff': os.path.join(DOCS, 'cork_col.jpg'), 'nor': os.path.join(DOCS, 'cork_nor.jpg'), 'rough': os.path.join(DOCS, 'cork_rough.jpg')}, 3.0, tint=(0.36, 0.22, 0.11), coord='UV')
 _fr = sorted(CB, key=lambda o: -sorted(o.dimensions * max(o.matrix_world.to_scale()))[1] * sorted(o.dimensions * max(o.matrix_world.to_scale()))[2])
 for o in _fr[:1]:                               # the big face gets cork; a frame (if the model has one) keeps its wood
     o.data.materials.clear(); o.data.materials.append(CORK)
@@ -267,7 +267,7 @@ pc = (plo + phi) / 2
 cams['e43'] = camera('e43', (pc.x + 0.36, pc.y - 0.42, DZ + 0.24), (pc.x + 0.05, pc.y - 0.06, DZ + 0.04), 45, (pc.x + 0.06, pc.y - 0.08, DZ + 0.04), 3.5)
 nbc = Vector((NBC[0] + 0.05, NBC[1], DZ))
 cams['e71'] = camera('e71', (nbc.x - 0.25, nbc.y - 0.42, DZ + 0.42), (nbc.x + 0.05, nbc.y, DZ), 40, tuple(nbc), 3.5)
-cams['e83'] = camera('e83', (RX - 1.45, -0.2, 1.42), (RX, -0.32, 1.4), 30, (RX, -0.3, 1.4), 5.6)
+cams['e83'] = camera('e83', (RX - 1.6, 0.05, 1.42), (RX, -0.12, 1.4), 28, (RX, -0.12, 1.4), 5.6)   # board and the calendar beside it
 rp = Vector((DCX + 0.09, DCY - 0.2, DZ))
 cams['e97'] = camera('e97', (rp.x - 0.05, rp.y - 0.55, DZ + 0.38), (rp.x + 0.02, rp.y, DZ), 45, tuple(rp), 4.0)
 _c3 = Vector((DCX - 0.02 + 3 * 0.045, DCY - 0.17 - 3 * 0.012, DZ)); _R3 = Matrix.Rotation(math.radians(-14 + 27), 3, 'Z')
