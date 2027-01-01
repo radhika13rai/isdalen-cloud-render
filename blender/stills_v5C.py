@@ -17,9 +17,9 @@ if _base == 'EVD2' and os.environ.get('PHYS', '1') == '1':
     _src = _src.replace("desk.data.materials.append(pbr('slate', T_SLATE, 3.0, lin(0x232427), 1.1))",
                         "desk.data.materials.append(pbr('slate', T_SLATE, 3.0, lin(0x232427), 1.1)); collider(desk, 0.002, 12.0)")
     _src = _src.replace("def garment(glb, part, cx, cy, rz, sat=0.35, tint=None, lining=None, flat_=0.05, name='garm'):",
-                        "def garment(glb, part, cx, cy, rz, sat=0.35, tint=None, lining=None, flat_=0.3, name='garm'):")
+                        "def garment(glb, part, cx, cy, rz, sat=0.35, tint=None, lining=None, flat_=0.12, name='garm'):")
     _src = _src.replace("zmin = min(v.co.z for v in vs); me_.transform(Matrix.Translation(Vector((cx, cy, -zmin + 0.002)))); nk = nk + Vector((cx, cy, -zmin + 0.002))",
-                        "zmin = min(v.co.z for v in vs); me_.transform(Matrix.Translation(Vector((cx, cy, -zmin + 0.03)))); nk = nk + Vector((cx, cy, -zmin + 0.03))")
+                        "zmin = min(v.co.z for v in vs); me_.transform(Matrix.Translation(Vector((cx, cy, -zmin + 0.012)))); nk = nk + Vector((cx, cy, -zmin + 0.012))")
     _a = _src.index("    ss = o_.modifiers.new('s', 'SUBSURF'); ss.levels = ss.render_levels = 2"); _b = _src.index("    so = o_.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.003")
     _src = _src[:_a] + '''    for f_ in me_.polygons: f_.use_smooth = True
     _nki = min(range(len(me_.vertices)), key=lambda i: (me_.vertices[i].co - nk).length)

@@ -16,14 +16,15 @@ def _freeze(o, mod_name):
     with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o], selected_editable_objects=[o]):
         bpy.ops.object.modifier_apply(modifier=mod_name)
 
-def drop_cloth(o, frames=70, mass=0.15, tension=12, bending=0.4, self_col=True, pin=None, shrink=0.0, quality=7):
+def drop_cloth(o, frames=70, mass=0.15, tension=12, bending=0.4, self_col=False, pin=None, shrink=0.0, quality=7):
     """drop a garment/cloth mesh under gravity onto the colliders already in the scene, settle, freeze"""
     cl = o.modifiers.new('cloth', 'CLOTH'); o.modifiers.move(len(o.modifiers) - 1, 0)
     s = cl.settings; s.quality = quality; s.mass = mass; s.tension_stiffness = s.compression_stiffness = tension
     s.shear_stiffness = tension * 0.4; s.bending_stiffness = bending; s.air_damping = 1.5; s.tension_damping = s.compression_damping = 8
     if shrink: s.shrink_min = shrink
     if pin: s.vertex_group_mass = pin; s.pin_stiffness = 1.0
-    c = cl.collision_settings; c.distance_min = 0.0025; c.collision_quality = 4; c.use_self_collision = self_col; c.self_distance_min = 0.003
+    es = [(o.data.vertices[e.vertices[0]].co - o.data.vertices[e.vertices[1]].co).length for e in o.data.edges]; el = sorted(es)[len(es) // 2] if es else 0.005
+    c = cl.collision_settings; c.distance_min = min(0.002, el * 0.4); c.collision_quality = 4; c.use_self_collision = self_col; c.self_distance_min = min(0.002, el * 0.3)   # distances must stay below the edge length or the cloth crumples/explodes
     cl.point_cache.frame_start = 1; cl.point_cache.frame_end = frames
     o0 = [tuple(round(x, 3) for x in (o.matrix_world @ v.co)) for v in list(o.data.vertices)[:1]]
     _step(frames)
