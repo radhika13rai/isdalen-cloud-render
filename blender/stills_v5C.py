@@ -10,6 +10,31 @@ _base, *_list = _spec.split('_')
 V5 = ['c' + x.strip() for x in _list if x.strip()]
 _src = open(os.path.join(HERE, 'stills_EVD.py' if _base == 'EVD' else 'stills_B_EVD2.py')).read()
 _src = _src[:_src.index("ONLY = os.environ.get('SHOTS'")]          # build the set, skip the v2 render loop
+if _base == 'EVD2' and os.environ.get('PHYS', '1') == '1':
+    # v5 physics (user 2027-01-01): garments dropped as real cloth onto the slate instead of squashed + noise; the snipped
+    # label threads simulated as limp strands pinned at the seam
+    exec(open(os.path.join(HERE, 'physics_v5.py')).read(), globals())
+    _src = _src.replace("desk.data.materials.append(pbr('slate', T_SLATE, 3.0, lin(0x232427), 1.1))",
+                        "desk.data.materials.append(pbr('slate', T_SLATE, 3.0, lin(0x232427), 1.1)); collider(desk, 0.002, 12.0)")
+    _src = _src.replace("def garment(glb, part, cx, cy, rz, sat=0.35, tint=None, lining=None, flat_=0.05, name='garm'):",
+                        "def garment(glb, part, cx, cy, rz, sat=0.35, tint=None, lining=None, flat_=0.3, name='garm'):")
+    _src = _src.replace("zmin = min(v.co.z for v in vs); me_.transform(Matrix.Translation(Vector((cx, cy, -zmin + 0.002)))); nk = nk + Vector((cx, cy, -zmin + 0.002))",
+                        "zmin = min(v.co.z for v in vs); me_.transform(Matrix.Translation(Vector((cx, cy, -zmin + 0.03)))); nk = nk + Vector((cx, cy, -zmin + 0.03))")
+    _a = _src.index("    ss = o_.modifiers.new('s', 'SUBSURF'); ss.levels = ss.render_levels = 2"); _b = _src.index("    so = o_.modifiers.new('t', 'SOLIDIFY'); so.thickness = 0.003")
+    _src = _src[:_a] + '''    for f_ in me_.polygons: f_.use_smooth = True
+    _nki = min(range(len(me_.vertices)), key=lambda i: (me_.vertices[i].co - nk).length)
+    drop_cloth(o_, frames=int(os.environ.get('CLOTHF', '70')), bending=0.35 if 'sweater' in name else 0.9, tension=10 if 'sweater' in name else 18)
+    nk = o_.data.vertices[_nki].co.copy()                                  # follow the back neck through the sim
+    ss = o_.modifiers.new('s', 'SUBSURF'); ss.levels = ss.render_levels = 1
+''' + _src[_b:]
+    _a = _src.index("    for sx_ in (-w / 2, w / 2):\n        for k in range(6):"); _b = _src.index("    return Vector((nk.x, nk.y - down, z))")
+    _src = _src[:_a] + '''    _roots = []
+    for sx_ in (-w / 2, w / 2):
+        for k in range(7): _roots.append((Vector((nk.x + sx_ + random.uniform(-0.0012, 0.0012), nk.y - down + random.uniform(-h / 2, h / 2), z + 0.0004)), Vector((sx_, random.uniform(-1, 1), 0))))
+    for k in range(4): _roots.append((Vector((nk.x + random.uniform(-w / 2, w / 2), nk.y - down + random.choice((-h / 2, h / 2)), z + 0.0004)), Vector((0, random.choice((-1, 1)), 0))))
+    _gar = [o for o in bpy.data.objects if o.type == 'MESH' and (o.name.startswith('sweater') or o.name.startswith('coat'))]
+    sim_threads(_roots, _gar, THR, 0.004, 0.016)
+''' + _src[_b:]
 exec(compile(_src, _base, 'exec'), globals())
 from mathutils import Vector, Matrix
 
