@@ -26,3 +26,7 @@ tree_winter_jsl.glb — "Winter Tree" by JSLGames, Sketchfab ec2a099dbb4e496e9fb
 ledger_stgeorge.glb — "St George Tombstone" by galway3d, Sketchfab 84a37a3974fd4be7ad3b499354db93b4, CC0 Public Domain
 speed_graphic.glb — "Speed Graphic Camera" by Virtual Museums of Małopolska, Sketchfab 9fc8d24cb5364406afcb95eaa78b7999, CC0 Public Domain
 All placed and scaled only.
+sf_phone_rotary.glb  "Rotary Phone" by jacques_3D, https://sketchfab.com/3d-models/dd6cd63f0bec4c41b5cba2855d22b29b, CC BY 4.0 (table mesh not used)
+sf_typewriter.glb    "Typewriter" by Francesco Coldesina, https://sketchfab.com/3d-models/f8339a2f7ea849b8afbebb76a40e1759, CC BY 4.0
+sf_press_mic.glb     "Vintage Microphone" by Klasy, https://sketchfab.com/3d-models/a5986b39102f47c5b32b212365dd7276, CC BY 4.0
+sf_cork_board.glb    "Cork Board" by rickmaolly, https://sketchfab.com/3d-models/9534ee2ad4344ea6b02b95b61bd4a913, CC BY 4.0
