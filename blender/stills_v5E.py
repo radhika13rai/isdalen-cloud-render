@@ -197,12 +197,12 @@ bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.0035, depth=0.02, location
 bpy.context.object.data.materials.append(flat('wood', lin(0xd8b98a), 0.6))
 # lamp bulb light (the arm lamp is a prop; the light is ours)
 lhead = Vector((DCX + 0.05, DCY - 0.05, DZ + 0.45))
-bulb = lamp('desk_bulb', tuple(lhead), (DCX - 0.15, DCY - 0.15, DZ), 35, 0.05, (1.0, 0.78, 0.5), kind='SPOT')
+bulb = lamp('desk_bulb', tuple(lhead), (DCX - 0.15, DCY - 0.15, DZ), 16, 0.05, (1.0, 0.78, 0.5), kind='SPOT')
 bulb.data.spot_size = math.radians(80); bulb.data.spot_blend = 0.6
 
 # ---------------- the evidence board on the right wall (83): real cork, everything pinned inside its frame ----------------
 CB, cblo, cbhi = sf('sf_cork_board.glb', (RX - 0.02, -0.5, 1.05), math.radians(90), 1.5, axis=0)
-CORK = pbr('cork', {'diff': os.path.join(DOCS, 'cork_col.jpg'), 'nor': os.path.join(DOCS, 'cork_nor.jpg'), 'rough': os.path.join(DOCS, 'cork_rough.jpg')}, 2.0, coord='Object')
+CORK = pbr('cork', {'diff': os.path.join(DOCS, 'cork_col.jpg'), 'nor': os.path.join(DOCS, 'cork_nor.jpg'), 'rough': os.path.join(DOCS, 'cork_rough.jpg')}, 2.0, tint=(0.36, 0.22, 0.11), coord='Object')
 _fr = sorted(CB, key=lambda o: -sorted(o.dimensions * max(o.matrix_world.to_scale()))[1] * sorted(o.dimensions * max(o.matrix_world.to_scale()))[2])
 for o in _fr[:1]:                               # the big face gets cork; a frame (if the model has one) keeps its wood
     o.data.materials.clear(); o.data.materials.append(CORK)
@@ -267,12 +267,18 @@ pc = (plo + phi) / 2
 cams['e43'] = camera('e43', (pc.x + 0.36, pc.y - 0.42, DZ + 0.24), (pc.x + 0.05, pc.y - 0.06, DZ + 0.04), 45, (pc.x + 0.06, pc.y - 0.08, DZ + 0.04), 3.5)
 nbc = Vector((NBC[0] + 0.05, NBC[1], DZ))
 cams['e71'] = camera('e71', (nbc.x - 0.25, nbc.y - 0.42, DZ + 0.42), (nbc.x + 0.05, nbc.y, DZ), 40, tuple(nbc), 3.5)
-cams['e83'] = camera('e83', (RX - 2.0, -0.25, 1.4), (RX, -0.32, 1.38), 28, (RX, -0.3, 1.4), 5.6)
+cams['e83'] = camera('e83', (RX - 1.45, -0.2, 1.42), (RX, -0.32, 1.4), 30, (RX, -0.3, 1.4), 5.6)
 rp = Vector((DCX + 0.09, DCY - 0.2, DZ))
 cams['e97'] = camera('e97', (rp.x - 0.05, rp.y - 0.55, DZ + 0.38), (rp.x + 0.02, rp.y, DZ), 45, tuple(rp), 4.0)
 _c3 = Vector((DCX - 0.02 + 3 * 0.045, DCY - 0.17 - 3 * 0.012, DZ)); _R3 = Matrix.Rotation(math.radians(-14 + 27), 3, 'Z')
 T98 = _c3 + _R3 @ Vector(((0.32 - 0.5) * 0.21, (0.5 - 0.121) * 0.297, 0.0))      # the OBDUKSJONSRAPPORT heading on the texture
-cams['e98'] = camera('e98', tuple(T98 + Vector((0.06, -0.24, 0.16))), tuple(T98 + Vector((0.01, -0.03, 0.0))), 65, tuple(T98), 5.6)
+cams['e98'] = camera('e98', tuple(T98 + Vector((0.06, -0.24, 0.16))), tuple(T98 + Vector((0.01, -0.03, 0.0))), 65, tuple(T98), 11.0)
+def focus_ray(cam, target):
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); o_ = cam.location.copy(); d_ = (Vector(target) - o_).normalized()
+    hit, loc, *_ = sc.ray_cast(dg, o_, d_)
+    if hit: cam.data.dof.focus_distance = (loc - o_).length
+    log('focus', cam.name, hit, round(cam.data.dof.focus_distance, 4))
+focus_ray(cams['e98'], T98)
 
 # ---------------- render ----------------
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080
