@@ -46,7 +46,7 @@ SHOTS = {
     32: ('evid_top',      dict(FAMILY='0', DECAL='0', BURNRAD='2.4', BOTTLES='1', EVPROPS='1')),  # overhead: pill bottle, lunch, two bottles
     33: ('evid_low',      dict(FAMILY='0', DECAL='0', BURNRAD='2.4', BOTTLES='1', EVPROPS='1')),  # ground level: lunch sharp, pill bottle soft
 }
-want = [int(x) for x in os.environ.get('SHOTS', '').replace(' ', '').split(',') if x] or list(SHOTS)
+want = [int(x) for x in os.environ.get('SHOTS', '').replace(' ', '').replace('_', ',').split(',') if x] or list(SHOTS)
 for n in want:
     name, extra = SHOTS[n]
     env = dict(os.environ, **{**BASE, **extra}, VALLEY_HOME=VH, VALLEY_ASSETS=ASSETS, FONTS=os.path.join(HERE, '..', 'scene', 'fonts'),
