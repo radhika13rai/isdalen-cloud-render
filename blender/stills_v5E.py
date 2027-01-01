@@ -202,7 +202,7 @@ bulb.data.spot_size = math.radians(80); bulb.data.spot_blend = 0.6
 
 # ---------------- the evidence board on the right wall (83): real cork, everything pinned inside its frame ----------------
 CB, cblo, cbhi = sf('sf_cork_board.glb', (RX - 0.02, -0.5, 1.05), math.radians(90), 1.5, axis=0)
-CORK = pbr('cork', {'diff': os.path.join(DOCS, 'cork_col.jpg'), 'nor': os.path.join(DOCS, 'cork_nor.jpg'), 'rough': os.path.join(DOCS, 'cork_rough.jpg')}, 1.0, coord='UV')
+CORK = pbr('cork', {'diff': os.path.join(DOCS, 'cork_col.jpg'), 'nor': os.path.join(DOCS, 'cork_nor.jpg'), 'rough': os.path.join(DOCS, 'cork_rough.jpg')}, 1.0, tint=(0.42, 0.26, 0.12), coord='UV')   # tan cork, the scan's grain kept
 # the model's own UVs/scale smear any texture into one flat colour, so a real cork sheet with its own UVs goes over the face
 _bw, _bh = cbhi.y - cblo.y, cbhi.z - cblo.z
 _cme = bpy.data.meshes.new('cork_sheet')
@@ -212,6 +212,9 @@ for li, (u_, v_) in enumerate([(0, 0), (0, 1), (1, 1), (1, 0)]): _uv.data[li].uv
 CORKS = bpy.data.objects.new('cork_sheet', _cme); sc.collection.objects.link(CORKS)
 CORKS.location = (cblo.x - 0.0003, (cblo.y + cbhi.y) / 2, (cblo.z + cbhi.z) / 2)
 _cme.materials.append(CORK); _cme.polygons[0].use_smooth = False
+_FRM = flat('board_frame', lin(0x6b4a2e), 0.55)
+for (dy, dz, sy, sz) in ((0, _bh / 2 + 0.012, _bw + 0.05, 0.025), (0, -_bh / 2 - 0.012, _bw + 0.05, 0.025), (_bw / 2 + 0.012, 0, 0.025, _bh), (-_bw / 2 - 0.012, 0, 0.025, _bh)):
+    box((cblo.x - 0.006, (cblo.y + cbhi.y) / 2 + dy, (cblo.z + cbhi.z) / 2 + dz), (0.018, sy, sz), _FRM, 0.003)   # plain wooden frame
 log('board', [o.name for o in CB], 'bbox', tuple(round(v, 3) for v in cblo), tuple(round(v, 3) for v in cbhi))
 BX0 = cblo.x - 0.0008                                      # front face of the board
 WALLROT = Matrix.Rotation(-math.pi / 2, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X')   # local +Z into the room, +Y up, +X to viewer's right
