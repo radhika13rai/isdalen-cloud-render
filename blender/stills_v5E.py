@@ -202,10 +202,16 @@ bulb.data.spot_size = math.radians(80); bulb.data.spot_blend = 0.6
 
 # ---------------- the evidence board on the right wall (83): real cork, everything pinned inside its frame ----------------
 CB, cblo, cbhi = sf('sf_cork_board.glb', (RX - 0.02, -0.5, 1.05), math.radians(90), 1.5, axis=0)
-CORK = pbr('cork', {'diff': os.path.join(DOCS, 'cork_col.jpg'), 'nor': os.path.join(DOCS, 'cork_nor.jpg'), 'rough': os.path.join(DOCS, 'cork_rough.jpg')}, 3.0, tint=(0.36, 0.22, 0.11), coord='UV')
-_fr = sorted(CB, key=lambda o: -sorted(o.dimensions * max(o.matrix_world.to_scale()))[1] * sorted(o.dimensions * max(o.matrix_world.to_scale()))[2])
-for o in _fr[:1]:                               # the big face gets cork; a frame (if the model has one) keeps its wood
-    o.data.materials.clear(); o.data.materials.append(CORK)
+CORK = pbr('cork', {'diff': os.path.join(DOCS, 'cork_col.jpg'), 'nor': os.path.join(DOCS, 'cork_nor.jpg'), 'rough': os.path.join(DOCS, 'cork_rough.jpg')}, 1.0, coord='UV')
+# the model's own UVs/scale smear any texture into one flat colour, so a real cork sheet with its own UVs goes over the face
+_bw, _bh = cbhi.y - cblo.y, cbhi.z - cblo.z
+_cme = bpy.data.meshes.new('cork_sheet')
+_cme.from_pydata([(0, -_bw / 2, -_bh / 2), (0, _bw / 2, -_bh / 2), (0, _bw / 2, _bh / 2), (0, -_bw / 2, _bh / 2)], [], [(0, 3, 2, 1)])
+_uv = _cme.uv_layers.new()
+for li, (u_, v_) in enumerate([(0, 0), (0, 1), (1, 1), (1, 0)]): _uv.data[li].uv = (u_ * _bw / 0.35, v_ * _bh / 0.35)   # one cork tile per 35 cm
+CORKS = bpy.data.objects.new('cork_sheet', _cme); sc.collection.objects.link(CORKS)
+CORKS.location = (cblo.x - 0.0003, (cblo.y + cbhi.y) / 2, (cblo.z + cbhi.z) / 2)
+_cme.materials.append(CORK); _cme.polygons[0].use_smooth = False
 log('board', [o.name for o in CB], 'bbox', tuple(round(v, 3) for v in cblo), tuple(round(v, 3) for v in cbhi))
 BX0 = cblo.x - 0.0008                                      # front face of the board
 WALLROT = Matrix.Rotation(-math.pi / 2, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X')   # local +Z into the room, +Y up, +X to viewer's right
