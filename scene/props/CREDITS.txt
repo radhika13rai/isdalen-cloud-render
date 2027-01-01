@@ -30,3 +30,7 @@ sf_phone_rotary.glb  "Rotary Phone" by jacques_3D, https://sketchfab.com/3d-mode
 sf_typewriter.glb    "Typewriter" by Francesco Coldesina, https://sketchfab.com/3d-models/f8339a2f7ea849b8afbebb76a40e1759, CC BY 4.0
 sf_press_mic.glb     "Vintage Microphone" by Klasy, https://sketchfab.com/3d-models/a5986b39102f47c5b32b212365dd7276, CC BY 4.0
 sf_cork_board.glb    "Cork Board" by rickmaolly, https://sketchfab.com/3d-models/9534ee2ad4344ea6b02b95b61bd4a913, CC BY 4.0
+office_docs/        Our own document textures (typed report, notebook, index cards, 1970 calendar), made in code; calendar picture:
+                    J. C. Dahl, "Winter at the Sognefjord" (1827), public domain (Wikimedia Commons, Google Art Project scan).
+                    Evidence prints are our own renders. Paper003 and Cork002 textures: ambientCG, CC0. Typewriter font Special Elite (Apache 2.0),
+                    handwriting font Reenie Beanie (SIL OFL), Liberation Serif (SIL OFL).

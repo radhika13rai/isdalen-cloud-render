@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = os.environ.get('SHOTS', 'OFF_42_43_71_83_97_98').replace(':', '_').replace(',', '_')
 _base, *_list = _spec.split('_'); V5 = [x for x in _list if x]
 from mathutils import Vector, Matrix
+import bmesh
 
 _src = open(os.path.join(HERE, 'stills_E.py')).read()
 _src = _src[:_src.index('# =================== 39:')]
@@ -125,31 +126,71 @@ CORD = bpy.data.objects.new('cord', _cu); sc.collection.objects.link(CORD); _cu.
 TW, twlo, twhi = sf('sf_typewriter.glb', (DCX + 0.3, DCY + 0.14, DZ), math.radians(180), 0.42, axis=0)
 pads = ph_model('office_notepads')
 # papers: typed sheets, a manila folder, the notebook with the coded entries
-FONT_T2 = FONT_T
-def sheet(c, rz, lines, w=0.21, h=0.297, age=0.4, size=0.0052, name='sheet', tz=0.0032):
-    bpy.ops.mesh.primitive_plane_add(size=1, location=c); s_ = bpy.context.object; s_.name = name; s_.scale = (w, h, 1); s_.rotation_euler.z = rz
-    bpy.ops.object.transform_apply(scale=True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.subdivide(number_cuts=10); bpy.ops.object.mode_set(mode='OBJECT')
-    for v in s_.data.vertices: v.co.z += 0.0005 * (1 + math.sin(v.co.x * 17 + v.co.y * 9)) + 0.0006 * (v.co.y / h) ** 2
-    s_.data.materials.append(paper(name + 'm', 0xe9e3d2, age)); ink = flat('ink', lin(0x1e1c1a), 0.6)
-    R = Matrix.Rotation(rz, 3, 'Z'); out = [s_]
-    for i, ln in enumerate(lines):
-        p = Vector(c) + R @ Vector((-w / 2 + 0.022, h / 2 - 0.03 - i * size * 1.75, tz))
-        t_ = text(ln, tuple(p), size, FONT_T2, ink, rz); out.append(t_)
-    return out
-REPORT = ['BERGEN POLITIKAMMER', '', 'OBDUKSJONSRAPPORT', 'Sak nr. 1970/2083', '', 'Avdøde: ukjent kvinne, anslått 25-40 år.',
-          'Funnet i Isdalen søndag 29. november 1970.', '', 'Undersøkelsen er foretatt ved', 'Gades institutt, Bergen.', '',
-          'Dødsårsak: se konklusjon side 4.', '', 'I blodet og mageinnholdet er det påvist', 'et sovemiddel (fenemal).', '',
-          'Konklusjon:', 'Døden skyldes en kombinasjon av', 'forgiftning og forbrenning.', '', 'Bergen, 1970']
+# ---------------- paper documents: printed textures on soft, curling sheets (user 2027-01-01: no stiff paper, no razor text) ----------------
+DOCS = os.path.join(PROPS, 'office_docs')
+def _img(nt, fn, cs, vec=None):
+    n = nt.nodes.new('ShaderNodeTexImage'); n.image = bpy.data.images.load(os.path.join(DOCS, fn), check_existing=True)
+    n.image.colorspace_settings.name = cs
+    if vec is not None: nt.links.new(vec, n.inputs['Vector'])
+    return n
+def doc_mat(fn, rough=0.78):
+    m = bpy.data.materials.new('doc_' + fn); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    col = _img(nt, fn, 'sRGB', tc.outputs['UV'])
+    fm = nt.nodes.new('ShaderNodeMapping'); fm.inputs['Scale'].default_value = (2.5, 2.5, 1); nt.links.new(tc.outputs['UV'], fm.inputs['Vector'])
+    fib = _img(nt, 'paper_col.jpg', 'Non-Color', fm.outputs['Vector'])         # real paper fibres tint the print slightly
+    bw = nt.nodes.new('ShaderNodeRGBToBW'); nt.links.new(fib.outputs['Color'], bw.inputs[0])
+    mr = nt.nodes.new('ShaderNodeMapRange'); mr.inputs['To Min'].default_value = 0.9; mr.inputs['To Max'].default_value = 1.05; nt.links.new(bw.outputs[0], mr.inputs['Value'])
+    mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1.0
+    nt.links.new(col.outputs['Color'], mx.inputs[6]); nt.links.new(mr.outputs[0], mx.inputs[7]); nt.links.new(mx.outputs[2], b.inputs['Base Color'])
+    nor = _img(nt, 'paper_nor.jpg', 'Non-Color', fm.outputs['Vector']); nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 0.35
+    nt.links.new(nor.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], b.inputs['Normal'])
+    b.inputs['Roughness'].default_value = rough; b.inputs['Sheen Weight'].default_value = 0.12; b.inputs['Sheen Roughness'].default_value = 0.5
+    b.inputs['Subsurface Weight'].default_value = 0.08; b.inputs['Subsurface Radius'].default_value = (0.002, 0.002, 0.002); b.inputs['Subsurface Scale'].default_value = 0.01
+    return m
+_DISP = None
+def doc(fn, w, h, M, curl=(), bow=0.0015, wave=0.0009, crumple=0.0007, nx=44, name='doc', rough=0.78):
+    """sheet in local XY (text up = +Y, lifts toward +Z); curl = [(corner_u, corner_v, radius, lift)], corners in 0..1 UV"""
+    global _DISP
+    ny = max(6, int(nx * h / w)); bm = bmesh.new(); uvl = bm.loops.layers.uv.new(); vs = []
+    ph1, ph2 = random.uniform(0, 6.3), random.uniform(0, 6.3)
+    for j in range(ny + 1):
+        row = []
+        for i in range(nx + 1):
+            u, v = i / nx, j / ny; x, y = (u - 0.5) * w, (v - 0.5) * h
+            z = bow * ((2 * u - 1) ** 2) * 0.6 + bow * 0.4 * ((2 * v - 1) ** 2)
+            z += wave * (0.5 + 0.5 * math.sin(u * 5.1 + ph1) * math.sin(v * 3.7 + ph2))
+            for (cu, cv, r, lift) in curl:
+                d = math.hypot((u - cu) * w, (v - cv) * h)
+                if d < r: z += lift * (1 - d / r) ** 2.2
+            row.append(bm.verts.new((x, y, z)))
+        vs.append(row)
+    for j in range(ny):
+        for i in range(nx):
+            f = bm.faces.new((vs[j][i], vs[j][i + 1], vs[j + 1][i + 1], vs[j + 1][i]))
+            for lp in f.loops: lp[uvl].uv = (lp.vert.co.x / w + 0.5, lp.vert.co.y / h + 0.5)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); o.matrix_world = M
+    for p in me.polygons: p.use_smooth = True
+    if crumple:
+        if _DISP is None:
+            _DISP = bpy.data.textures.new('paper_disp', 'IMAGE'); _DISP.image = bpy.data.images.load(os.path.join(DOCS, 'paper_disp.jpg')); _DISP.image.colorspace_settings.name = 'Non-Color'
+        sd = o.modifiers.new('s', 'SUBSURF'); sd.levels = sd.render_levels = 1
+        dp = o.modifiers.new('d', 'DISPLACE'); dp.texture = _DISP; dp.texture_coords = 'UV'; dp.strength = crumple; dp.mid_level = 0.5; dp.direction = 'Z'
+    sol = o.modifiers.new('t', 'SOLIDIFY'); sol.thickness = 0.00012; sol.offset = -1
+    o.data.materials.append(doc_mat(fn, rough)); return o
+def on_desk(c, rz): return Matrix.Translation(Vector(c)) @ Matrix.Rotation(rz, 4, 'Z')
+# report: three continuation pages under the first page, fanned, each a little lifted at a corner
 PAGES = []
-for i in range(4):
-    PAGES += sheet((DCX - 0.02 + i * 0.045, DCY - 0.17 - i * 0.012, DZ + 0.0004 + i * 0.0025), math.radians(-14 + i * 9),
-                   REPORT if i == 3 else ['BERGEN POLITIKAMMER', '', f'Side {4 - i}', ''] + ['. ' * random.randint(18, 26) for _ in range(20)], name=f'rep{i}')
-NOTE = ['E 23.10 O', 'P 30.10 Rom', 'O 25.11 ...', 'M 29.10 V', 'P 3.11 ?', 'N 11.11 Ber']   # the notebook's code style (letters + dates); public, as reported
+for i, fn in enumerate(['report_p4.jpg', 'report_p3.jpg', 'report_p2.jpg', 'report_p1.jpg']):
+    c = (DCX - 0.02 + i * 0.045, DCY - 0.17 - i * 0.012, DZ + 0.0006 + i * 0.0021)
+    cr = [(1.0, 0.0, 0.09, 0.010 + 0.004 * i), (0.0, 1.0, 0.06, 0.004)] if i % 2 else [(1.0, 1.0, 0.08, 0.008 + 0.003 * i)]
+    PAGES.append(doc(fn, 0.21, 0.297, on_desk(c, math.radians(-14 + i * 9)), curl=cr, name=f'rep{i}'))
+# notebook: dark card cover, a block of pages, the open page with the code entries
 NBC = (DCX - 0.33, DCY - 0.14)
-box((NBC[0], NBC[1], DZ + 0.004), (0.108, 0.158, 0.008), flat('nb_cover', lin(0x2c2a35), 0.6), 0.002)
-box((NBC[0], NBC[1], DZ + 0.0085), (0.104, 0.154, 0.001), flat('nb_edge', lin(0xe8e2d0), 0.8))
-NB = sheet((NBC[0], NBC[1], DZ + 0.0095), 0.0, NOTE, w=0.1, h=0.15, age=0.6, size=0.0085, name='notebook', tz=0.006)
-log('notebook text', len(NB) - 1, 'lines at', tuple(round(v, 4) for v in NB[1].location) if len(NB) > 1 else None)
+box((NBC[0], NBC[1], DZ + 0.0025), (0.108, 0.158, 0.005), flat('nb_cover', lin(0x2c2a35), 0.6), 0.0015)
+box((NBC[0], NBC[1], DZ + 0.0065), (0.103, 0.153, 0.003), flat('nb_edge', lin(0xe8e2d0), 0.85), 0.0008)
+NB = doc('notebook.jpg', 0.1, 0.15, on_desk((NBC[0], NBC[1], DZ + 0.0081), 0.0), curl=[(1.0, 0.0, 0.05, 0.006)], bow=0.0006, wave=0.0003, crumple=0.0003, nx=30, name='notebook')
 bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.0035, depth=0.17, location=(NBC[0] + 0.1, NBC[1] + 0.02, DZ + 0.0035), rotation=(0, math.pi / 2, math.radians(40)))
 PEN = bpy.context.object; PEN.data.materials.append(flat('pencil', lin(0xc9a233), 0.5))
 bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.0035, depth=0.02, location=(NBC[0] + 0.1 + 0.095 * math.cos(math.radians(40)), NBC[1] + 0.02 + 0.095 * math.sin(math.radians(40)), DZ + 0.0035), rotation=(0, math.pi / 2, math.radians(40)))
@@ -159,46 +200,54 @@ lhead = Vector((DCX + 0.05, DCY - 0.05, DZ + 0.45))
 bulb = lamp('desk_bulb', tuple(lhead), (DCX - 0.15, DCY - 0.15, DZ), 35, 0.05, (1.0, 0.78, 0.5), kind='SPOT')
 bulb.data.spot_size = math.radians(80); bulb.data.spot_blend = 0.6
 
-# ---------------- the wall board on the right wall (83) ----------------
+# ---------------- the evidence board on the right wall (83): real cork, everything pinned inside its frame ----------------
 CB, cblo, cbhi = sf('sf_cork_board.glb', (RX - 0.02, -0.5, 1.05), math.radians(90), 1.5, axis=0)
-BX0 = RX - 0.045
-def card(y, z, lines, w=0.17, h=0.1, rz=0.0, col=0xf1ece0):
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(BX0, y, z), rotation=(math.pi / 2, rz, -math.pi / 2)); c_ = bpy.context.object; c_.scale = (w, h, 1)
-    c_.data.materials.append(paper('cardm', col, 0.3)); ink = flat('ink2', lin(0x1c1c1c), 0.6)
-    for i, ln in enumerate(lines): text(ln, (BX0 - 0.0015, y + w / 2 - 0.01, z + h / 2 - 0.022 - i * 0.019), 0.0135, FONT_T, ink, -math.pi / 2, math.pi / 2)
-    return Vector((BX0 - 0.004, y, z + h / 2 - 0.006))
-# calendar November 1970 (Norwegian, weeks start Monday; 1 Nov 1970 was a Sunday)
-CAL_Y, CAL_Z = -0.5, 1.12
-bpy.ops.mesh.primitive_plane_add(size=1, location=(BX0, CAL_Y, CAL_Z), rotation=(math.pi / 2, 0, -math.pi / 2)); cal = bpy.context.object; cal.scale = (0.42, 0.34, 1)
-cal.data.materials.append(paper('calm', 0xf4f0e4, 0.2)); inkc = flat('inkc', lin(0x202020), 0.6); redc = flat('redc', lin(0xa01818), 0.5)
-text('NOVEMBER 1970', (BX0 - 0.0015, CAL_Y + 0.12, CAL_Z + 0.135), 0.03, FONT_T, inkc, -math.pi / 2, math.pi / 2)
-for j, d in enumerate(['man', 'tir', 'ons', 'tor', 'fre', 'lør', 'søn']):
-    text(d, (BX0 - 0.0015, CAL_Y + 0.18 - j * 0.058, CAL_Z + 0.095), 0.013, FONT_T, redc if j == 6 else inkc, -math.pi / 2, math.pi / 2)
-DAYPOS = {}
-for day in range(1, 31):
-    idx = day + 5; row, colw = idx // 7, idx % 7            # Nov 1 = Sunday = column 6 of row 0
-    y = CAL_Y + 0.18 - colw * 0.058; z = CAL_Z + 0.055 - row * 0.045
-    text(str(day), (BX0 - 0.0015, y, z), 0.016, FONT_T, redc if colw == 6 else inkc, -math.pi / 2, math.pi / 2); DAYPOS[day] = Vector((BX0 - 0.006, y - 0.012, z + 0.006))
+CORK = pbr('cork', {'diff': os.path.join(DOCS, 'cork_col.jpg'), 'nor': os.path.join(DOCS, 'cork_nor.jpg'), 'rough': os.path.join(DOCS, 'cork_rough.jpg')}, 2.0, coord='Object')
+_fr = sorted(CB, key=lambda o: -sorted(o.dimensions * max(o.matrix_world.to_scale()))[1] * sorted(o.dimensions * max(o.matrix_world.to_scale()))[2])
+for o in _fr[:1]:                               # the big face gets cork; a frame (if the model has one) keeps its wood
+    o.data.materials.clear(); o.data.materials.append(CORK)
+log('board', [o.name for o in CB], 'bbox', tuple(round(v, 3) for v in cblo), tuple(round(v, 3) for v in cbhi))
+BX0 = cblo.x - 0.0008                                      # front face of the board
+WALLROT = Matrix.Rotation(-math.pi / 2, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X')   # local +Z into the room, +Y up, +X to viewer's right
+def on_board(u, v, rz=0.0):
+    """u 0..1 left to right as seen from the room, v 0..1 bottom to top, inside the board with a margin"""
+    y = cbhi.y - 0.07 - u * ((cbhi.y - cblo.y) - 0.14); z = cblo.z + 0.07 + v * ((cbhi.z - cblo.z) - 0.14)
+    return Vector((BX0, y, z)), Matrix.Translation(Vector((BX0, y, z))) @ WALLROT @ Matrix.Rotation(rz, 4, 'Z')
 PINM = flat('pin', lin(0xb01c1c), 0.3)
 def pin(p):
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.0065, location=tuple(p + Vector((-0.004, 0, 0)))); o = bpy.context.object; o.data.materials.append(PINM); return p
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.0065, location=tuple(p + Vector((-0.006, 0, 0)))); o = bpy.context.object; o.data.materials.append(PINM); return p
 STRM = flat('red_string', lin(0x9a1010), 0.7)
-def string(pts, r=0.0012):
+def string(pts, r=0.0011):
     cu = bpy.data.curves.new('s', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = r; cu.bevel_resolution = 2
     sp = cu.splines.new('POLY'); full = []
     for a, b in zip(pts, pts[1:]):
-        for t in range(12):
-            q = a.lerp(b, t / 12); q.z -= 0.006 * math.sin(math.pi * t / 12); full.append(q)      # slight sag between pins
+        for t in range(16):
+            q = a.lerp(b, t / 16); q.z -= 0.008 * math.sin(math.pi * t / 16); full.append(q)      # slight sag between pins
     full.append(pts[-1]); sp.points.add(len(full) - 1)
-    for q_, p in zip(sp.points, full): q_.co = (p.x - 0.003, p.y, p.z, 1)
+    for q_, p in zip(sp.points, full): q_.co = (p.x - 0.005, p.y, p.z, 1)
     o = bpy.data.objects.new('string', cu); sc.collection.objects.link(o); cu.materials.append(STRM); return o
-c1 = card(0.05, 1.32, ['Hotel Rosenkrantz', '19.-23. nov.']); c2 = card(0.08, 1.12, ['Hotel Hordaheimen', '23. nov.', 'rom 407'])
-c3 = card(0.02, 0.9, ['Bergen stasjon', 'koffertene']); c4 = card(-1.05, 1.3, ['Isdalen', 'søndag 29. nov.'], rz=math.radians(3))
-c5 = card(-1.02, 0.92, ['Fingeravtrykk', 'solbriller'], rz=math.radians(-4))
-days = [pin(DAYPOS[d]) for d in (19, 23, 29)]
-for cp in (c1, c2, c3, c4, c5): pin(cp)
-string([c1, days[0]]); string([c2, days[1]]); string([c3, days[1]]); string([days[2], c4]); string([days[0], days[1], days[2]])
-lamp('board_key', (0.6, -0.6, 2.3), (RX, -0.5, 1.1), 45, 0.6, (1.0, 0.88, 0.7))
+def pinned(fn, u, v, w, h, rz=0.0, lift=0.012):
+    c, M = on_board(u, v, rz)
+    doc(fn, w, h, M, curl=[(0.0, 0.0, w * 0.5, lift), (1.0, 0.0, w * 0.45, lift * 0.8)], bow=0.001, wave=0.0006, crumple=0.0005, nx=28, name='pinned_' + fn)
+    top = c + Vector((0, 0, h / 2 - 0.012)) + (Matrix.Rotation(rz, 3, 'X') @ Vector((0, 0, 0)))
+    return pin(Vector((BX0 - 0.002, c.y + math.sin(rz) * (h / 2 - 0.012), c.z + math.cos(rz) * (h / 2 - 0.012))))
+CARDS = [pinned('card1.jpg', 0.10, 0.82, 0.15, 0.09, math.radians(2)), pinned('card2.jpg', 0.11, 0.50, 0.15, 0.09, math.radians(-3)),
+         pinned('card3.jpg', 0.12, 0.16, 0.15, 0.09, math.radians(1)), pinned('card4.jpg', 0.88, 0.80, 0.15, 0.09, math.radians(-2)),
+         pinned('card5.jpg', 0.89, 0.22, 0.15, 0.09, math.radians(3))]
+PR1 = pinned('print_lockers.jpg', 0.47, 0.70, 0.24, 0.146, math.radians(-2), 0.008)
+PR2 = pinned('print_coat.jpg', 0.55, 0.25, 0.24, 0.146, math.radians(3), 0.008)
+string([CARDS[0], PR1]); string([CARDS[1], PR1]); string([CARDS[2], PR2]); string([CARDS[3], PR1]); string([CARDS[4], PR2]); string([PR1, PR2])
+# 1970 wall calendar on a nail left of the board: binding strip, torn stubs of October, the sheet curling off the wall at the bottom
+CAL_W, CAL_H = 0.30, 0.43
+cy_ = cbhi.y + 0.38; cz_ = 1.42; WX0 = RX - 0.001
+calM = Matrix.Translation(Vector((WX0 - 0.004, cy_, cz_))) @ WALLROT
+CAL = doc('calendar_nov1970.jpg', CAL_W, CAL_H, calM, curl=[(0.0, 0.0, 0.2, 0.022), (1.0, 0.0, 0.2, 0.026)], bow=0.0, wave=0.001, crumple=0.0006, nx=36, name='calendar', rough=0.6)
+box((WX0 - 0.006, cy_, cz_ + CAL_H / 2 + 0.006), (0.006, CAL_W + 0.01, 0.018), flat('cal_strip', lin(0x2a2622), 0.4, Metallic=0.6), 0.001)
+for k in range(9):                                          # ragged paper stubs of the torn-off months under the strip
+    box((WX0 - 0.004, cy_ - CAL_W / 2 + 0.02 + k * 0.033, cz_ + CAL_H / 2 - 0.004 + random.uniform(-0.002, 0.002)), (0.0015, 0.03, random.uniform(0.006, 0.013)), flat('stub', lin(0xeee8da), 0.8))
+bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.0022, depth=0.02, location=(WX0 - 0.008, cy_, cz_ + CAL_H / 2 + 0.03), rotation=(0, math.pi / 2, 0))
+bpy.context.object.data.materials.append(flat('nail', lin(0x555049), 0.35, Metallic=1.0))
+lamp('board_key', (0.6, -0.4, 2.3), (RX, -0.3, 1.35), 50, 0.6, (1.0, 0.88, 0.7))
 
 # ---------------- detective (42): standing at the window behind the desk, his back half to us ----------------
 cams = {}
@@ -218,12 +267,12 @@ pc = (plo + phi) / 2
 cams['e43'] = camera('e43', (pc.x + 0.36, pc.y - 0.42, DZ + 0.24), (pc.x + 0.05, pc.y - 0.06, DZ + 0.04), 45, (pc.x + 0.06, pc.y - 0.08, DZ + 0.04), 3.5)
 nbc = Vector((NBC[0] + 0.05, NBC[1], DZ))
 cams['e71'] = camera('e71', (nbc.x - 0.25, nbc.y - 0.42, DZ + 0.42), (nbc.x + 0.05, nbc.y, DZ), 40, tuple(nbc), 3.5)
-cams['e83'] = camera('e83', (RX - 1.6, -0.45, 1.25), (RX, -0.5, 1.1), 35, (RX, -0.5, 1.12), 5.6)
+cams['e83'] = camera('e83', (RX - 2.0, -0.25, 1.4), (RX, -0.32, 1.38), 28, (RX, -0.3, 1.4), 5.6)
 rp = Vector((DCX + 0.09, DCY - 0.2, DZ))
 cams['e97'] = camera('e97', (rp.x - 0.05, rp.y - 0.55, DZ + 0.38), (rp.x + 0.02, rp.y, DZ), 45, tuple(rp), 4.0)
 _c3 = Vector((DCX - 0.02 + 3 * 0.045, DCY - 0.17 - 3 * 0.012, DZ)); _R3 = Matrix.Rotation(math.radians(-14 + 27), 3, 'Z')
-T98 = _c3 + _R3 @ Vector((-0.105 + 0.06, 0.1485 - 0.03 - 2 * 0.0052 * 1.75, 0.0))      # the OBDUKSJONSRAPPORT line
-cams['e98'] = camera('e98', tuple(T98 + Vector((0.08, -0.26, 0.17))), tuple(T98 + Vector((0.02, -0.03, 0.0))), 60, tuple(T98), 8.0)   # whole heading + first lines sharp
+T98 = _c3 + _R3 @ Vector(((0.32 - 0.5) * 0.21, (0.5 - 0.121) * 0.297, 0.0))      # the OBDUKSJONSRAPPORT heading on the texture
+cams['e98'] = camera('e98', tuple(T98 + Vector((0.06, -0.24, 0.16))), tuple(T98 + Vector((0.01, -0.03, 0.0))), 65, tuple(T98), 5.6)
 
 # ---------------- render ----------------
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080
