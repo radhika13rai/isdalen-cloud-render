@@ -8,9 +8,9 @@ def _step(n, start=1):
     sc = bpy.context.scene; sc.frame_start = start; sc.frame_end = max(sc.frame_end, start + n)
     for f in range(start, start + n + 1): sc.frame_set(f)
 
-def collider(o, dist=0.004, fric=8.0):
+def collider(o, dist=0.004, fric=80.0):
     if not any(m.type == 'COLLISION' for m in o.modifiers): o.modifiers.new('collision', 'COLLISION')
-    c = o.collision; c.thickness_outer = max(dist, 0.004); c.thickness_inner = 0.05; c.cloth_friction = fric; c.damping = 0.9; return o
+    c = o.collision; c.thickness_outer = max(dist, 0.004); c.thickness_inner = 0.05; c.cloth_friction = 80.0; c.damping = 0.9; return o
 
 def _freeze(o, mod_name):
     with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o], selected_editable_objects=[o]):
@@ -24,7 +24,7 @@ def drop_cloth(o, frames=70, mass=0.15, tension=12, bending=0.4, self_col=False,
     if shrink: s.shrink_min = shrink
     if pin: s.vertex_group_mass = pin; s.pin_stiffness = 1.0
     es = [(o.data.vertices[e.vertices[0]].co - o.data.vertices[e.vertices[1]].co).length for e in o.data.edges]; el = sorted(es)[len(es) // 2] if es else 0.005
-    c = cl.collision_settings; c.distance_min = 0.0025; c.collision_quality = 4; c.use_self_collision = self_col; c.self_distance_min = min(0.002, el * 0.3)   # distances must stay below the edge length or the cloth crumples/explodes
+    c = cl.collision_settings; c.friction = 80.0; c.distance_min = 0.0025; c.collision_quality = 4; c.use_self_collision = self_col; c.self_distance_min = min(0.002, el * 0.3)   # distances must stay below the edge length or the cloth crumples/explodes
     cl.point_cache.frame_start = 1; cl.point_cache.frame_end = frames
     o0 = [tuple(round(x, 3) for x in (o.matrix_world @ v.co)) for v in list(o.data.vertices)[:1]]
     _step(frames)
