@@ -80,7 +80,18 @@ lamp('room_fill', (0.8, -1.8, 2.6), (0, 0.6, 0.7), 60, 1.5, (1.0, 0.9, 0.78))
 # ---------------- furniture and props (ready-made, as they are) ----------------
 DESK_C = (-0.55, 0.75)                      # desk side-on to the window, the detective's chair between desk and back wall
 dk, dlo, dhi = place(ph_model('metal_office_desk'), (DESK_C[0], DESK_C[1], 0), math.radians(180), size=1.5, axis=0)
-DZ = dhi.z                                      # desk top height
+DCX, DCY = (dlo.x + dhi.x) / 2, (dlo.y + dhi.y) / 2
+def topz(x, y, default):
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
+    o_ = Vector((x, y, 3.0))
+    for _i in range(20):                       # skip hidden leftovers of the base scene; only the desk counts
+        hit, loc, nrm, idx, ob, mat = sc.ray_cast(dg, o_, Vector((0, 0, -1)))
+        if not hit: return default
+        if ob.name in {d.name for d in dk}: return loc.z
+        o_ = loc - Vector((0, 0, 0.0005))
+    return default
+DZ = topz(DCX, DCY, dhi.z); log('desk top', round(DZ, 3), 'bbox top', round(dhi.z, 3), 'centre', round(DCX, 2), round(DCY, 2))
+DESK_C = (DCX, DCY)
 ch, _, _ = place(ph_model('painted_wooden_chair_01'), (DESK_C[0] + 0.05, DESK_C[1] + 0.62, 0), math.radians(180), size=0.92, axis=2)
 for o in ch:
     for m in o.data.materials:
@@ -96,19 +107,33 @@ LAMP, llo, lhi = place(ph_model('desk_lamp_arm_01'), (DESK_C[0] + 0.55, DESK_C[1
 def sf(fn, at, rotz, size, axis=None, drop=()):
     ms = [m for m in glb(fn) if not any(d in m.name.lower() for d in drop)]
     return place(ms, at, rotz, size=size, axis=axis)
-PH, plo, phi = sf('sf_phone_rotary.glb', (DESK_C[0] - 0.5, DESK_C[1] - 0.15, DZ), math.radians(35), 0.23, axis=0, drop=('box',))
-TW, twlo, twhi = sf('sf_typewriter.glb', (DESK_C[0] + 0.35, DESK_C[1] - 0.05, DZ), math.radians(170), 0.42, axis=0)
+PH, plo, phi = sf('sf_phone_rotary.glb', (DCX - 0.48, DCY + 0.08, DZ), math.radians(160), None, drop=('table', 'cable'))   # real size; its stand table and hanging cords left out
+HANDSET = [o for o in PH if o.name.startswith('hand')]
+HS_ON = [o.matrix_world.copy() for o in HANDSET]
+_hc = sum((o.matrix_world.translation for o in HANDSET), Vector()) / max(1, len(HANDSET))
+_off = Matrix.Translation(Vector((DCX - 0.36, DCY - 0.06, DZ + 0.03))) @ Matrix.Rotation(math.radians(70), 4, 'Z') @ Matrix.Rotation(math.radians(80), 4, 'X') @ Matrix.Translation(-_hc)
+HS_OFF = [_off @ m for m in HS_ON]      # receiver lying on the desk beside the phone (43)
+# the cord between base and receiver for the off-hook state
+def set_handset(off):
+    for o, a, b in zip(HANDSET, HS_ON, HS_OFF): o.matrix_world = b if off else a
+    CORD.hide_render = not off
+_cu = bpy.data.curves.new('cord', 'CURVE'); _cu.dimensions = '3D'; _cu.bevel_depth = 0.0028; _cu.bevel_resolution = 2
+_sp = _cu.splines.new('BEZIER'); _sp.bezier_points.add(2)
+for bp_, q in zip(_sp.bezier_points, ((DCX - 0.43, DCY + 0.02, DZ + 0.03), (DCX - 0.30, DCY + 0.05, DZ + 0.004), (DCX - 0.33, DCY - 0.05, DZ + 0.02))):
+    bp_.co = q; bp_.handle_left_type = bp_.handle_right_type = 'AUTO'
+CORD = bpy.data.objects.new('cord', _cu); sc.collection.objects.link(CORD); _cu.materials.append(flat('cordm', lin(0x111111), 0.5)); CORD.hide_render = True
+TW, twlo, twhi = sf('sf_typewriter.glb', (DCX + 0.3, DCY + 0.14, DZ), math.radians(180), 0.42, axis=0)
 pads = ph_model('office_notepads')
 # papers: typed sheets, a manila folder, the notebook with the coded entries
 FONT_T2 = FONT_T
 def sheet(c, rz, lines, w=0.21, h=0.297, age=0.4, size=0.0052, name='sheet'):
     bpy.ops.mesh.primitive_plane_add(size=1, location=c); s_ = bpy.context.object; s_.name = name; s_.scale = (w, h, 1); s_.rotation_euler.z = rz
     bpy.ops.object.transform_apply(scale=True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.subdivide(number_cuts=10); bpy.ops.object.mode_set(mode='OBJECT')
-    for v in s_.data.vertices: v.co.z += 0.0012 * math.sin(v.co.x * 17 + v.co.y * 9) + 0.0008 * (v.co.y / h) ** 2
+    for v in s_.data.vertices: v.co.z += 0.0005 * (1 + math.sin(v.co.x * 17 + v.co.y * 9)) + 0.0006 * (v.co.y / h) ** 2
     s_.data.materials.append(paper(name + 'm', 0xe9e3d2, age)); ink = flat('ink', lin(0x1e1c1a), 0.6)
     R = Matrix.Rotation(rz, 3, 'Z'); out = [s_]
     for i, ln in enumerate(lines):
-        p = Vector(c) + R @ Vector((-w / 2 + 0.022, h / 2 - 0.03 - i * size * 1.75, 0.0016))
+        p = Vector(c) + R @ Vector((-w / 2 + 0.022, h / 2 - 0.03 - i * size * 1.75, 0.0032))
         t_ = text(ln, tuple(p), size, FONT_T2, ink, rz); out.append(t_)
     return out
 REPORT = ['BERGEN POLITIKAMMER', '', 'OBDUKSJONSRAPPORT', 'Sak nr. 1970/2083', '', 'Avdøde: ukjent kvinne, anslått 25-40 år.',
@@ -117,26 +142,29 @@ REPORT = ['BERGEN POLITIKAMMER', '', 'OBDUKSJONSRAPPORT', 'Sak nr. 1970/2083', '
           'Konklusjon:', 'Døden skyldes en kombinasjon av', 'forgiftning og forbrenning.', '', 'Bergen, 1970']
 PAGES = []
 for i in range(4):
-    PAGES += sheet((DESK_C[0] + 0.02 + i * 0.045, DESK_C[1] - 0.1 - i * 0.015, DZ + 0.001 + i * 0.0009), math.radians(-14 + i * 9),
+    PAGES += sheet((DCX - 0.02 + i * 0.045, DCY - 0.17 - i * 0.012, DZ + 0.0004 + i * 0.0025), math.radians(-14 + i * 9),
                    REPORT if i == 3 else ['BERGEN POLITIKAMMER', '', f'Side {4 - i}', ''] + ['. ' * random.randint(18, 26) for _ in range(20)], name=f'rep{i}')
 NOTE = ['E 23.10 O', 'P 30.10 Rom', 'O 25.11 ...', 'M 29.10 V', 'P 3.11 ?', 'N 11.11 Ber']   # the notebook's code style (letters + dates); public, as reported
-NB = sheet((DESK_C[0] - 0.12, DESK_C[1] + 0.05, DZ + 0.003), math.radians(12), NOTE, w=0.1, h=0.15, age=0.6, size=0.0075, name='notebook')
-bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.0035, depth=0.17, location=(DESK_C[0] - 0.02, DESK_C[1] + 0.02, DZ + 0.0035), rotation=(0, math.pi / 2, math.radians(40)))
+NBC = (DCX - 0.33, DCY - 0.14)
+box((NBC[0], NBC[1], DZ + 0.004), (0.108, 0.158, 0.008), flat('nb_cover', lin(0x2c2a35), 0.6), 0.002)
+box((NBC[0], NBC[1], DZ + 0.0085), (0.104, 0.154, 0.001), flat('nb_edge', lin(0xe8e2d0), 0.8))
+NB = sheet((NBC[0], NBC[1], DZ + 0.0095), 0.0, NOTE, w=0.1, h=0.15, age=0.6, size=0.0075, name='notebook')
+bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.0035, depth=0.17, location=(NBC[0] + 0.1, NBC[1] + 0.02, DZ + 0.0035), rotation=(0, math.pi / 2, math.radians(40)))
 PEN = bpy.context.object; PEN.data.materials.append(flat('pencil', lin(0xc9a233), 0.5))
-bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.0035, depth=0.02, location=(DESK_C[0] - 0.02 + 0.095 * math.cos(math.radians(40)), DESK_C[1] + 0.02 + 0.095 * math.sin(math.radians(40)), DZ + 0.0035), rotation=(0, math.pi / 2, math.radians(40)))
+bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.0035, depth=0.02, location=(NBC[0] + 0.1 + 0.095 * math.cos(math.radians(40)), NBC[1] + 0.02 + 0.095 * math.sin(math.radians(40)), DZ + 0.0035), rotation=(0, math.pi / 2, math.radians(40)))
 bpy.context.object.data.materials.append(flat('wood', lin(0xd8b98a), 0.6))
 # lamp bulb light (the arm lamp is a prop; the light is ours)
-lhead = Vector((DESK_C[0] + 0.3, DESK_C[1] + 0.05, DZ + 0.42))
-bulb = lamp('desk_bulb', tuple(lhead), (DESK_C[0] + 0.05, DESK_C[1] - 0.08, DZ), 35, 0.05, (1.0, 0.78, 0.5), kind='SPOT')
+lhead = Vector((DCX + 0.05, DCY - 0.05, DZ + 0.45))
+bulb = lamp('desk_bulb', tuple(lhead), (DCX - 0.15, DCY - 0.15, DZ), 35, 0.05, (1.0, 0.78, 0.5), kind='SPOT')
 bulb.data.spot_size = math.radians(80); bulb.data.spot_blend = 0.6
 
 # ---------------- the wall board on the right wall (83) ----------------
 CB, cblo, cbhi = sf('sf_cork_board.glb', (RX - 0.02, -0.5, 1.05), math.radians(90), 1.5, axis=0)
 BX0 = RX - 0.045
-def card(y, z, lines, w=0.125, h=0.076, rz=0.0, col=0xf1ece0):
+def card(y, z, lines, w=0.17, h=0.1, rz=0.0, col=0xf1ece0):
     bpy.ops.mesh.primitive_plane_add(size=1, location=(BX0, y, z), rotation=(math.pi / 2, rz, -math.pi / 2)); c_ = bpy.context.object; c_.scale = (w, h, 1)
     c_.data.materials.append(paper('cardm', col, 0.3)); ink = flat('ink2', lin(0x1c1c1c), 0.6)
-    for i, ln in enumerate(lines): text(ln, (BX0 - 0.0015, y + w / 2 - 0.01, z + h / 2 - 0.016 - i * 0.012), 0.0085, FONT_T, ink, -math.pi / 2, math.pi / 2)
+    for i, ln in enumerate(lines): text(ln, (BX0 - 0.0015, y + w / 2 - 0.01, z + h / 2 - 0.022 - i * 0.019), 0.0135, FONT_T, ink, -math.pi / 2, math.pi / 2)
     return Vector((BX0 - 0.004, y, z + h / 2 - 0.006))
 # calendar November 1970 (Norwegian, weeks start Monday; 1 Nov 1970 was a Sunday)
 CAL_Y, CAL_Z = -0.5, 1.12
@@ -174,18 +202,27 @@ lamp('board_key', (0.6, -0.6, 2.3), (RX, -0.5, 1.1), 45, 0.6, (1.0, 0.88, 0.7))
 # ---------------- detective (42): standing at the window behind the desk, his back half to us ----------------
 cams = {}
 if '42' in V5:
-    det, _ = import_cast('detective', (DESK_C[0] - 0.95, DESK_C[1] + 0.35), (-RX, DESK_C[1] + 0.5), False, hands=True)
-    dl = det.location
-    hand_to(det, 'r', (dl.x + 0.08, dl.y - 0.2, 0.82), bend=0.25); hand_to(det, 'l', (dl.x + 0.08, dl.y + 0.2, 0.82), bend=0.25)   # hands down at his sides
-    cams['e42'] = camera('e42', (1.2, -1.9, 1.55), (DESK_C[0] - 0.6, DESK_C[1] + 0.3, 1.2), 32, (DESK_C[0] - 0.9, DESK_C[1] + 0.35, 1.4), 4.0)
+    POL = os.path.join(os.environ.get('USERCAST', ''), 'police', 'police')
+    with bpy.data.libraries.load(os.path.join(POL, 'detective_older.blend'), link=False) as (src, dst):
+        dst.objects = list(src.objects)
+    det = [o for o in dst.objects if o and o.type == 'ARMATURE'][0]
+    for o in dst.objects:
+        if o is None: continue
+        if o is det or o.parent is det: sc.collection.objects.link(o)
+        else: bpy.data.objects.remove(o)
+    det.location = (DCX - 1.0, DCY - 0.05, 0.0); det.rotation_euler = (0, 0, math.radians(-65))    # faces the window, three-quarter back to us
+    log('detective_older placed', tuple(round(v, 2) for v in det.location))
+    cams['e42'] = camera('e42', (1.3, -1.95, 1.5), (DCX - 0.55, DCY + 0.05, 1.1), 30, (DCX - 1.0, DCY - 0.05, 1.45), 4.0)
 pc = (plo + phi) / 2
-cams['e43'] = camera('e43', (pc.x + 0.32, pc.y - 0.34, DZ + 0.2), (pc.x, pc.y, DZ + 0.05), 50, (pc.x, pc.y, DZ + 0.06), 2.8)
-nbc = Vector((DESK_C[0] - 0.12, DESK_C[1] + 0.05, DZ))
+cams['e43'] = camera('e43', (pc.x + 0.36, pc.y - 0.42, DZ + 0.24), (pc.x + 0.05, pc.y - 0.06, DZ + 0.04), 45, (pc.x + 0.06, pc.y - 0.08, DZ + 0.04), 3.5)
+nbc = Vector((NBC[0] + 0.05, NBC[1], DZ))
 cams['e71'] = camera('e71', (nbc.x - 0.25, nbc.y - 0.42, DZ + 0.42), (nbc.x + 0.05, nbc.y, DZ), 40, tuple(nbc), 3.5)
 cams['e83'] = camera('e83', (RX - 1.6, -0.45, 1.25), (RX, -0.5, 1.1), 35, (RX, -0.5, 1.12), 5.6)
-rp = Vector((DESK_C[0] + 0.09, DESK_C[1] - 0.14, DZ))
+rp = Vector((DCX + 0.09, DCY - 0.2, DZ))
 cams['e97'] = camera('e97', (rp.x - 0.05, rp.y - 0.55, DZ + 0.38), (rp.x + 0.02, rp.y, DZ), 45, tuple(rp), 4.0)
-cams['e98'] = camera('e98', (rp.x + 0.2, rp.y - 0.12, DZ + 0.06), (rp.x + 0.06, rp.y - 0.02, DZ), 90, (rp.x + 0.08, rp.y - 0.05, DZ), 2.8)
+_c3 = Vector((DCX - 0.02 + 3 * 0.045, DCY - 0.17 - 3 * 0.012, DZ)); _R3 = Matrix.Rotation(math.radians(-14 + 27), 3, 'Z')
+T98 = _c3 + _R3 @ Vector((-0.105 + 0.06, 0.1485 - 0.03 - 2 * 0.0052 * 1.75, 0.0))      # the OBDUKSJONSRAPPORT line
+cams['e98'] = camera('e98', tuple(T98 + Vector((0.05, -0.15, 0.08))), tuple(T98 + Vector((0.01, 0.0, 0.0))), 85, tuple(T98), 2.8)
 
 # ---------------- render ----------------
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080
@@ -207,4 +244,4 @@ sc.view_settings.exposure = float(os.environ.get('EXPO', '0.0'))
 if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
 for k in ONLY:
     if k not in cams: log('skip', k); continue
-    set_world(k); sc.camera = cams[k]; r.filepath = f'{OUT}/v5_{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
+    set_handset(k == 'e43'); set_world(k); sc.camera = cams[k]; r.filepath = f'{OUT}/v5_{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)
