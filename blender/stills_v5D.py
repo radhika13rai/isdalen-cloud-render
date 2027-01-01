@@ -32,17 +32,17 @@ if _base == 'STN':
     fn_ = FLM.node_tree.nodes; fk_ = FLM.node_tree.links; fb_ = fn_['Principled BSDF']
     src_ = fb_.inputs['Base Color'].links[0].from_socket
     gtc = fn_.new('ShaderNodeTexCoord')
-    g1 = fn_.new('ShaderNodeTexNoise'); g1.inputs['Scale'].default_value = 0.9; g1.inputs['Detail'].default_value = 10; g1.inputs['Roughness'].default_value = 0.65; fk_.new(gtc.outputs['Object'], g1.inputs['Vector'])
+    g1 = fn_.new('ShaderNodeTexNoise'); g1.inputs['Scale'].default_value = 3.2; g1.inputs['Detail'].default_value = 12; g1.inputs['Roughness'].default_value = 0.65; fk_.new(gtc.outputs['Object'], g1.inputs['Vector'])
     g2 = fn_.new('ShaderNodeTexNoise'); g2.inputs['Scale'].default_value = 60; g2.inputs['Detail'].default_value = 4; fk_.new(gtc.outputs['Object'], g2.inputs['Vector'])
-    r1 = fn_.new('ShaderNodeValToRGB'); r1.color_ramp.elements[0].position = 0.42; r1.color_ramp.elements[1].position = 0.68; fk_.new(g1.outputs['Fac'], r1.inputs['Fac'])
+    r1 = fn_.new('ShaderNodeValToRGB'); r1.color_ramp.elements[0].position = 0.5; r1.color_ramp.elements[1].position = 0.62; fk_.new(g1.outputs['Fac'], r1.inputs['Fac'])
     r2 = fn_.new('ShaderNodeValToRGB'); r2.color_ramp.elements[0].position = 0.55; r2.color_ramp.elements[1].position = 0.75; fk_.new(g2.outputs['Fac'], r2.inputs['Fac'])
     sepz = fn_.new('ShaderNodeSeparateXYZ'); fk_.new(gtc.outputs['Object'], sepz.inputs['Vector'])
     wallb = fn_.new('ShaderNodeMapRange'); wallb.inputs['From Min'].default_value = 0.0; wallb.inputs['From Max'].default_value = -0.55; wallb.inputs['To Min'].default_value = 0.0; wallb.inputs['To Max'].default_value = 1.0
     fk_.new(sepz.outputs['Y'], wallb.inputs['Value'])      # plane local Y: 0 at the far edge... use world-ish falloff toward the lockers
     m1 = fn_.new('ShaderNodeMix'); m1.data_type = 'RGBA'; m1.blend_type = 'MULTIPLY'; m1.inputs['Factor'].default_value = 0.75
-    fk_.new(src_, m1.inputs[6]); m1.inputs[7].default_value = (0.42, 0.38, 0.33, 1)
+    fk_.new(src_, m1.inputs[6]); m1.inputs[7].default_value = (0.36, 0.32, 0.27, 1)
     mk = fn_.new('ShaderNodeMath'); mk.operation = 'MAXIMUM'; fk_.new(r1.outputs['Color'], mk.inputs[0]); fk_.new(r2.outputs['Color'], mk.inputs[1])
-    inv = fn_.new('ShaderNodeMath'); inv.operation = 'SUBTRACT'; inv.inputs[0].default_value = 1.0; fk_.new(mk.outputs[0], inv.inputs[1])
+    inv = fn_.new('ShaderNodeMapRange'); inv.inputs['To Min'].default_value = 0.3; inv.inputs['To Max'].default_value = 0.85; fk_.new(mk.outputs[0], inv.inputs['Value'])   # even grime everywhere, darker stains (not pale clouds)
     fk_.new(inv.outputs[0], m1.inputs['Factor']); fk_.new(m1.outputs[2], fb_.inputs['Base Color'])
     random.seed(1970)
     BUTT = flat('butt', lin(0xd9d2c0), 0.8); FILT = flat('filter', lin(0xb07a3a), 0.8); SCRAP = paper('floor_scrap', 0xc9bfa5, 0.6); GUM = flat('gum', lin(0x2a2622), 0.6)
@@ -77,9 +77,9 @@ if _base == 'STN':
         m = bpy.data.materials.new('nsb_paint'); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links; out = N['Material Output']; pb = N['Principled BSDF']
         pb.inputs['Base Color'].default_value = (*lin(0x5b8d88), 1); pb.inputs['Roughness'].default_value = 0.45
         mt = N.new('ShaderNodeBsdfPrincipled'); mt.inputs['Base Color'].default_value = (*lin(0x8d9092), 1); mt.inputs['Metallic'].default_value = 1.0; mt.inputs['Roughness'].default_value = 0.35
-        tc = N.new('ShaderNodeTexCoord'); mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (60, 60, 6); L.new(tc.outputs['Object'], mp.inputs['Vector'])
+        tc = N.new('ShaderNodeTexCoord'); mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (40, 40, 28); L.new(tc.outputs['Object'], mp.inputs['Vector'])
         nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 3; nz.inputs['Detail'].default_value = 12; L.new(mp.outputs['Vector'], nz.inputs['Vector'])
-        rp = N.new('ShaderNodeValToRGB'); rp.color_ramp.elements[0].position = 0.66; rp.color_ramp.elements[1].position = 0.7; L.new(nz.outputs['Fac'], rp.inputs['Fac'])
+        rp = N.new('ShaderNodeValToRGB'); rp.color_ramp.elements[0].position = 0.74; rp.color_ramp.elements[1].position = 0.76; L.new(nz.outputs['Fac'], rp.inputs['Fac'])
         mx = N.new('ShaderNodeMixShader'); L.new(rp.outputs['Color'], mx.inputs[0]); L.new(pb.outputs[0], mx.inputs[1]); L.new(mt.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], out.inputs['Surface'])
         gp = N.new('ShaderNodeNewGeometry'); sz = N.new('ShaderNodeSeparateXYZ'); L.new(gp.outputs['Position'], sz.inputs['Vector'])
         gz = N.new('ShaderNodeMapRange'); gz.inputs['From Min'].default_value = 0.0; gz.inputs['From Max'].default_value = 0.6; gz.inputs['To Min'].default_value = 0.55; gz.inputs['To Max'].default_value = 1.0; L.new(sz.outputs['Z'], gz.inputs['Value'])
