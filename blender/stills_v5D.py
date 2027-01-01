@@ -22,7 +22,45 @@ if _base == 'STN':
     HDRI.update({k: 'dresden_station_night' for k in ONLY}); WORLD.update({k: (0.45, 0.3, 0xd8e4ff, 90) for k in ONLY})
     T_ST = ph_tex('concrete_floor_worn_001')
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -4, 0)); fl_ = bpy.context.object; fl_.scale = (18, 14, 1)
-    fl_.data.materials.append(pbr('stn_floor', T_ST, 9, lin(0x8e8e8a), rough_mul=1.0))
+    FLM = pbr('stn_floor', T_ST, 9, lin(0x8e8e8a), rough_mul=1.0); fl_.data.materials.append(FLM)
+    # 1970 station floor, not clean: grime patches, tracked dirt toward the lockers, fine grit, dust along the locker base
+    fn_ = FLM.node_tree.nodes; fk_ = FLM.node_tree.links; fb_ = fn_['Principled BSDF']
+    src_ = fb_.inputs['Base Color'].links[0].from_socket
+    gtc = fn_.new('ShaderNodeTexCoord')
+    g1 = fn_.new('ShaderNodeTexNoise'); g1.inputs['Scale'].default_value = 0.9; g1.inputs['Detail'].default_value = 10; g1.inputs['Roughness'].default_value = 0.65; fk_.new(gtc.outputs['Object'], g1.inputs['Vector'])
+    g2 = fn_.new('ShaderNodeTexNoise'); g2.inputs['Scale'].default_value = 60; g2.inputs['Detail'].default_value = 4; fk_.new(gtc.outputs['Object'], g2.inputs['Vector'])
+    r1 = fn_.new('ShaderNodeValToRGB'); r1.color_ramp.elements[0].position = 0.42; r1.color_ramp.elements[1].position = 0.68; fk_.new(g1.outputs['Fac'], r1.inputs['Fac'])
+    r2 = fn_.new('ShaderNodeValToRGB'); r2.color_ramp.elements[0].position = 0.55; r2.color_ramp.elements[1].position = 0.75; fk_.new(g2.outputs['Fac'], r2.inputs['Fac'])
+    sepz = fn_.new('ShaderNodeSeparateXYZ'); fk_.new(gtc.outputs['Object'], sepz.inputs['Vector'])
+    wallb = fn_.new('ShaderNodeMapRange'); wallb.inputs['From Min'].default_value = 0.0; wallb.inputs['From Max'].default_value = -0.55; wallb.inputs['To Min'].default_value = 0.0; wallb.inputs['To Max'].default_value = 1.0
+    fk_.new(sepz.outputs['Y'], wallb.inputs['Value'])      # plane local Y: 0 at the far edge... use world-ish falloff toward the lockers
+    m1 = fn_.new('ShaderNodeMix'); m1.data_type = 'RGBA'; m1.blend_type = 'MULTIPLY'; m1.inputs['Factor'].default_value = 0.75
+    fk_.new(src_, m1.inputs[6]); m1.inputs[7].default_value = (0.42, 0.38, 0.33, 1)
+    mk = fn_.new('ShaderNodeMath'); mk.operation = 'MAXIMUM'; fk_.new(r1.outputs['Color'], mk.inputs[0]); fk_.new(r2.outputs['Color'], mk.inputs[1])
+    inv = fn_.new('ShaderNodeMath'); inv.operation = 'SUBTRACT'; inv.inputs[0].default_value = 1.0; fk_.new(mk.outputs[0], inv.inputs[1])
+    fk_.new(inv.outputs[0], m1.inputs['Factor']); fk_.new(m1.outputs[2], fb_.inputs['Base Color'])
+    random.seed(1970)
+    BUTT = flat('butt', lin(0xd9d2c0), 0.8); FILT = flat('filter', lin(0xb07a3a), 0.8); SCRAP = paper('floor_scrap', 0xc9bfa5, 0.6); GUM = flat('gum', lin(0x2a2622), 0.6)
+    for k_ in range(34):                      # cigarette ends near the lockers and the benches
+        x_ = random.uniform(-3.2, 4.2); y_ = random.uniform(-2.6, -0.5)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.0042, depth=random.uniform(0.018, 0.03), location=(x_, y_, 0.0042), rotation=(math.pi / 2, 0, random.uniform(0, 6.3)))
+        b__ = bpy.context.object; b__.data.materials.append(BUTT if random.random() < 0.6 else FILT)
+    for k_ in range(14):                      # torn tickets and paper scraps, crumpled
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(random.uniform(-3, 4), random.uniform(-2.8, -0.55), 0.002)); p__ = bpy.context.object
+        p__.scale = (random.uniform(0.03, 0.07), random.uniform(0.02, 0.05), 1); p__.rotation_euler.z = random.uniform(0, 6.3); bpy.ops.object.transform_apply(scale=True)
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.subdivide(number_cuts=8); bpy.ops.object.mode_set(mode='OBJECT')
+        for v_ in p__.data.vertices: v_.co.z += abs(noise.noise(v_.co * 60)) * 0.006
+        p__.data.materials.append(SCRAP)
+    for k_ in range(40):                      # flattened gum and dark spots
+        bpy.ops.mesh.primitive_circle_add(vertices=12, radius=random.uniform(0.006, 0.02), fill_type='NGON', location=(random.uniform(-3.5, 4.5), random.uniform(-3, -0.5), 0.0006))
+        bpy.context.object.data.materials.append(GUM)
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -0.52, 0.0008)); du_ = bpy.context.object; du_.scale = (8, 0.16, 1)     # dust and grit along the locker base
+    DU = bpy.data.materials.new('base_dust'); DU.use_nodes = True; dn = DU.node_tree.nodes; dl = DU.node_tree.links; db = dn['Principled BSDF']
+    db.inputs['Base Color'].default_value = (0.08, 0.07, 0.06, 1); db.inputs['Roughness'].default_value = 1.0
+    dtc = dn.new('ShaderNodeTexCoord'); dgr = dn.new('ShaderNodeTexGradient'); dsep = dn.new('ShaderNodeSeparateXYZ'); dl.new(dtc.outputs['Generated'], dsep.inputs['Vector'])
+    dz_ = dn.new('ShaderNodeTexNoise'); dz_.inputs['Scale'].default_value = 40; dl.new(dtc.outputs['Object'], dz_.inputs['Vector'])
+    dm_ = dn.new('ShaderNodeMath'); dm_.operation = 'MULTIPLY'; dl.new(dsep.outputs['Y'], dm_.inputs[0]); dl.new(dz_.outputs['Fac'], dm_.inputs[1])
+    dl.new(dm_.outputs[0], db.inputs['Alpha']); du_.data.materials.append(DU)
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0.47, 2.5)); wl_ = bpy.context.object; wl_.scale = (18, 5, 1); wl_.rotation_euler = (math.pi / 2, 0, 0)
     wl_.data.materials.append(flat('stn_wall', lin(0x4e5a55), 0.75))
     LKM = [m for m in glb('lockers_80s.glb') if 'Alphabet' not in m.name]     # no Cyrillic sign or cell letters
@@ -50,8 +88,15 @@ if _base == 'STN':
         for o in DOORG: o.matrix_world = M @ DOOR0[o.name]
         bpy.context.view_layer.update()
     cases = ph_model('vintage_suitcase'); var = variants(cases, r'suitcase_(\d+)'); vk = sorted(var)
-    backC, _, bhi_ = place(var[vk[-1]], (cx, -0.02, cz0), 0, size=0.42)                  # the bigger case at the back of the cell
-    frontC, flo_, fhi_ = place(var[vk[0]], (cx, -0.25, cz0), 0, size=0.38)              # the smaller case in front, its handle up
+    def lay(ms_, at, rotz, size):
+        g_, lo_, hi_ = place(ms_, at, rotz, size=size); c_ = (lo_ + hi_) / 2
+        M = Matrix.Translation(c_) @ Matrix.Rotation(math.radians(90), 4, 'X') @ Matrix.Translation(-c_)     # lie flat, handle toward the door
+        for o in g_: o.matrix_world = M @ o.matrix_world
+        bpy.context.view_layer.update(); lo_, hi_ = group_bbox(g_)
+        for o in g_: o.matrix_world = Matrix.Translation((at[0] - (lo_.x + hi_.x) / 2, at[1] - (lo_.y + hi_.y) / 2, at[2] - lo_.z)) @ o.matrix_world
+        bpy.context.view_layer.update(); return (g_, *group_bbox(g_))
+    backC, _, bhi_ = lay(var[vk[-1]], (cx, -0.08, cz0), 0, 0.42)                        # both cases lying flat, stacked, so both read
+    frontC, flo_, fhi_ = lay(var[vk[0]], (cx + 0.01, -0.11, bhi_.z + 0.001), math.radians(5), 0.38)
     pullC, plo_, phi_ = place(var[vk[0]], (cx, -0.66, cz0 + 0.02), math.radians(-4), size=0.38)    # 45: half drawn out of the cell
     floorC, aflo, afhi = place(var[vk[0]], (cx - 0.85, -1.3, 0), math.radians(14), size=0.62)       # P1/P2: taken out, on the floor
     lamp('stn_key', (cx + 1.6, -2.6, 3.3), (cx, -0.45, 1.1), 260, 2.2, (0.82, 0.9, 1.0))
@@ -60,7 +105,7 @@ if _base == 'STN':
     lamp('stn_cell', (cx, -0.55, chi.z - 0.08), (cx, 0.1, cz0), 4, 0.25, (1.0, 0.85, 0.65))
     C = Vector((cx, FY, czm))
     cams['d11'] = camera('d11', (cx + 3.4, -1.15, 0.38), (cx - 1.6, -0.45, 1.25), 28, tuple(C), 4.0)
-    cams['d44'] = camera('d44', (cx + 0.6, -1.4, 1.3), (cx - 0.02, -0.2, cz0 + 0.18), 40, ((flo_.x + fhi_.x) / 2, flo_.y, cz0 + 0.18), 2.8)
+    cams['d44'] = camera('d44', (cx + 0.5, -1.35, 1.45), (cx - 0.02, -0.15, cz0 + 0.12), 40, ((flo_.x + fhi_.x) / 2, flo_.y, fhi_.z), 2.8)
     fc = (aflo + afhi) / 2; camP = Vector((cx - 0.65, -3.1, 0.75)); cellc = Vector((cx, -0.3, czm))
     cams['dP1'] = camera('dP1', tuple(camP), tuple(fc), 28, tuple(fc), 1.8)
     cams['dP2'] = camera('dP2', tuple(camP), tuple(cellc + (fc - cellc) * 0.3), 28, tuple(cellc), 1.8)
@@ -161,5 +206,5 @@ else:
     if os.environ.get('PCT'): r.resolution_percentage = int(os.environ['PCT'])
     for k in ['d' + x for x in V5]:
         for o in COASTS: o.hide_render = (k == 'd29')      # raised coast lines read as wire in the macro; the land edge carries the coast
-        sc.view_settings.exposure = float(os.environ.get('EXPO', '0.0')) + (-0.9 if k in ('d28', 'd29') else 0.0)   # keep the map dark under the pin lamp
+        sc.view_settings.exposure = float(os.environ.get('EXPO', '0.0')) + {'d28': -2.5, 'd29': -3.0}.get(k, 0.0)   # keep the map dark under the pin lamp
         sc.camera = cams[k]; r.filepath = f'{OUT}/v5_{k}.png'; log('render', k); bpy.ops.render.render(write_still=True); log('done', k)

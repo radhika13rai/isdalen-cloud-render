@@ -75,18 +75,19 @@ if _base == 'EVD':
     bpy.ops.mesh.primitive_circle_add(vertices=48, radius=0.0205, fill_type='NGON', location=lens_c); pw = bpy.context.object
     pw.rotation_euler = fwd.to_track_quat('Z', 'Y').to_euler()
     PW = bpy.data.materials.new('powder'); PW.use_nodes = True; pn = PW.node_tree.nodes; pl = PW.node_tree.links; pb = pn['Principled BSDF']
-    pb.inputs['Base Color'].default_value = (0.5, 0.5, 0.49, 1); pb.inputs['Roughness'].default_value = 0.95
+    pb.inputs['Base Color'].default_value = (0.78, 0.78, 0.76, 1); pb.inputs['Roughness'].default_value = 0.95
     tc = pn.new('ShaderNodeTexCoord')
-    mpo = pn.new('ShaderNodeMapping'); mpo.inputs['Location'].default_value = (0.003, 0.002, 0); mpo.inputs['Scale'].default_value = (1 / 0.0085, 1 / 0.011, 1); pl.new(tc.outputs['Object'], mpo.inputs['Vector'])
+    mpo = pn.new('ShaderNodeMapping'); mpo.inputs['Location'].default_value = (0.003, 0.002, 0); mpo.inputs['Scale'].default_value = (1 / 0.011, 1 / 0.014, 1); pl.new(tc.outputs['Object'], mpo.inputs['Vector'])
     gr = pn.new('ShaderNodeTexGradient'); gr.gradient_type = 'SPHERICAL'; pl.new(mpo.outputs['Vector'], gr.inputs['Vector'])      # the oval of one fingertip
-    wv = pn.new('ShaderNodeTexWave'); wv.wave_type = 'RINGS'; wv.inputs['Scale'].default_value = 140; wv.inputs['Distortion'].default_value = 1.5
+    wv = pn.new('ShaderNodeTexWave'); wv.wave_type = 'RINGS'; wv.inputs['Scale'].default_value = 70; wv.inputs['Distortion'].default_value = 1.2
     wv.inputs['Detail'].default_value = 2; wv.inputs['Detail Scale'].default_value = 0.6; pl.new(mpo.outputs['Vector'], wv.inputs['Vector'])   # ridges ~0.4 mm apart
-    nz = pn.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 4000; pl.new(tc.outputs['Object'], nz.inputs['Vector'])
+    nz = pn.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 2500; pl.new(tc.outputs['Object'], nz.inputs['Vector'])
     m1 = pn.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; pl.new(wv.outputs['Fac'], m1.inputs[0]); pl.new(gr.outputs['Fac'], m1.inputs[1])
     mm = pn.new('ShaderNodeMath'); mm.operation = 'MULTIPLY'; pl.new(m1.outputs[0], mm.inputs[0]); pl.new(nz.outputs['Fac'], mm.inputs[1])
-    rr = pn.new('ShaderNodeMapRange'); rr.inputs['From Min'].default_value = 0.08; rr.inputs['From Max'].default_value = 0.4; rr.inputs['To Max'].default_value = 0.6
+    rr = pn.new('ShaderNodeMapRange'); rr.inputs['From Min'].default_value = 0.05; rr.inputs['From Max'].default_value = 0.3; rr.inputs['To Max'].default_value = 0.95
     pl.new(mm.outputs[0], rr.inputs['Value']); pl.new(rr.outputs[0], pb.inputs['Alpha']); pw.data.materials.append(PW)
-    cams['c34'] = camera('c34', tuple(lens_c + fwd * 0.24 + Vector((0, 0, 0.11)) + (Rw @ Vector((0.07, 0, 0)))), tuple(lens_c + Vector((-0.01, 0, -0.005))), 70, tuple(lens_c), 4.0)
+    cams['c34'] = camera('c34', tuple(lens_c + fwd * 0.16 + Vector((0, 0, 0.05)) + (Rw @ Vector((0.04, 0, 0)))), tuple(lens_c + Vector((-0.004, 0, 0))), 90, tuple(lens_c), 5.6)
+    lamp('rake34', tuple(lens_c + (Rw @ Vector((-0.25, 0, 0))) + fwd * 0.06 + Vector((0, 0, 0.03))), tuple(lens_c), 6, 0.05, (1.0, 0.95, 0.88))
     lamp('k34', tuple(lens_c + fwd * 0.3 + Vector((-0.25, 0, 0.35))), tuple(lens_c), 14, 0.25, (1.0, 0.86, 0.68))
     lamp('r34', tuple(lens_c + Vector((0.3, 0.35, 0.12))), tuple(lens_c), 5, 0.15, (0.75, 0.82, 1.0))
 
