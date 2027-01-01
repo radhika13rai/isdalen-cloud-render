@@ -79,12 +79,13 @@ if _base == 'EVD':
     tc = pn.new('ShaderNodeTexCoord')
     mpo = pn.new('ShaderNodeMapping'); mpo.inputs['Location'].default_value = (0.003, 0.002, 0); mpo.inputs['Scale'].default_value = (1 / 0.011, 1 / 0.014, 1); pl.new(tc.outputs['Object'], mpo.inputs['Vector'])
     gr = pn.new('ShaderNodeTexGradient'); gr.gradient_type = 'SPHERICAL'; pl.new(mpo.outputs['Vector'], gr.inputs['Vector'])      # the oval of one fingertip
-    wv = pn.new('ShaderNodeTexWave'); wv.wave_type = 'RINGS'; wv.inputs['Scale'].default_value = 70; wv.inputs['Distortion'].default_value = 1.2
-    wv.inputs['Detail'].default_value = 2; wv.inputs['Detail Scale'].default_value = 0.6; pl.new(mpo.outputs['Vector'], wv.inputs['Vector'])   # ridges ~0.4 mm apart
+    wv = pn.new('ShaderNodeTexWave'); wv.wave_type = 'RINGS'; wv.inputs['Scale'].default_value = 7; wv.inputs['Distortion'].default_value = 2.0
+    wv.inputs['Detail'].default_value = 1; wv.inputs['Detail Scale'].default_value = 0.8; pl.new(mpo.outputs['Vector'], wv.inputs['Vector'])   # Blender rings: ~3.2 x scale per unit; unit = 11 mm, so ridges ~0.5 mm apart
     nz = pn.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 2500; pl.new(tc.outputs['Object'], nz.inputs['Vector'])
-    m1 = pn.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; pl.new(wv.outputs['Fac'], m1.inputs[0]); pl.new(gr.outputs['Fac'], m1.inputs[1])
+    rg = pn.new('ShaderNodeMapRange'); rg.inputs['From Min'].default_value = 0.5; rg.inputs['From Max'].default_value = 0.78; pl.new(wv.outputs['Fac'], rg.inputs['Value'])   # thin sharp ridges
+    m1 = pn.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; pl.new(rg.outputs[0], m1.inputs[0]); pl.new(gr.outputs['Fac'], m1.inputs[1])
     mm = pn.new('ShaderNodeMath'); mm.operation = 'MULTIPLY'; pl.new(m1.outputs[0], mm.inputs[0]); pl.new(nz.outputs['Fac'], mm.inputs[1])
-    rr = pn.new('ShaderNodeMapRange'); rr.inputs['From Min'].default_value = 0.05; rr.inputs['From Max'].default_value = 0.3; rr.inputs['To Max'].default_value = 0.95
+    rr = pn.new('ShaderNodeMapRange'); rr.inputs['From Min'].default_value = 0.03; rr.inputs['From Max'].default_value = 0.22; rr.inputs['To Max'].default_value = 0.9
     pl.new(mm.outputs[0], rr.inputs['Value']); pl.new(rr.outputs[0], pb.inputs['Alpha']); pw.data.materials.append(PW)
     cams['c34'] = camera('c34', tuple(lens_c + fwd * 0.16 + Vector((0, 0, 0.05)) + (Rw @ Vector((0.04, 0, 0)))), tuple(lens_c + Vector((-0.004, 0, 0))), 90, tuple(lens_c), 5.6)
     lamp('rake34', tuple(lens_c + (Rw @ Vector((-0.25, 0, 0))) + fwd * 0.06 + Vector((0, 0, 0.03))), tuple(lens_c), 6, 0.05, (1.0, 0.95, 0.88))

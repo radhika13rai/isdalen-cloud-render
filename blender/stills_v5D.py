@@ -18,6 +18,11 @@ if _base == 'STN':
     _src = open(os.path.join(HERE, 'stills_E.py')).read()
     _src = _src[:_src.index('# =================== 39:')]
     exec(compile(_src, 'stills_E', 'exec'), globals())
+    _flat0 = flat
+    def flat(name, rgb, rough=0.8, **kw):
+        m = _flat0(name, rgb, rough); b = m.node_tree.nodes['Principled BSDF']
+        for k_, v_ in kw.items(): b.inputs[k_].default_value = v_
+        return m
     ONLY = ['d' + k for k in V5]
     HDRI.update({k: 'dresden_station_night' for k in ONLY}); WORLD.update({k: (0.45, 0.3, 0xd8e4ff, 90) for k in ONLY})
     T_ST = ph_tex('concrete_floor_worn_001')
@@ -61,26 +66,88 @@ if _base == 'STN':
     dz_ = dn.new('ShaderNodeTexNoise'); dz_.inputs['Scale'].default_value = 40; dl.new(dtc.outputs['Object'], dz_.inputs['Vector'])
     dm_ = dn.new('ShaderNodeMath'); dm_.operation = 'MULTIPLY'; dl.new(dsep.outputs['Y'], dm_.inputs[0]); dl.new(dz_.outputs['Fac'], dm_.inputs[1])
     dl.new(dm_.outputs[0], db.inputs['Alpha']); du_.data.materials.append(DU)
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0.47, 2.5)); wl_ = bpy.context.object; wl_.scale = (18, 5, 1); wl_.rotation_euler = (math.pi / 2, 0, 0)
+    # NSB luggage lockers as at Norwegian stations around 1970 (user 2027-01-01: build from 1970 photos). References:
+    # Oslo Østbanestasjonen oppbevaringsbokser 1953 and 1970s (Norsk Folkemuseum / Oslo Museum via Europeana), SJ station
+    # lockers 1960s-70s (Järnvägsmuseet). Free-standing painted-steel banks on a dark plinth; every door has a chrome
+    # coin-and-key lock, an enamel number plate and a printed instruction card; big cells below for suitcases.
+    Y0, D = -0.45, 0.60
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, Y0 + D + 0.01, 2.5)); wl_ = bpy.context.object; wl_.scale = (18, 5, 1); wl_.rotation_euler = (math.pi / 2, 0, 0)
     wl_.data.materials.append(flat('stn_wall', lin(0x4e5a55), 0.75))
-    LKM = [m for m in glb('lockers_80s.glb') if 'Alphabet' not in m.name]     # no Cyrillic sign or cell letters
-    W_ = 1.54; units = []
-    for ox in (-2 * W_, -W_, 0.0, W_, 2 * W_):
-        g_ = []
-        for m in LKM:
-            o = m.copy(); sc.collection.objects.link(o); o.matrix_world = Matrix.Translation((ox, 0, 0)) @ m.matrix_world
-            o.hide_render = o.hide_viewport = False; g_.append(o)
-        units.append(g_)
-    hero = units[2]
-    door = [o for o in hero if o.name.startswith('Door_Mid_Down002')]
-    dlo, dhi = group_bbox(door); cell = [o for o in hero if o.name.startswith('Cell_Mid_Down2')]; clo, chi = group_bbox(cell)
-    cx = (clo.x + chi.x) / 2; cz0 = clo.z + 0.012; czm = (clo.z + chi.z) / 2; FY = dlo.y
-    log('hero door', tuple(round(v, 3) for v in dlo), tuple(round(v, 3) for v in dhi), 'cell', tuple(round(v, 3) for v in clo), tuple(round(v, 3) for v in chi))
-    K_, klo, khi = place(glb('old_key.glb'), (dhi.x - 0.05, FY - 0.035, czm - 0.012), math.radians(90), size=0.075, axis=None)
-    for o in K_:
-        for m in o.data.materials:
-            b_ = pbsdf(m)
-            if b_: b_.inputs['Metallic'].default_value = 1.0; b_.inputs['Roughness'].default_value = 0.35
+    def paint_mat():
+        m = bpy.data.materials.new('nsb_paint'); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links; out = N['Material Output']; pb = N['Principled BSDF']
+        pb.inputs['Base Color'].default_value = (*lin(0x5b8d88), 1); pb.inputs['Roughness'].default_value = 0.45
+        mt = N.new('ShaderNodeBsdfPrincipled'); mt.inputs['Base Color'].default_value = (*lin(0x8d9092), 1); mt.inputs['Metallic'].default_value = 1.0; mt.inputs['Roughness'].default_value = 0.35
+        tc = N.new('ShaderNodeTexCoord'); mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (60, 60, 6); L.new(tc.outputs['Object'], mp.inputs['Vector'])
+        nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 3; nz.inputs['Detail'].default_value = 12; L.new(mp.outputs['Vector'], nz.inputs['Vector'])
+        rp = N.new('ShaderNodeValToRGB'); rp.color_ramp.elements[0].position = 0.66; rp.color_ramp.elements[1].position = 0.7; L.new(nz.outputs['Fac'], rp.inputs['Fac'])
+        mx = N.new('ShaderNodeMixShader'); L.new(rp.outputs['Color'], mx.inputs[0]); L.new(pb.outputs[0], mx.inputs[1]); L.new(mt.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], out.inputs['Surface'])
+        gp = N.new('ShaderNodeNewGeometry'); sz = N.new('ShaderNodeSeparateXYZ'); L.new(gp.outputs['Position'], sz.inputs['Vector'])
+        gz = N.new('ShaderNodeMapRange'); gz.inputs['From Min'].default_value = 0.0; gz.inputs['From Max'].default_value = 0.6; gz.inputs['To Min'].default_value = 0.55; gz.inputs['To Max'].default_value = 1.0; L.new(sz.outputs['Z'], gz.inputs['Value'])
+        dn = N.new('ShaderNodeTexNoise'); dn.inputs['Scale'].default_value = 7; L.new(tc.outputs['Object'], dn.inputs['Vector'])
+        mm = N.new('ShaderNodeMath'); mm.operation = 'MULTIPLY'; L.new(gz.outputs[0], mm.inputs[0]); mm.inputs[1].default_value = 1.0
+        cm = N.new('ShaderNodeMix'); cm.data_type = 'RGBA'; cm.blend_type = 'MULTIPLY'; L.new(mm.outputs[0], cm.inputs['Factor'])
+        cm.inputs[6].default_value = (*lin(0x5b8d88), 1); cm.inputs[7].default_value = (*lin(0x6e6656), 1)
+        inv = N.new('ShaderNodeMath'); inv.operation = 'SUBTRACT'; inv.inputs[0].default_value = 1.0; L.new(gz.outputs[0], inv.inputs[1]); L.new(inv.outputs[0], cm.inputs['Factor'])
+        L.new(cm.outputs[2], pb.inputs['Base Color']); return m
+    PAINT = paint_mat(); INTM = flat('nsb_inside', lin(0x3e4447), 0.6); PLM = flat('nsb_plinth', lin(0x262626), 0.7)
+    CHR = flat('chrome', lin(0xc8ccd0), 0.18, **{'Metallic': 1.0}); ENAM = flat('enamel', lin(0xeeeae0), 0.25); BLK = flat('blk', lin(0x141414), 0.5)
+    SIGNB = flat('sign_blue', lin(0x1d3a6e), 0.3); WHT = flat('sign_white', lin(0xf2f2ee), 0.4); CARDM = paper('nsb_card', 0xe8e2d0, 0.35)
+    FONT_M = bpy.data.fonts.load(os.path.join(os.path.dirname(CHARS.rstrip('/')), 'fonts', 'Montserrat-Bold.ttf'))
+    def box(c, sz, m, bev=0.0):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=c); o = bpy.context.object; o.scale = sz; bpy.ops.object.transform_apply(scale=True)
+        if bev: bv = o.modifiers.new('b', 'BEVEL'); bv.width = bev; bv.segments = 2
+        o.data.materials.append(m); return o
+    def vtext(body, loc, size, font, m, align='CENTER'):
+        o = text(body, loc, size, font, m, 0.0, math.pi / 2); o.data.align_x = align; o.data.align_y = 'CENTER'; return o
+    COLS, CW, T_ = 4, 0.46, 0.02; ROWS = [0.56, 0.56, 0.36, 0.36]; PL, TP = 0.10, 0.06
+    BW = COLS * CW + (COLS + 1) * T_; HT = PL + sum(ROWS) + (len(ROWS) + 1) * T_
+    banks = []; num = 100
+    for bi_, bx in enumerate([(-2 + k) * (BW + 0.05) for k in range(5)]):
+        yc = Y0 + D / 2; cells = {}
+        box((bx, yc + 0.02, PL / 2), (BW - 0.06, D - 0.06, PL), PLM)
+        for sx in (-1, 1): box((bx + sx * (BW / 2 - T_ / 2), yc, PL + (HT - PL) / 2), (T_, D, HT - PL), PAINT, 0.003)
+        box((bx, Y0 + D - 0.005, PL + (HT - PL) / 2), (BW, 0.01, HT - PL), INTM)
+        box((bx, yc, HT + TP / 2), (BW + 0.02, D + 0.02, TP), PAINT, 0.004)
+        for c in range(1, COLS): box((bx - BW / 2 + T_ / 2 + c * (CW + T_), yc, PL + (HT - PL) / 2), (T_, D, HT - PL), PAINT, 0.002)
+        z = PL
+        for r, rh in enumerate(ROWS + [None]):
+            box((bx, yc, z + T_ / 2), (BW, D, T_), PAINT, 0.002)
+            if rh is None: break
+            z0 = z + T_
+            for c in range(COLS):
+                x0 = bx - BW / 2 + T_ + c * (CW + T_); xm = x0 + CW / 2; num += 1; g = []
+                g.append(box((xm, Y0 - 0.007, z0 + rh / 2), (CW - 0.006, 0.014, rh - 0.006), PAINT, 0.002))
+                g.append(box((xm - 0.01, Y0 - 0.0145, z0 + rh / 2 - 0.01), (CW - 0.11, 0.002, rh - 0.11), PAINT, 0.001))     # pressed panel
+                lz = z0 + rh * 0.55; lx = x0 + CW - 0.042
+                g.append(box((lx, Y0 - 0.024, lz), (0.046, 0.02, 0.105), CHR, 0.003))
+                bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.0085, depth=0.008, location=(lx, Y0 - 0.037, lz - 0.022), rotation=(math.pi / 2, 0, 0)); kb = bpy.context.object; kb.data.materials.append(CHR); g.append(kb)
+                g.append(box((lx, Y0 - 0.0342, lz - 0.022), (0.0016, 0.001, 0.009), BLK))
+                g.append(box((lx, Y0 - 0.0342, lz + 0.03), (0.026, 0.001, 0.0035), BLK))            # coin slot
+                g.append(vtext('1 KR', (lx, Y0 - 0.0345, lz + 0.043), 0.0065, FONT_M, BLK))
+                g.append(box((x0 + 0.05, Y0 - 0.0155, z0 + rh - 0.04), (0.052, 0.002, 0.03), ENAM, 0.001))
+                g.append(vtext(str(num), (x0 + 0.05, Y0 - 0.0168, z0 + rh - 0.04), 0.019, FONT_M, BLK))
+                if rh > 0.5:
+                    bpy.ops.mesh.primitive_plane_add(size=1, location=(xm - 0.04, Y0 - 0.0158, z0 + rh - 0.13)); cd_ = bpy.context.object; cd_.scale = (0.11, 0.07, 1); cd_.rotation_euler = (math.pi / 2, 0, 0); cd_.data.materials.append(CARDM); g.append(cd_)
+                    for li, ln_ in enumerate(['OPPBEVARINGSBOKS', 'Legg bagasjen inn, lukk døren,', 'legg på 1 kr og drei nøkkelen.', 'Maks. 24 timer.   NSB']):
+                        g.append(vtext(ln_, (xm - 0.04, Y0 - 0.0162, z0 + rh - 0.108 - li * 0.013), 0.0068 if li else 0.0085, FONT_T, BLK))
+                cells[(c, r)] = dict(door=g, x0=x0, z0=z0, rh=rh, num=num)
+            z = z0 + rh
+        banks.append(cells)
+    SGN = box((0, Y0 + 0.02, HT + TP + 0.12), (1.5, 0.025, 0.17), SIGNB, 0.004)
+    vtext('OPPBEVARINGSBOKSER', (0, Y0 + 0.006, HT + TP + 0.12), 0.085, FONT_M, WHT)
+    for sx in (-0.6, 0.6): box((sx, Y0 + 0.1, HT + TP + 0.02), (0.02, 0.02, 0.05), BLK)
+    HC = banks[2][(1, 1)]                                                   # hero cell: centre bank, chest height
+    door = HC['door']; dlo, dhi = group_bbox(door[:1]); dlo = Vector((dlo.x, dlo.y, dlo.z)); dhi = Vector((dhi.x, Y0, dhi.z))
+    clo = Vector((HC['x0'], Y0, HC['z0'])); chi = Vector((HC['x0'] + CW, Y0 + D, HC['z0'] + HC['rh']))
+    cx = (clo.x + chi.x) / 2; cz0 = clo.z + 0.002; czm = (clo.z + chi.z) / 2; FY = Y0 - 0.014
+    log('hero cell', HC['num'], tuple(round(v, 3) for v in clo), tuple(round(v, 3) for v in chi))
+    # the locker key left in the lock: plain flat key, round bow, red numbered plastic tag
+    lx, lz = HC['x0'] + CW - 0.042, HC['z0'] + HC['rh'] * 0.55 - 0.022; KEYM = flat('key_steel', lin(0xb9b3a4), 0.3, **{'Metallic': 1.0}); TAGM = flat('tag_red', lin(0x8a1c18), 0.4)
+    K_ = [box((lx, Y0 - 0.052, lz), (0.0028, 0.03, 0.01), KEYM, 0.0005)]
+    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.013, depth=0.0028, location=(lx, Y0 - 0.075, lz), rotation=(0, math.pi / 2, 0)); K_.append(bpy.context.object); K_[-1].data.materials.append(KEYM)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.011, minor_radius=0.0012, location=(lx, Y0 - 0.082, lz - 0.02), rotation=(0, math.pi / 2, 0)); K_.append(bpy.context.object); K_[-1].data.materials.append(KEYM)
+    K_.append(box((lx, Y0 - 0.082, lz - 0.055), (0.004, 0.028, 0.05), TAGM, 0.002))
+    t_ = text(str(HC['num']), (lx + 0.0022, Y0 - 0.082, lz - 0.055), 0.014, FONT_M, WHT, math.pi / 2, math.pi / 2); t_.data.align_x = 'CENTER'; t_.data.align_y = 'CENTER'; K_.append(t_)
     DOORG = door + K_; DOOR0 = {o.name: o.matrix_world.copy() for o in DOORG}
     HINGE = Vector((dlo.x, dhi.y, 0))
     def set_door(ang):
@@ -124,7 +191,7 @@ if _base == 'STN':
     _r = _src  # keep
     _tail = open(os.path.join(HERE, 'stills_E.py')).read()
     _tail = _tail[_tail.index('def SHOT_PREP(k):'):_tail.index('# camera plan E')]
-    _tail = _tail.replace("SHOT_PREP(k); sc.camera = cams[k]", "SHOT_PREP(k); SHOT_STATE(k); sc.camera = cams[k]").replace("f'{OUT}/{k}.png'", "f'{OUT}/v5_{k}.png'")
+    _tail = _tail.replace("SHOT_PREP(k); sc.camera = cams[k]", "SHOT_PREP(k); SHOT_STATE(k); sc.camera = cams[k]").replace("f'{OUT}/{k}.png'", "f'{OUT}/v5_{k}.png'").replace("cy.denoiser = 'OPENIMAGEDENOISE'", "exec('try: cy.denoiser = \\'OPENIMAGEDENOISE\\'\\nexcept Exception: cy.use_denoising = False')")
     exec(compile(_tail, 'stills_E_tail', 'exec'), globals())
 
 else:
