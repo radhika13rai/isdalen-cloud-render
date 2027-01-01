@@ -126,14 +126,14 @@ TW, twlo, twhi = sf('sf_typewriter.glb', (DCX + 0.3, DCY + 0.14, DZ), math.radia
 pads = ph_model('office_notepads')
 # papers: typed sheets, a manila folder, the notebook with the coded entries
 FONT_T2 = FONT_T
-def sheet(c, rz, lines, w=0.21, h=0.297, age=0.4, size=0.0052, name='sheet'):
+def sheet(c, rz, lines, w=0.21, h=0.297, age=0.4, size=0.0052, name='sheet', tz=0.0032):
     bpy.ops.mesh.primitive_plane_add(size=1, location=c); s_ = bpy.context.object; s_.name = name; s_.scale = (w, h, 1); s_.rotation_euler.z = rz
     bpy.ops.object.transform_apply(scale=True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.subdivide(number_cuts=10); bpy.ops.object.mode_set(mode='OBJECT')
     for v in s_.data.vertices: v.co.z += 0.0005 * (1 + math.sin(v.co.x * 17 + v.co.y * 9)) + 0.0006 * (v.co.y / h) ** 2
     s_.data.materials.append(paper(name + 'm', 0xe9e3d2, age)); ink = flat('ink', lin(0x1e1c1a), 0.6)
     R = Matrix.Rotation(rz, 3, 'Z'); out = [s_]
     for i, ln in enumerate(lines):
-        p = Vector(c) + R @ Vector((-w / 2 + 0.022, h / 2 - 0.03 - i * size * 1.75, 0.0032))
+        p = Vector(c) + R @ Vector((-w / 2 + 0.022, h / 2 - 0.03 - i * size * 1.75, tz))
         t_ = text(ln, tuple(p), size, FONT_T2, ink, rz); out.append(t_)
     return out
 REPORT = ['BERGEN POLITIKAMMER', '', 'OBDUKSJONSRAPPORT', 'Sak nr. 1970/2083', '', 'Avdøde: ukjent kvinne, anslått 25-40 år.',
@@ -148,7 +148,8 @@ NOTE = ['E 23.10 O', 'P 30.10 Rom', 'O 25.11 ...', 'M 29.10 V', 'P 3.11 ?', 'N 1
 NBC = (DCX - 0.33, DCY - 0.14)
 box((NBC[0], NBC[1], DZ + 0.004), (0.108, 0.158, 0.008), flat('nb_cover', lin(0x2c2a35), 0.6), 0.002)
 box((NBC[0], NBC[1], DZ + 0.0085), (0.104, 0.154, 0.001), flat('nb_edge', lin(0xe8e2d0), 0.8))
-NB = sheet((NBC[0], NBC[1], DZ + 0.0095), 0.0, NOTE, w=0.1, h=0.15, age=0.6, size=0.0075, name='notebook')
+NB = sheet((NBC[0], NBC[1], DZ + 0.0095), 0.0, NOTE, w=0.1, h=0.15, age=0.6, size=0.0085, name='notebook', tz=0.006)
+log('notebook text', len(NB) - 1, 'lines at', tuple(round(v, 4) for v in NB[1].location) if len(NB) > 1 else None)
 bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.0035, depth=0.17, location=(NBC[0] + 0.1, NBC[1] + 0.02, DZ + 0.0035), rotation=(0, math.pi / 2, math.radians(40)))
 PEN = bpy.context.object; PEN.data.materials.append(flat('pencil', lin(0xc9a233), 0.5))
 bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.0035, depth=0.02, location=(NBC[0] + 0.1 + 0.095 * math.cos(math.radians(40)), NBC[1] + 0.02 + 0.095 * math.sin(math.radians(40)), DZ + 0.0035), rotation=(0, math.pi / 2, math.radians(40)))
@@ -222,7 +223,7 @@ rp = Vector((DCX + 0.09, DCY - 0.2, DZ))
 cams['e97'] = camera('e97', (rp.x - 0.05, rp.y - 0.55, DZ + 0.38), (rp.x + 0.02, rp.y, DZ), 45, tuple(rp), 4.0)
 _c3 = Vector((DCX - 0.02 + 3 * 0.045, DCY - 0.17 - 3 * 0.012, DZ)); _R3 = Matrix.Rotation(math.radians(-14 + 27), 3, 'Z')
 T98 = _c3 + _R3 @ Vector((-0.105 + 0.06, 0.1485 - 0.03 - 2 * 0.0052 * 1.75, 0.0))      # the OBDUKSJONSRAPPORT line
-cams['e98'] = camera('e98', tuple(T98 + Vector((0.05, -0.15, 0.08))), tuple(T98 + Vector((0.01, 0.0, 0.0))), 85, tuple(T98), 2.8)
+cams['e98'] = camera('e98', tuple(T98 + Vector((0.08, -0.26, 0.17))), tuple(T98 + Vector((0.02, -0.03, 0.0))), 60, tuple(T98), 8.0)   # whole heading + first lines sharp
 
 # ---------------- render ----------------
 r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080
