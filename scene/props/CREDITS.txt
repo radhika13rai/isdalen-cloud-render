@@ -34,3 +34,6 @@ office_docs/        Our own document textures (typed report, notebook, index car
                     J. C. Dahl, "Winter at the Sognefjord" (1827), public domain (Wikimedia Commons, Google Art Project scan).
                     Evidence prints are our own renders. Paper003 and Cork002 textures: ambientCG, CC0. Typewriter font Special Elite (Apache 2.0),
                     handwriting font Reenie Beanie (SIL OFL), Liberation Serif (SIL OFL).
+office_docs (2027-01-02): map_europe.jpg is our code-made map (Natural Earth, public domain). mb_* alias cards, city label and
+                    date tags are ours (Special Elite, Apache 2.0; Permanent Marker, Apache 2.0). Clippings are our own invented text
+                    (DejaVu fonts, Bitstream Vera licence) with halftones of our own renders; pr_* prints are our own renders.
